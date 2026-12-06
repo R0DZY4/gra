@@ -15,14 +15,12 @@ namespace Osada.Simulation.Map
         Mountain,      // góry, nie do przejścia
         Peak,          // śnieżny szczyt, nie do przejścia
         DeepWater,     // głęboka woda w rzece, potrzebny most
-        ShallowWater,  // płycizna lub bród, przejście ze spowolnieniem
-        Stream,        // potok
-        Swamp          // bagno
+        ShallowWater   // płycizna lub bród, przejście ze spowolnieniem
     }
 
     public enum TreeKind : byte
     {
-        Deciduous, // liściaste (dąb, buk, olcha): niżej, w dolinach i na bagnach
+        Deciduous, // liściaste (dąb, buk, olcha): niżej, w dolinach
         Conifer    // iglaste (świerk, sosna): wyżej, na zboczach
     }
 
@@ -64,7 +62,7 @@ namespace Osada.Simulation.Map
 
         public readonly float[] Heights = new float[Resolution * Resolution];      // wysokość w metrach
         public readonly TerrainType[] Types = new TerrainType[Resolution * Resolution];
-        // Głębokość wody w metrach (rzeki, potoki, oczka na bagnach). Lustro wody = Heights + WaterDepth.
+        // Głębokość wody w rzekach w metrach. Lustro wody = Heights + WaterDepth.
         public readonly float[] WaterDepth = new float[Resolution * Resolution];
         public readonly byte[] Forest = new byte[Resolution * Resolution];         // 0 brak, 1 skraj lasu, 2 gęsty las
         public readonly List<TreeData> Trees = new List<TreeData>();

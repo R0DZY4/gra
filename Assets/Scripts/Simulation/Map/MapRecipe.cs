@@ -46,9 +46,6 @@ namespace Osada.Simulation.Map
         public float InnerRidges;     // pojedyncze grzbiety wśród wzgórz
         public float HillAmplitude;   // jak bardzo pofałdowany jest teren
         public float HillFrequency;   // jak gęsto są wzgórza
-        public int Streams;           // ile potoków
-        public float SwampThreshold;  // im niżej, tym więcej bagien
-        public float SwampNearRiverMeters;
         public float ForestThreshold; // im niżej, tym więcej lasu
         public float ForestFrequency; // jak duże są skupiska lasu
 
@@ -121,9 +118,6 @@ namespace Osada.Simulation.Map
             p.InnerRidges = r.Range(0.18f, 0.43f);
             p.HillAmplitude = r.Range(0.6f, 0.85f);
             p.HillFrequency = r.Range(3.8f, 5.3f);
-            p.Streams = 14 + r.Next(14);
-            p.SwampThreshold = r.Range(0.6f, 0.75f);
-            p.SwampNearRiverMeters = r.Range(25f, 75f);
             p.ForestThreshold = r.Range(0.5f, 0.57f);
             p.ForestFrequency = r.Range(5f, 7f);
             return p;

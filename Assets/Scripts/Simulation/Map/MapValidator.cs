@@ -100,7 +100,7 @@ namespace Osada.Simulation.Map
                 if (map.Forest[i] > 0)
                     hasForest[c] = true;
                 var t = map.Types[i];
-                if (t == TerrainType.Stream || t == TerrainType.ShallowWater || t == TerrainType.DeepWater)
+                if (t == TerrainType.ShallowWater || t == TerrainType.DeepWater)
                     hasWater[c] = true;
             }
 

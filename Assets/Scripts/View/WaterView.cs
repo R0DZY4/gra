@@ -1,12 +1,10 @@
-// Rysuje wodę: rzeki, potoki i oczka na bagnach na mapie oraz rzeki w okolicy za brzegiem.
+// Rysuje wodę: rzeki na mapie i w okolicy za brzegiem.
 // To tylko obraz. Ile i gdzie jest wody, mówi symulacja (MapData.WaterDepth, rodzaje terenu okolicy).
 //
 // Woda to siatka (na mapie co 2 m, w okolicy co 8 i 32 m) pocięta na kawałki. Każdy wierzchołek zna:
-//   - wysokość lustra wody (rzeki: stały poziom; potoki i oczka: tuż pod gruntem),
+//   - wysokość lustra wody (stały poziom rzek),
 //   - kierunek i prędkość nurtu (decyzja gracza: „żeby woda zachowywała się naturalnie”):
-//       rzeki płyną wzdłuż koryta, szybciej w wąskich i w głębokim nurcie, wolniej przy brzegu;
-//       potoki płyną w dół, tym szybciej, im stromiej; oczka stoją,
-//   - siłę bystrza (potok na stromym zboczu się pieni),
+//       rzeki płyną wzdłuż koryta, szybciej w wąskich i w głębokim nurcie, wolniej przy brzegu,
 //   - ile piany ma być przy brzegu i jasność (za granicą mapy woda jest przyciemniona jak teren).
 // Siatka wychodzi o jedno pole za wodę, a resztę brzegu zakrywa teren. Brzeg zmiękcza shader (Osada/Water).
 using System.Collections.Generic;
@@ -22,11 +20,7 @@ namespace Osada.View
         const float MapStep = 2f;          // m między wierzchołkami wody na mapie
         const int ChunkCells = 128;        // pól siatki na bok jednego kawałka
         const float RiverSpeed = 0.9f;     // m/s w nurcie rzeki średniej szerokości
-        const float StreamMinSpeed = 0.3f; // m/s, potok na płaskim
-        const float StreamMaxSpeed = 2.5f; // m/s, potok na stromym zboczu
-        const float RapidsFromSlope = 0.3f, RapidsFullSlope = 0.9f; // spadek (m/m), od którego potok się pieni
-        // Ile piany przy brzegu (0..1): rzeki, potoki, oczka na bagnach.
-        const float RiverFoam = 1f, StreamFoam = 0.15f, PondFoam = 0.3f;
+        const float RiverFoam = 1f;        // ile piany przy brzegu (0..1)
         const int NormalMapSize = 256;
 
         readonly Transform root;
@@ -59,7 +53,7 @@ namespace Osada.View
             for (int gx = 0; gx < count; gx++)
             {
                 // Wierzchołek jest mokry, jeśli w pobliskich komórkach (3×3 m) jest woda. Dzięki temu
-                // wąskie, metrowe potoki nie giną między wierzchołkami.
+                // brzeg wody nie gubi się między wierzchołkami.
                 int cx = Mathf.Min((int)(gx * MapStep), n - 1), cz = Mathf.Min((int)(gz * MapStep), n - 1);
                 float surface = float.MinValue;
                 int wettest = -1;
@@ -84,24 +78,9 @@ namespace Osada.View
                 // Na zboczu najwyższe lustro z sąsiedztwa byłoby nad gruntem: nie wyżej niż grunt plus głębokość.
                 surface = Mathf.Min(surface, map.HeightAt(gx * MapStep, gz * MapStep) + map.WaterDepth[wettest]);
 
-                var type = map.Types[wettest];
-                if (type == TerrainType.DeepWater || type == TerrainType.ShallowWater)
-                {
-                    // W nurcie szybciej, przy brzegu (płytko) wolniej.
-                    float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);
-                    grid.SetWet(gx, gz, surface, RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor, 0, RiverFoam);
-                }
-                else if (type == TerrainType.Stream)
-                {
-                    var slope = Downhill(map, wettest % n, wettest / n);
-                    float steep = slope.magnitude;
-                    float speed = Mathf.Clamp(StreamMinSpeed + steep * 8f, StreamMinSpeed, StreamMaxSpeed);
-                    float rapids = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(RapidsFromSlope, RapidsFullSlope, steep));
-                    var dir = steep > 1e-4f ? slope / steep : Vector2.zero;
-                    grid.SetWet(gx, gz, surface, dir * speed, rapids, StreamFoam);
-                }
-                else
-                    grid.SetWet(gx, gz, surface, Vector2.zero, 0, PondFoam); // oczko na bagnie
+                // W nurcie szybciej, przy brzegu (płytko) wolniej.
+                float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);
+                grid.SetWet(gx, gz, surface, RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor, RiverFoam);
             }
             Build("MapWater", grid);
         }
@@ -124,7 +103,7 @@ namespace Osada.View
                 if (t != TerrainType.DeepWater && t != TerrainType.ShallowWater)
                     continue;
                 float x = backdrop.Origin + ix * backdrop.Spacing, z = backdrop.Origin + iz * backdrop.Spacing;
-                grid.SetWet(ix, iz, level, RiverFlow(world, x, z) * 0.8f, 0, RiverFoam);
+                grid.SetWet(ix, iz, level, RiverFlow(world, x, z) * 0.8f, RiverFoam);
             }
             Build(name, grid);
         }
@@ -150,21 +129,6 @@ namespace Osada.View
             return new Vector2(dir.X, dir.Y) * (RiverSpeed * widthFactor);
         }
 
-        // Spadek koryta potoku w dół (m na m): kierunek to kierunek spływu, długość to stromizna.
-        // Liczymy go tylko po dnie koryta: punkt poza potokiem (stromy brzeg) zastępuje środek, więc
-        // strome brzegi nie udają bystrza, a liczy się tylko spadek wzdłuż biegu potoku.
-        static Vector2 Downhill(MapData map, int x, int z)
-        {
-            int n = MapData.Resolution;
-            float center = map.Heights[MapData.Index(x, z)];
-            float H(int px, int pz)
-            {
-                int i = MapData.Index(Mathf.Clamp(px, 0, n - 1), Mathf.Clamp(pz, 0, n - 1));
-                return map.WaterDepth[i] > 0 ? map.Heights[i] : center;
-            }
-            return new Vector2(H(x - 4, z) - H(x + 4, z), H(x, z - 4) - H(x, z + 4)) / 8f;
-        }
-
         // --- Siatka ----------------------------------------------------------------------------
 
         sealed class WaterGrid
@@ -173,7 +137,6 @@ namespace Osada.View
             public readonly float Origin, Spacing;
             public readonly float[] Surface; // NaN: brak wody
             public readonly Vector2[] Flow;
-            public readonly float[] Rapids;  // siła bystrza 0..1
             public readonly float[] Foam;    // ile piany przy brzegu 0..1
             public readonly bool[] Wet;      // prawdziwa woda (a nie brzeg dodany wokół niej)
             public readonly bool[] Blocked;  // pod dokładniejszym terenem
@@ -187,7 +150,6 @@ namespace Osada.View
                 Spacing = spacing;
                 Surface = new float[count * count];
                 Flow = new Vector2[count * count];
-                Rapids = new float[count * count];
                 Foam = new float[count * count];
                 Wet = new bool[count * count];
                 Blocked = new bool[count * count];
@@ -195,12 +157,11 @@ namespace Osada.View
                     Surface[i] = float.NaN;
             }
 
-            public void SetWet(int x, int z, float surface, Vector2 flow, float rapids, float foam)
+            public void SetWet(int x, int z, float surface, Vector2 flow, float foam)
             {
                 int i = z * Count + x;
                 Surface[i] = surface;
                 Flow[i] = flow;
-                Rapids[i] = rapids;
                 Foam[i] = foam;
                 Wet[i] = true;
             }
@@ -219,7 +180,7 @@ namespace Osada.View
                         continue;
                     float s = float.MinValue;
                     Vector2 flow = default;
-                    float rapids = 0, foam = 0;
+                    float foam = 0;
                     for (int dz = -1; dz <= 1; dz++)
                     for (int dx = -1; dx <= 1; dx++)
                     {
@@ -231,7 +192,6 @@ namespace Osada.View
                         {
                             s = Surface[j];
                             flow = Flow[j];
-                            rapids = Rapids[j];
                             foam = Foam[j];
                         }
                     }
@@ -239,7 +199,6 @@ namespace Osada.View
                     {
                         Surface[i] = Mathf.Min(s, ground(Origin + x * Spacing, Origin + z * Spacing) - 0.05f);
                         Flow[i] = flow;
-                        Rapids[i] = rapids;
                         Foam[i] = foam;
                     }
                 }
@@ -252,7 +211,6 @@ namespace Osada.View
             int cells = grid.Count - 1;
             var vertices = new List<Vector3>();
             var flows = new List<Vector2>();
-            var extras = new List<Vector2>();
             var colors = new List<Color32>();
             var triangles = new List<int>();
             var index = new Dictionary<int, int>();
@@ -262,7 +220,6 @@ namespace Osada.View
             {
                 vertices.Clear();
                 flows.Clear();
-                extras.Clear();
                 colors.Clear();
                 triangles.Clear();
                 index.Clear();
@@ -276,7 +233,6 @@ namespace Osada.View
                     float wx = grid.Origin + x * grid.Spacing, wz = grid.Origin + z * grid.Spacing;
                     vertices.Add(new Vector3(wx, grid.Surface[i], wz));
                     flows.Add(grid.Flow[i]);
-                    extras.Add(new Vector2(grid.Rapids[i], 0));
                     byte shade = (byte)(MapView.OutsideShade(wx, wz) * 255);
                     byte foam = (byte)(grid.Foam[i] * 255);
                     colors.Add(new Color32(shade, foam, 0, grid.Wet[i] ? (byte)255 : (byte)0));
@@ -305,7 +261,6 @@ namespace Osada.View
                 mesh.indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 mesh.SetVertices(vertices);
                 mesh.SetUVs(0, flows);
-                mesh.SetUVs(1, extras);
                 mesh.SetColors(colors);
                 mesh.SetTriangles(triangles, 0);
                 mesh.RecalculateBounds();

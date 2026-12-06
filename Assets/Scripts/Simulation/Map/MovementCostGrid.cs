@@ -29,9 +29,7 @@ namespace Osada.Simulation.Map
             {
                 case TerrainType.Meadow: return forest == 2 ? (byte)13 : Normal;
                 case TerrainType.Hill: return forest == 2 ? (byte)15 : (byte)12;
-                case TerrainType.Stream: return 15;         // lekkie spowolnienie
                 case TerrainType.ShallowWater: return 30;   // bród: trzy razy wolniej
-                case TerrainType.Swamp: return 50;          // bardzo wolno
                 default: return Impassable;                 // góry, szczyty, głęboka woda
             }
         }

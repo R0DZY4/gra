@@ -196,7 +196,7 @@ namespace Osada.Simulation.Map
             return Noise.SmoothStep(0, FadeWidth, MathF.Sqrt(du * du + dv * dv));
         }
 
-        // Teren w punkcie poza mapą: wysokość (m), rodzaj i las. Liczony jak mapa, plus góry, rzeki i bagna okolicy.
+        // Teren w punkcie poza mapą: wysokość (m), rodzaj i las. Liczony jak mapa, plus góry i rzeki okolicy.
         public float Describe(float x, float z, out TerrainType type, out byte forest)
         {
             var map = Map;
@@ -208,7 +208,7 @@ namespace Osada.Simulation.Map
             if (fade > 0)
                 h += fade * MapGenerator.MountainsHeight(Ranges, Massifs, s, u, v);
 
-            float waterDepth = 0, riverDist = float.MaxValue;
+            float waterDepth = 0;
             float landFloor = MapGenerator.LandMinN;
             bool inRiver = false;
             foreach (var river in Rivers)
@@ -217,7 +217,6 @@ namespace Osada.Simulation.Map
                 float d = river.Distance(x, z, reach, out Vec2 nearest);
                 if (d == float.MaxValue)
                     continue;
-                riverDist = MathF.Min(riverDist, d);
                 float gentle = MapGenerator.BankGentleness(s, nearest.X, nearest.Y);
                 MapGenerator.ShapeValley(gentle, d, river.HalfWidth, ref h, ref landFloor);
                 if (d < river.HalfWidth)
@@ -235,14 +234,6 @@ namespace Osada.Simulation.Map
             }
 
             type = MapGenerator.ClassifyLand(h);
-            if (type == TerrainType.Meadow || type == TerrainType.Hill)
-            {
-                // Bagna przy rzekach, na płaskim dnie doliny, jak na mapie.
-                const float F = MapGenerator.FeatureScale;
-                float m = Noise.Fbm(u * 5 * F, v * 5 * F, s + 70);
-                if (riverDist < p.SwampNearRiverMeters + 60 * m && h < MapGenerator.RiverSwampMaxN && m > p.SwampThreshold)
-                    type = TerrainType.Swamp;
-            }
             forest = MapGenerator.ForestDensity(p, s, u, v, type, h);
             return MathF.Max(h, landFloor) * MapGenerator.HeightScale;
         }

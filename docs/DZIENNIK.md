@@ -210,3 +210,23 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 
 **Sprawdzone:** 14 testów przechodzi. Na pięciu mapach bagna leżą 3–15 m nad rzeką. Zrzuty z gry: potoki w górach są turkusowe, z białymi bystrzami tylko na progach, a bagno leży w płaskim zagłębieniu.
 
+## 2026-12-06 · Bez potoków i bagien
+
+**Prośba gracza:** potoki jednak nie pasują, usunąć je całkowicie; bagna mają nienaturalne kształty. W trakcie pracy: bagna też na razie usunąć całkowicie.
+
+**Co zrobiłem:**
+- **Potoki usunięte całkowicie:**
+  - z generatora: wyszukiwanie drogi w dół, przelewanie się z dołków, bagienka na końcu potoku;
+  - z rodzajów terenu, kosztów ruchu, kolorów ziemi i rysowania wody;
+  - bystrza w shaderze wody.
+- **Bagna:** najpierw przepisałem je na zwarte płaty na dnie doliny, z falistym brzegiem i wieloma rozlewiskami w środku. Gracz zdecydował jednak, żeby na razie usunąć je całkowicie, więc zniknęły:
+  - z generatora i z okolicy za brzegiem mapy;
+  - z rodzajów terenu i kosztów ruchu;
+  - kolory bagna, trzcina, oczka wody i liściaste drzewa „na bagnach”.
+- **Jedyna woda na mapie to rzeki.** Przepis mapy nie ma już liczby potoków ani ustawień bagien.
+- Testy dotyczące bagien usunięte.
+
+**Sprawdzone:** 11 testów przechodzi. Zrzut z gry: dolina z rzeką, łąki, lasy i góry, bez potoków i bagien.
+
+**Do przemyślenia później:** potoki i bagna mogą wrócić w nowej formie, gdy gracz zdecyduje, jak mają wyglądać.
+

@@ -2,7 +2,7 @@
 // jasny, nasycony, lekko stylizowany wygląd z pianą, błyskami słońca i odbiciem nieba).
 //
 // Jak to działa:
-//   - Siatka wody ma w UV0 kierunek i prędkość nurtu (m/s, osie X i Z świata), w UV1.x siłę bystrza (0..1),
+//   - Siatka wody ma w UV0 kierunek i prędkość nurtu (m/s, osie X i Z świata),
 //     a w kolorze wierzchołka: r = jasność (za granicą mapy ciemniej), g = ile piany przy brzegu,
 //     a = krycie (0 na brzegu siatki).
 //   - Fale to tekstura normalnych przesuwana z nurtem w dwóch fazach, które się przenikają (flow map),
@@ -89,7 +89,6 @@ Shader "Osada/Water"
             {
                 float4 positionOS : POSITION;
                 float2 flow : TEXCOORD0;   // nurt w m/s (X, Z świata)
-                float2 extra : TEXCOORD1;  // x: bystrze 0..1
                 half4 color : COLOR;       // r: jasność, g: piana przy brzegu, a: krycie przy brzegu siatki
             };
 
@@ -101,7 +100,6 @@ Shader "Osada/Water"
                 float4 screenPos : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
                 half4 color : TEXCOORD4;
-                half rapids : TEXCOORD5;
             };
 
             Varyings Vert(Attributes input)
@@ -114,7 +112,6 @@ Shader "Osada/Water"
                 o.screenPos = ComputeScreenPos(p.positionCS);
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
                 o.color = input.color;
-                o.rapids = input.extra.x;
                 return o;
             }
 
@@ -184,14 +181,12 @@ Shader "Osada/Water"
                 color = lerp(color, sky, fresnel * _SkyReflection);
                 alpha = max(alpha, fresnel * _SkyReflection);
 
-                // --- Piana: pasek przy brzegu (idzie za falą) i spieniona woda na bystrzach.
+                // --- Piana: pasek przy brzegu (idzie za falą).
                 half shore = 1 - saturate(shoreDepth / _FoamDepth);
                 // Siła piany (0..1) mówi, jaką część powierzchni piana zakrywa: piana pojawia się najpierw
                 // tam, gdzie szum jest najwyższy, więc przy małej sile to pojedyncze strzępy, a nie biała plama.
                 half shoreFoam = saturate((shore * shore * 1.4 * input.color.g - (1 - foamNoise)) * 6);
-                half rapidsFoam = saturate((input.rapids * 0.7 - (1 - foamNoise)) * 5);
-                half foam = max(shoreFoam, rapidsFoam);
-                color = lerp(color, color * 0.6 + _FoamColor.rgb * 0.4, input.rapids * 0.25); // spieniona, jaśniejsza woda na bystrzu
+                half foam = shoreFoam;
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.5 + light.color * (0.5 + 0.5 * shadow));
                 color = lerp(color, foamLit, foam);
                 alpha = lerp(alpha, 1, foam);

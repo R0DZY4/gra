@@ -83,28 +83,25 @@ Dzięki temu:
 
 - **Rozmiar:** około **2×2 km** (2048×2048 m), na Unity Terrain. **[decyzja gracza]** Wzgórza i lasy mają tę samą wielkość co w szkicu 1 km, więc na większej mapie jest ich po prostu więcej. Liczba rzek i pasm górskich się nie zmienia, a pasma są dłuższe. **[propozycja Claude]**
 - **Za brzegiem mapy teren ciągnie się dalej. [decyzja gracza]** Wokół mapy leży niedostępna okolica tylko do oglądania: dalsze wzgórza, lasy i góry, a rzeki płyną dalej. Na horyzoncie okolica znika we mgle. Okolica nie trafia do zapisu, bo zawsze da się ją odtworzyć z ziarna.
-- **Okolica jest losowa i ma własny krajobraz. [decyzja gracza]** Ma swoje pasma górskie i masywy, 1–3 rzeki płynące obok mapy oraz bagna przy rzekach. Rzeki z mapy płyną dalej i wiją się. Na granicy wszystko łagodnie przechodzi w teren mapy.
-- **Woda wygląda jak woda i zachowuje się naturalnie. [decyzja gracza]** Jasna, nasycona, lekko stylizowana woda: turkusowa na płyciźnie, ciemnoniebieska w nurcie, z pianą przy brzegu, błyskami słońca i odbiciem nieba. Przy brzegu woda rytmicznie podchodzi i się cofa. Rzeki płyną szybciej w wąskich miejscach i w głębokim nurcie, wolniej przy brzegu. Potoki płyną tym szybciej, im stromiej, a na stromiznach tworzą spienione bystrza. Oczka na bagnach stoją.
+- **Okolica jest losowa i ma własny krajobraz. [decyzja gracza]** Ma swoje pasma górskie i masywy oraz 1–3 rzeki płynące obok mapy. Rzeki z mapy płyną dalej i wiją się. Na granicy wszystko łagodnie przechodzi w teren mapy.
+- **Woda wygląda jak woda i zachowuje się naturalnie. [decyzja gracza]** Jasna, nasycona, lekko stylizowana woda: turkusowa na płyciźnie, ciemnoniebieska w nurcie, z pianą przy brzegu, błyskami słońca i odbiciem nieba. Przy brzegu woda rytmicznie podchodzi i się cofa. Rzeki płyną szybciej w wąskich miejscach i w głębokim nurcie, wolniej przy brzegu.
 - **Góry wyglądają naturalnie. [decyzja gracza]** Mają ostre granie, żebra i żleby, skałę w warstwach, piargi, hale na łagodnych zboczach i śnieg, który nie trzyma się stromych ścian.
-- **Bagna wyglądają naturalnie. [decyzja gracza]** Mają nieregularne rozlewiska i drobne kałuże, mozaikę mchu, trzciny i torfu oraz kępy trzciny przy wodzie.
-- **Woda pojawia się tam, gdzie naturalnie by była. [decyzja gracza]** Bagna leżą tylko nisko i na płaskim: na dnie dolin przy rzekach (do ok. 3 m nad wodą) i w płaskich zagłębieniach nizin, gdzie wypełniają najniższe miejsca. Oczka wody tworzą się tylko na płaskim gruncie. Potok, który trafi na dołek na zboczu, przelewa się przez najniższe miejsce na jego brzegu i płynie dalej w dół. **[propozycja Claude: sposób]** Potoki z gór są wodą, a nie samą pianą: bystrza pienią się tylko na naprawdę stromych odcinkach koryta i tylko częściowo.
-- **Drzewa iglaste i liściaste. [decyzja gracza]** W dolinach i przy wodzie przeważają liściaste, wyżej i w górach iglaste. Drzewostany tworzą płaty po kilkaset metrów, na bagnach rosną tylko liściaste. Rodzaj drzewa zapisuje symulacja, bo przyda się później (np. różne drewno).
+- **Na razie bez potoków i bagien. [decyzja gracza]** Jedyną wodą na mapie są rzeki. Potoki i bagna usunęliśmy, bo nie wyglądały dobrze; mogą wrócić później w nowej formie.
+- **Drzewa iglaste i liściaste. [decyzja gracza]** W dolinach i przy wodzie przeważają liściaste, wyżej i w górach iglaste. Drzewostany tworzą płaty po kilkaset metrów. Rodzaj drzewa zapisuje symulacja, bo przyda się później (np. różne drewno).
 - **Granica mapy jest delikatnie przyciemniona. [decyzja gracza]** Teren i drzewa za granicą są ciemniejsze i lekko wyblakłe.
 - **Ziarno losowania:** każda mapa powstaje z jednej liczby (ziarna). To samo ziarno zawsze daje tę samą mapę. Zapis gry przechowuje ziarno i zmiany zrobione przez gracza, a nie cały teren. Można też podać ziarno ręcznie, żeby zagrać na tej samej mapie co ktoś inny. **[propozycja Claude]**
-- **Charakter: pogórze. [decyzja gracza]** Pofałdowany teren z wieloma wzgórzami, dużo lasów i potoków, trochę bagien.
-- **Rozmieszczenie wszystkiego jest losowe. [decyzja gracza]** Skąd i dokąd płyną rzeki, ile ich jest i czy się łączą, gdzie są góry, lasy i bagna. Za każdym razem inaczej.
+- **Charakter: pogórze. [decyzja gracza]** Pofałdowany teren z wieloma wzgórzami i dużo lasów.
+- **Rozmieszczenie wszystkiego jest losowe. [decyzja gracza]** Skąd i dokąd płyną rzeki, ile ich jest i czy się łączą, gdzie są góry i lasy. Za każdym razem inaczej.
 
-**Elementy krajobrazu na start [decyzja gracza]:** wzgórza, góry, las, rzeki, potoki, bagna, łąki. **Zwierzyna, żyzność gleby i złoża surowców dojdą później [decyzja gracza]**, jako kolejna warstwa tej samej mapy.
+**Elementy krajobrazu na start [decyzja gracza]:** wzgórza, góry, las, rzeki, łąki (potoki i bagna na razie usunięte). **Zwierzyna, żyzność gleby i złoża surowców dojdą później [decyzja gracza]**, jako kolejna warstwa tej samej mapy.
 
 | Element | Jak wygląda i jak działa |
 |---|---|
 | **Łąki** | płaskie, otwarte, trawiaste. Najłatwiej się na nich buduje. |
 | **Wzgórza** | łagodne wzniesienia. Budować można, teren pod budynkiem się wyrównuje. Wymuszają kręte drogi. |
 | **Góry** **[decyzja gracza: nie tylko na brzegach]** | strome i niedostępne: nie da się po nich chodzić ani budować, najwyższe mają śnieżne szczyty. Losowane jako 1–3 **pasma górskie** w środku mapy (losowe miejsce, kierunek i długość, z pogórzem dookoła), 0–2 **pojedyncze masywy** i **czasem** góry na 1–2 brzegach mapy (w około 2 na 3 gry). **[liczby: propozycja Claude]** |
-| **Las** | pojedyncze drzewa jako osobne obiekty, w skupiskach gęstych w środku i rzadszych na skraju. Rzadkie drzewa też na bagnach i u stóp gór. |
+| **Las** | pojedyncze drzewa jako osobne obiekty, w skupiskach gęstych w środku i rzadszych na skraju. Rzadkie drzewa też u stóp gór. |
 | **Rzeki** **[decyzja gracza: przeszkoda, głębokość ma znaczenie]** | 1–3 na mapę, płyną z dowolnej strony na dowolną, czasem się łączą. **Głęboka woda** jest nie do przejścia i trzeba nad nią postawić most. **Płycizna (bród)** daje się przejść wolniej. Szersze odcinki są płytsze. Na każdej rzece jest kilka losowych brodów. Rzeka może przeciąć pasmo górskie i utworzyć wąwóz. **Brzegi zmieniają się wzdłuż biegu [decyzja gracza: nie wszędzie stromo]:** miejscami rzeka płynie szeroką doliną z płaskimi łąkami nad wodą i łagodnym zejściem do wody, a miejscami wąską, stromą doliną. |
-| **Potoki** **[decyzja gracza]** | małe, płytkie strumienie spływające ze wzgórz i gór do rzek. Da się je przejść wszędzie z lekkim spowolnieniem. Nie można na nich budować. **[propozycja Claude]** |
-| **Bagna** **[decyzja gracza]** | podmokłe, płaskie tereny przy rzekach i w zagłębieniach, z oczkami wody i trzciną. Ruch jest bardzo wolny, budować nie można, a drogę da się poprowadzić tylko dodatkową pracą. **[propozycja Claude]** |
 
 **Zasady grywalności [propozycja Claude]:** generator sprawdza każdą wylosowaną mapę i w razie potrzeby losuje ją ponownie lub poprawia:
 - miejsce startu osadników jest na łące, blisko lasu i wody;
@@ -197,7 +194,7 @@ Każdy etap kończy się wersją, którą autor uruchamia i sprawdza przed kolej
 | Etap | Co powstaje | Co da się sprawdzić |
 |---|---|---|
 | **0. Fundament** | struktura folderów, dwa assembly (Symulacja / Widok), pętla czasu z prędkościami, kamera, dziennik projektu | latanie kamerą nad płaskim terenem, zegar i pora roku w rogu ekranu, pauza i przyspieszanie |
-| **1. Mapa gry** **[decyzja gracza: mapa jako pierwszy duży element]** | generator losowej mapy-pogórza 2×2 km według sekcji 5.2, z okolicą za brzegiem: wzgórza, góry (pasma, masywy, brzegi), lasy z pojedynczych drzew, rzeki z głęboką wodą i brodami, potoki, bagna, łąki; zasady grywalności; drzewa zapisane w symulacji; niewidoczna siatka kosztów ruchu z widokiem podglądu pod klawiszem | nowa mapa przy każdym starcie, ta sama mapa po podaniu tego samego ziarna, przelot kamerą nad terenem 3D, podgląd, gdzie da się przejść, a gdzie nie |
+| **1. Mapa gry** **[decyzja gracza: mapa jako pierwszy duży element]** | generator losowej mapy-pogórza 2×2 km według sekcji 5.2, z okolicą za brzegiem: wzgórza, góry (pasma, masywy, brzegi), lasy z pojedynczych drzew, rzeki z głęboką wodą i brodami, łąki (potoki i bagna na razie usunięte); zasady grywalności; drzewa zapisane w symulacji; niewidoczna siatka kosztów ruchu z widokiem podglądu pod klawiszem | nowa mapa przy każdym starcie, ta sama mapa po podaniu tego samego ziarna, przelot kamerą nad terenem 3D, podgląd, gdzie da się przejść, a gdzie nie |
 | **2. Budowanie bez siatki** | rysowanie dróg krzywymi, stawianie i obracanie budynków (szare bryły), sprawdzanie kolizji, wyrównywanie terenu, przyciąganie do dróg, rysowanie pól | narysowanie krętej wioski z kilkoma budynkami i polem |
 | **3. Osadnicy i pierwszy łańcuch** | osadnicy, szukanie ścieżek, zadania, drwal → skład, budowa z materiałów | osadnicy ścinają drzewa, noszą kłody i stawiają budynki |
 | **4. Jedzenie i zima** | potrzeby, jagody i myśliwy, opał, zima ze śniegiem, głód i zimno, przybywanie osadników | czy osada przetrwa pierwszą zimę |

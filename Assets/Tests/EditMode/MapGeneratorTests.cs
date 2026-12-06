@@ -23,22 +23,6 @@ namespace Osada.Simulation.Tests
             Assert.Less(near.HeightAt(1000, 1000), map.HeightAt(1000, 1000));
         }
 
-        // Bagna i oczka wody leżą nisko i na płaskim, a nie na zboczach gór.
-        [Test]
-        public void SwampsLieLowAndFlat([ValueSource(nameof(Seeds))] int seed)
-        {
-            var map = MapGenerator.Generate(seed);
-            int swamps = 0;
-            for (int i = 0; i < map.Types.Length; i++)
-            {
-                if (map.Types[i] != TerrainType.Swamp)
-                    continue;
-                swamps++;
-                Assert.Less(map.Heights[i], map.WaterLevel + 27f, "bagno za wysoko");
-            }
-            Assert.Greater(swamps, 0, "na mapie nie ma żadnego bagna");
-        }
-
         [Test]
         public void SameSeedGivesSameMap()
         {
@@ -81,7 +65,6 @@ namespace Osada.Simulation.Tests
             Assert.AreEqual(MovementCostGrid.Impassable, MovementCostGrid.CostFor(TerrainType.Mountain, 0));
             Assert.AreEqual(MovementCostGrid.Impassable, MovementCostGrid.CostFor(TerrainType.DeepWater, 0));
             Assert.Greater(MovementCostGrid.CostFor(TerrainType.ShallowWater, 0), MovementCostGrid.Normal);
-            Assert.Greater(MovementCostGrid.CostFor(TerrainType.Swamp, 0), MovementCostGrid.CostFor(TerrainType.ShallowWater, 0));
         }
     }
 }

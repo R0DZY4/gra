@@ -2,7 +2,7 @@
 // To tylko obraz. Mapa „naprawdę” istnieje w MapData (symulacja), a ten kod ją odrysowuje.
 //
 // Teren na razie jest „greybox”: zamiast tekstur każda komórka ma kolor według rodzaju terenu
-// (łąka, wzgórze, las, bagno...), jak w szkicu krajobraz-v6.html.
+// (łąka, wzgórze, las, góry...), jak w szkicu krajobraz-v6.html.
 // Klawisz M przełącza na podgląd kosztów ruchu: zielony to szybko, czerwony wolno, czarny nie da się przejść.
 //
 // Okolica (decyzja gracza: teren ciągnie się dalej, granica delikatnie przyciemniona) ma dwie warstwy:
@@ -69,7 +69,6 @@ namespace Osada.View
             vegetation = new VegetationView(treeMaterial, bounds, ownedAssets);
             vegetation.AddTrees(map.Trees, map.HeightAt, map.Seed, 1f);
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
-            vegetation.AddReeds(map);
         }
 
         public bool ShowingCostOverlay { get; private set; }
@@ -80,7 +79,7 @@ namespace Osada.View
             terrainLayer.diffuseTexture = show ? costTexture : groundTexture;
         }
 
-        // Wołane co klatkę: drzewa i trzcinę rysujemy hurtowo, bez osobnego obiektu na każdą roślinę.
+        // Wołane co klatkę: drzewa rysujemy hurtowo, bez osobnego obiektu na każde drzewo.
         public void DrawTrees() => vegetation.Draw();
 
         public void Destroy()
@@ -178,8 +177,7 @@ namespace Osada.View
                 {
                     int i = MapData.Index(x, z);
                     float slope = Slope(map.Heights, n, x, z, 1f);
-                    pixels[i] = Matte(GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z, slope,
-                        map.WaterDepth[i] > 0));
+                    pixels[i] = Matte(GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z, slope));
                 }
             });
             tex.SetPixels32(pixels);
@@ -200,7 +198,7 @@ namespace Osada.View
                     float x = backdrop.Origin + (ix + 0.5f) * backdrop.Spacing;
                     float z = backdrop.Origin + (iz + 0.5f) * backdrop.Spacing;
                     float slope = Slope(backdrop.Heights, backdrop.Samples, ix, iz, backdrop.Spacing);
-                    var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope, false);
+                    var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope);
                     pixels[iz * size + ix] = Matte(Darken(c, DistanceOutsideMap(x, z)));
                 }
             });
@@ -247,9 +245,8 @@ namespace Osada.View
         //   - łąki i wzgórza: plamy świeższej i suchszej trawy, na stromiznach prześwituje ziemia,
         //   - góry: skała w warstwach, ciemniejsza na urwiskach; na łagodnych zboczach hale (trawa),
         //     na umiarkowanych piargi; wysoko śnieg, który nie trzyma się stromych ścian,
-        //   - bagna: mozaika mchu, trzciny i ciemnego torfu; w oczkach mulisty spód,
         //   - pod wodą dno: piasek i żwir na płyciznach, muł w nurcie.
-        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, float x, float z, float slope, bool underWater)
+        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, float x, float z, float slope)
         {
             bool forest = forestDensity > 0;
             float patches = Noise.Fbm(x / 70f, z / 70f, 31, 3);   // duże plamy
@@ -281,12 +278,8 @@ namespace Osada.View
                 // Pod wodą widać dno; kolor wody dodaje shader.
                 case TerrainType.DeepWater:
                     return Color.Lerp(new Color32(92, 96, 72, 255), new Color32(120, 116, 88, 255), fine);
-                case TerrainType.ShallowWater:
-                    return Color.Lerp(new Color32(196, 184, 138, 255), new Color32(168, 160, 124, 255), fine); // piasek i żwir
-                case TerrainType.Stream:
-                    return Color.Lerp(new Color32(150, 142, 112, 255), new Color32(120, 116, 96, 255), fine);  // żwir
-                default:
-                    return SwampColor(x, z, fine, underWater);
+                default: // płycizna: piasek i żwir
+                    return Color.Lerp(new Color32(196, 184, 138, 255), new Color32(168, 160, 124, 255), fine);
             }
         }
 
@@ -331,19 +324,6 @@ namespace Osada.View
             var snowColor = Color.Lerp(new Color32(238, 241, 245, 255), new Color32(204, 212, 226, 255), fine * 0.7f + patches * 0.3f);
             snow *= Mathf.Lerp(1f, 0.75f, Mathf.Clamp01((Noise.Value(x / 9f, z / 9f, 35) - 0.7f) * 4f));
             return Color.Lerp(c, snowColor, snow);
-        }
-
-        static Color SwampColor(float x, float z, float fine, bool underWater)
-        {
-            if (underWater)
-                return Color.Lerp(new Color32(70, 70, 50, 255), new Color32(88, 86, 60, 255), fine); // muł
-            float m = Noise.Fbm(x / 14f, z / 14f, 41, 3);
-            var peat = new Color32(82, 80, 56, 255);
-            var moss = new Color32(96, 122, 66, 255);
-            var reeds = new Color32(156, 150, 86, 255);
-            var c = m < 0.5f ? Color.Lerp(peat, moss, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.38f, 0.5f, m)))
-                             : Color.Lerp(moss, reeds, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.52f, 0.64f, m)));
-            return Color.Lerp(c, c * 0.88f, fine);
         }
 
         static Texture2D BuildCostTexture(MapData map)

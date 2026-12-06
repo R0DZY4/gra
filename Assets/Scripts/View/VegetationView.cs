@@ -1,10 +1,9 @@
-// Rysuje roślinność: drzewa iglaste i liściaste (decyzja gracza) oraz trzcinę na bagnach.
+// Rysuje drzewa iglaste i liściaste (decyzja gracza).
 // Na razie to „greybox” z prostych, kanciastych brył (decyzja gracza: proste bryły):
 //   - iglaste (świerk): krótki pień i trzy stożki jeden nad drugim, ciemna zieleń,
 //   - liściaste (dąb, buk, olcha): wyższy pień i nieregularna, kulista korona, jaśniejsza zieleń,
-//   - trzcina: kępy cienkich źdźbeł na bagnach, przy oczkach wody.
-// Gdzie rośnie jaki rodzaj drzewa, decyduje symulacja (TreeData.Kind). Trzcina to tylko ozdoba widoku.
-// Wszystko rysujemy hurtowo (po 1023 kopie naraz), bez osobnego obiektu na każdą roślinę.
+// Gdzie rośnie jaki rodzaj drzewa, decyduje symulacja (TreeData.Kind).
+// Wszystko rysujemy hurtowo (po 1023 kopie naraz), bez osobnego obiektu na każde drzewo.
 using System.Collections.Generic;
 using Osada.Simulation.Map;
 using UnityEngine;
@@ -19,12 +18,11 @@ namespace Osada.View
         static readonly Color TrunkColor = new Color32(92, 70, 52, 255);
         static readonly Color ConiferColor = new Color32(46, 86, 58, 255);
         static readonly Color DeciduousColor = new Color32(92, 134, 56, 255);
-        static readonly Color ReedColor = new Color32(150, 146, 78, 255);
 
         readonly Material template;
         readonly Bounds bounds;
         readonly List<Object> owned;
-        readonly Mesh coniferMesh, deciduousMesh, reedMesh;
+        readonly Mesh coniferMesh, deciduousMesh;
         readonly List<Batches> all = new List<Batches>();
 
         public VegetationView(Material treeMaterial, Bounds worldBounds, List<Object> ownedAssets)
@@ -34,7 +32,6 @@ namespace Osada.View
             owned = ownedAssets;
             coniferMesh = Own(BuildConifer());
             deciduousMesh = Own(BuildDeciduous());
-            reedMesh = Own(BuildReeds());
         }
 
         T Own<T>(T asset) where T : Object
@@ -74,49 +71,6 @@ namespace Osada.View
             }
             all.Add(conifers);
             all.Add(deciduous);
-        }
-
-        // Trzcina na bagnach: kępy na płatach trzcinowisk i wokół oczek wody (także w płytkiej wodzie przy brzegu).
-        public void AddReeds(MapData map)
-        {
-            var reeds = new Batches(reedMesh, new[] { NewMaterial("Reeds", ReedColor, 1f) }, bounds, false);
-            var r = new System.Random(map.Seed + 7);
-            const float block = 2.5f;
-            int n = MapData.Resolution;
-            for (float bz = 0; bz < MapData.SizeMeters; bz += block)
-            for (float bx = 0; bx < MapData.SizeMeters; bx += block)
-            {
-                float x = bx + (float)r.NextDouble() * block, z = bz + (float)r.NextDouble() * block;
-                float chance = (float)r.NextDouble(), size = 0.7f + (float)r.NextDouble() * 0.6f;
-                float angle = (float)r.NextDouble() * 360f;
-                int cx = Mathf.Min((int)x, n - 1), cz = Mathf.Min((int)z, n - 1);
-                int i = MapData.Index(cx, cz);
-                if (map.Types[i] != TerrainType.Swamp || map.WaterDepth[i] > 0.35f)
-                    continue;
-                // Trzcinowiska: te same płaty, które na ziemi mają kolor trzciny, plus brzegi oczek.
-                float patch = Noise.Fbm(x / 14f, z / 14f, 41, 3);
-                bool pondEdge = map.WaterDepth[i] > 0 || NearWater(map, cx, cz, 3);
-                float density = pondEdge ? 0.7f : Mathf.InverseLerp(0.5f, 0.62f, patch) * 0.6f;
-                if (chance > density)
-                    continue;
-                float y = map.HeightAt(x, z) + map.WaterDepth[i];
-                reeds.Add(Matrix4x4.TRS(new Vector3(x, y - 0.1f, z), Quaternion.Euler(0, angle, 0),
-                    new Vector3(1.3f, 1.9f, 1.3f) * size));
-            }
-            all.Add(reeds);
-        }
-
-        static bool NearWater(MapData map, int x, int z, int radius)
-        {
-            int n = MapData.Resolution;
-            for (int dz = -radius; dz <= radius; dz += radius)
-            for (int dx = -radius; dx <= radius; dx += radius)
-            {
-                int px = x + dx, pz = z + dz;
-                if (px >= 0 && pz >= 0 && px < n && pz < n && map.WaterDepth[MapData.Index(px, pz)] > 0)
-                    return true;
-            }
-            return false;
         }
 
         public void Draw()
@@ -254,14 +208,6 @@ namespace Osada.View
                     Triangle(submesh, pts[faces[k]], pts[faces[k + 2]], pts[faces[k + 1]]);
             }
 
-            // Cienkie źdźbło z obiema stronami widocznymi.
-            public void Blade(int submesh, Vector3 bottom, Vector3 top, float width, float angle)
-            {
-                var side = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (width / 2);
-                Triangle(submesh, bottom - side, top, bottom + side);
-                Triangle(submesh, bottom + side, top, bottom - side);
-            }
-
             public Mesh Build(string name)
             {
                 var mesh = new Mesh { name = name };
@@ -297,20 +243,5 @@ namespace Osada.View
             return b.Build("Deciduous");
         }
 
-        // Kępa trzciny: kilkanaście źdźbeł rozchylonych na boki.
-        static Mesh BuildReeds()
-        {
-            var b = new MeshBuilder();
-            var random = new System.Random(5);
-            for (int k = 0; k < 14; k++)
-            {
-                float a = (float)random.NextDouble() * Mathf.PI * 2, r = (float)random.NextDouble() * 0.25f;
-                var bottom = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
-                var lean = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (0.1f + (float)random.NextDouble() * 0.2f);
-                float h = 0.6f + (float)random.NextDouble() * 0.4f;
-                b.Blade(0, bottom, bottom + lean + Vector3.up * h, 0.05f, a + Mathf.PI / 2);
-            }
-            return b.Build("Reeds");
-        }
     }
 }
