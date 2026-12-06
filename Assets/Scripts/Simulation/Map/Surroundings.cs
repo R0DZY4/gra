@@ -237,10 +237,10 @@ namespace Osada.Simulation.Map
             type = MapGenerator.ClassifyLand(h);
             if (type == TerrainType.Meadow || type == TerrainType.Hill)
             {
-                // Bagna przy rzekach w nizinach, jak na mapie.
+                // Bagna przy rzekach, na płaskim dnie doliny, jak na mapie.
                 const float F = MapGenerator.FeatureScale;
                 float m = Noise.Fbm(u * 5 * F, v * 5 * F, s + 70);
-                if (riverDist < p.SwampNearRiverMeters + 60 * m && h < 0.24f && m > p.SwampThreshold)
+                if (riverDist < p.SwampNearRiverMeters + 60 * m && h < MapGenerator.RiverSwampMaxN && m > p.SwampThreshold)
                     type = TerrainType.Swamp;
             }
             forest = MapGenerator.ForestDensity(p, s, u, v, type, h);

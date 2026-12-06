@@ -192,3 +192,21 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 ### Liczby
 - Na mapie rośnie ok. 45–60 tys. drzew. W edytorze nadal ok. 50 klatek na sekundę.
 - 11 testów przechodzi.
+
+## 2026-12-06 · Woda tam, gdzie naturalnie by była
+
+**Prośba gracza:** woda ma się pojawiać inteligentnie (nie bagno w połowie góry), a potoki płynące z gór nie mają być samą pianą.
+
+**Co zrobiłem:**
+- **Bagna przy rzekach** są tylko na płaskim dnie doliny, do ok. 3 m nad wodą. Wcześniej mogły wejść do ok. 30 m nad rzekę, na zbocza doliny. To samo w okolicy za brzegiem mapy.
+- **Bagna w zagłębieniach.** Potok, który kończy się w dołku, tworzy bagno tylko w niskim (do ok. 24 m nad rzeką) i płaskim terenie. Bagno wypełnia wtedy tylko najniższe miejsca dołka (do ok. 1,5 m nad dnem), a nie równe koło wchodzące na zbocza.
+- **Dołki na zboczach.** Potok nie kończy się już w byle dołku na górze. Woda „wypełnia” dołek i przelewa się przez najniższe miejsce na jego brzegu, a potok płynie dalej wąskim korytem w dół (szukanie przelewu: zalewanie od najniższych pól).
+- **Oczka wody** na bagnie powstają tylko na płaskim gruncie, więc nie ma wody na pochyłości.
+- **Potoki z gór.** Były białe z dwóch powodów:
+  - bystrze liczyło się ze spadku terenu wokół potoku, więc strome brzegi koryta też dawały pianę; teraz liczy się tylko spadek wzdłuż koryta;
+  - wzór piany pokrywał pianą prawie całą płytką wodę; teraz siła piany mówi, jaką część powierzchni piana zakrywa, więc przy małej sile to pojedyncze strzępy.
+  Bystrza zaczynają się od spadku 0,3 m/m i nawet najsilniejsze są tylko częściowo białe.
+- Nowy test: bagna na trzech mapach leżą nisko (najwyżej ok. 27 m nad rzeką).
+
+**Sprawdzone:** 14 testów przechodzi. Na pięciu mapach bagna leżą 3–15 m nad rzeką. Zrzuty z gry: potoki w górach są turkusowe, z białymi bystrzami tylko na progach, a bagno leży w płaskim zagłębieniu.
+

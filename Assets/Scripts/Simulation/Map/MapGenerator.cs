@@ -42,7 +42,12 @@ namespace Osada.Simulation.Map
 
         internal const float ValleyFalloffMeters = 60f;  // jak szeroko rzeka obniża teren wokół siebie
         const float StreamRadiusMeters = 1.6f;  // potok ma ok. 3 m szerokości
-        const float SinkSwampRadiusMeters = 20f;
+        const float SinkSwampRadiusMeters = 30f;
+        // [propozycja Claude] Gdzie może być bagno (decyzja gracza: „woda pojawia się inteligentnie”, nie na zboczach gór).
+        const float SinkSwampMaxN = 0.2f;          // dołek z bagnem: najwyżej ok. 14 m nad rzeką (niziny)
+        const float SinkSwampMaxRelief = 0.04f;    // i w płaskiej okolicy: do ok. 5 m różnicy wysokości w promieniu 24 m
+        const float SinkSwampFillN = 0.0125f;      // woda wypełnia dołek do ok. 1,5 m nad dnem
+        internal const float RiverSwampMaxN = 0.105f; // bagno przy rzece tylko na płaskim dnie doliny (do ok. 3 m nad wodą)
         const int StreamCell = 4;               // potoki szukają drogi w dół na siatce co 4 m
 
         // Buduje mapę z ziarna. Próbuje kolejnych wariantów, aż któryś przejdzie sprawdzenie grywalności.
@@ -374,6 +379,10 @@ namespace Osada.Simulation.Map
             const int cn = N / StreamCell;
             float CoarseHeight(int cx, int cz) => h[MapData.Index(cx * StreamCell + 2, cz * StreamCell + 2)];
             var points = new List<Vec2>();
+            var visited = new bool[cn * cn];
+            var parent = new int[cn * cn];
+            var flood = new bool[cn * cn];
+            var route = new List<int>();
 
             // Liczba potoków w przepisie jest na 1 km²; większa mapa ma ich proporcjonalnie więcej.
             int streams = (int)(p.Streams * FeatureScale * FeatureScale);
@@ -393,23 +402,25 @@ namespace Osada.Simulation.Map
                 int cx = sx / StreamCell, cz = sz / StreamCell;
                 bool endsInHollow = false;
                 points.Clear();
-                for (int step = 0; step < 2000; step++)
+                Array.Clear(visited, 0, visited.Length);
+                for (int step = 0; step < 3000; step++)
                 {
                     var here = types[MapData.Index(cx * StreamCell + 2, cz * StreamCell + 2)];
                     if (step > 2 && IsWater(here))
                         break; // dopłynął do rzeki lub innego potoku
                     points.Add(new Vec2(cx * StreamCell + 2.5f, cz * StreamCell + 2.5f));
+                    visited[cz * cn + cx] = true;
 
                     // Idziemy do najniższego sąsiada (z odrobiną losowości, żeby potok się wił).
                     int bx = -1, bz = -1;
-                    float best = CoarseHeight(cx, cz);
+                    float hereH = CoarseHeight(cx, cz), best = hereH;
                     for (int dz = -1; dz <= 1; dz++)
                     for (int dx = -1; dx <= 1; dx++)
                     {
                         if (dx == 0 && dz == 0)
                             continue;
                         int nx = cx + dx, nz = cz + dz;
-                        if (nx < 0 || nz < 0 || nx >= cn || nz >= cn)
+                        if (nx < 0 || nz < 0 || nx >= cn || nz >= cn || visited[nz * cn + nx])
                             continue;
                         float nh = CoarseHeight(nx, nz) + (r.NextFloat() - 0.5f) * 0.0015f;
                         if (nh < best)
@@ -422,8 +433,32 @@ namespace Osada.Simulation.Map
                     if (bx < 0)
                     {
                         // Dołek bez odpływu. Na brzegu mapy potok po prostu wypływa poza mapę.
-                        endsInHollow = cx > 0 && cz > 0 && cx < cn - 1 && cz < cn - 1;
-                        break;
+                        bool interior = cx > 0 && cz > 0 && cx < cn - 1 && cz < cn - 1;
+                        if (!interior)
+                            break;
+                        // [propozycja Claude] Woda zbiera się w bagno tylko w niskim, płaskim zagłębieniu.
+                        // Na zboczu wzgórza czy góry dołek szybko się wypełnia i potok płynie dalej w dół.
+                        if (hereH < SinkSwampMaxN && Relief(h, cx * StreamCell + 2, cz * StreamCell + 2, 24) < SinkSwampMaxRelief)
+                        {
+                            endsInHollow = true;
+                            break;
+                        }
+                        // Woda wypełnia dołek i przelewa się przez najniższe miejsce na jego brzegu.
+                        // Potok płynie wąskim korytem prosto do tego przelewu, a nie rozlewa się po dołku.
+                        int outlet = FindOutlet(cx, cz, hereH, cn, CoarseHeight, visited, parent, flood);
+                        if (outlet < 0)
+                            break;
+                        route.Clear();
+                        for (int c = outlet; c != cz * cn + cx; c = parent[c])
+                            route.Add(c);
+                        for (int j = route.Count - 1; j > 0; j--)
+                        {
+                            int c = route[j];
+                            visited[c] = true;
+                            points.Add(new Vec2((c % cn) * StreamCell + 2.5f, (c / cn) * StreamCell + 2.5f));
+                        }
+                        bx = outlet % cn;
+                        bz = outlet / cn;
                     }
                     cx = bx;
                     cz = bz;
@@ -435,12 +470,111 @@ namespace Osada.Simulation.Map
                         TerrainType.Stream);
 
                 if (endsInHollow && points.Count > 0)
+                    FillHollowWithSwamp(points[points.Count - 1], types, h);
+            }
+        }
+
+        // Szuka przelewu z dołka (na siatce potoków): zalewa okolicę od najniższych pól, aż trafi na pole
+        // niższe niż dno dołka, czyli za jego brzegiem. Zwraca to pole (albo -1), a parent prowadzi z niego
+        // z powrotem do dołka najniższą drogą przez brzeg.
+        static int FindOutlet(int cx, int cz, float bottom, int cn, Func<int, int, float> height,
+                              bool[] visited, int[] parent, bool[] seen)
+        {
+            const int MaxCells = 6000; // dołek do ok. 300 × 300 m; większy uznajemy za bezodpływowy
+            Array.Clear(seen, 0, seen.Length);
+            var heap = new List<(float h, int c)>();
+            void Push(float hh, int c)
+            {
+                heap.Add((hh, c));
+                for (int i = heap.Count - 1; i > 0;)
                 {
-                    var end = points[points.Count - 1];
-                    StampSegment(end, end, SinkSwampRadiusMeters, types, t =>
-                        t == TerrainType.Meadow || t == TerrainType.Hill, TerrainType.Swamp);
+                    int up = (i - 1) / 2;
+                    if (heap[up].h <= heap[i].h)
+                        break;
+                    (heap[up], heap[i]) = (heap[i], heap[up]);
+                    i = up;
                 }
             }
+            (float h, int c) Pop()
+            {
+                var top = heap[0];
+                heap[0] = heap[heap.Count - 1];
+                heap.RemoveAt(heap.Count - 1);
+                for (int i = 0; ;)
+                {
+                    int a = i * 2 + 1, b = a + 1, m = i;
+                    if (a < heap.Count && heap[a].h < heap[m].h) m = a;
+                    if (b < heap.Count && heap[b].h < heap[m].h) m = b;
+                    if (m == i)
+                        break;
+                    (heap[m], heap[i]) = (heap[i], heap[m]);
+                    i = m;
+                }
+                return top;
+            }
+
+            int start = cz * cn + cx;
+            seen[start] = true;
+            Push(bottom, start);
+            for (int count = 0; heap.Count > 0 && count < MaxCells; count++)
+            {
+                var (hh, c) = Pop();
+                int px = c % cn, pz = c / cn;
+                if (c != start && !visited[c] && height(px, pz) < bottom)
+                    return c;
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int nx = px + dx, nz = pz + dz;
+                    if (nx < 0 || nz < 0 || nx >= cn || nz >= cn)
+                        continue;
+                    int nc = nz * cn + nx;
+                    if (seen[nc] || visited[nc])
+                        continue;
+                    seen[nc] = true;
+                    parent[nc] = c;
+                    // Kolejność: po wysokości przelewu (najwyższy punkt na drodze), więc woda idzie przez najniższy brzeg.
+                    Push(MathF.Max(hh, height(nx, nz)), nc);
+                    if (nx == 0 || nz == 0 || nx == cn - 1 || nz == cn - 1)
+                        return nc; // przelew za brzeg mapy
+                }
+            }
+            return -1;
+        }
+
+        // [propozycja Claude] Bagno w zagłębieniu: woda wypełnia dołek do pewnego poziomu, więc bagno
+        // zajmuje tylko najniższe miejsca w promieniu SinkSwampRadiusMeters (do ok. 1,5 m nad dnem dołka),
+        // a nie równe koło wchodzące na zbocza.
+        static void FillHollowWithSwamp(Vec2 center, TerrainType[] types, float[] h)
+        {
+            int cx = ClampCell(center.X), cz = ClampCell(center.Y);
+            float level = h[MapData.Index(cx, cz)] + SinkSwampFillN;
+            int rad = (int)SinkSwampRadiusMeters;
+            for (int z = Math.Max(0, cz - rad); z <= Math.Min(N - 1, cz + rad); z++)
+            for (int x = Math.Max(0, cx - rad); x <= Math.Min(N - 1, cx + rad); x++)
+            {
+                int dx = x - cx, dz = z - cz;
+                if (dx * dx + dz * dz > rad * rad)
+                    continue;
+                int i = MapData.Index(x, z);
+                if ((types[i] == TerrainType.Meadow || types[i] == TerrainType.Hill) && h[i] < level)
+                    types[i] = TerrainType.Swamp;
+            }
+        }
+
+        // Różnica wysokości (względna) między najwyższym a najniższym punktem w kwadracie o promieniu radius m.
+        static float Relief(float[] h, int x, int z, int radius)
+        {
+            float min = float.MaxValue, max = float.MinValue;
+            for (int dz = -radius; dz <= radius; dz += 4)
+            for (int dx = -radius; dx <= radius; dx += 4)
+            {
+                int px = Math.Clamp(x + dx, 0, N - 1), pz = Math.Clamp(z + dz, 0, N - 1);
+                float v = h[MapData.Index(px, pz)];
+                min = MathF.Min(min, v);
+                max = MathF.Max(max, v);
+            }
+            return max - min;
         }
 
         // Ustawia rodzaj terenu w pasie wokół odcinka a–b, tam gdzie pozwala warunek.
@@ -480,7 +614,7 @@ namespace Osada.Simulation.Map
                         continue;
                     float m = Noise.Fbm((x + 0.5f) / N * 5 * FeatureScale, (z + 0.5f) / N * 5 * FeatureScale, s + 70);
                     bool nearRiver = riverDist[i] < p.SwampNearRiverMeters + 60 * m;
-                    if (nearRiver && h[i] < 0.24f && m > p.SwampThreshold)
+                    if (nearRiver && h[i] < RiverSwampMaxN && m > p.SwampThreshold)
                         types[i] = TerrainType.Swamp;
                 }
             });
@@ -577,7 +711,8 @@ namespace Osada.Simulation.Map
                     else if (map.Types[i] == TerrainType.Swamp)
                     {
                         // Oczka wody na bagnie: lustro 0,1 m pod gruntem, dno do 0,7 m pod lustrem.
-                        float pond = SwampPond(i % N, i / N);
+                        // Oczka tylko tam, gdzie jest płasko: na pochyłym gruncie woda by spłynęła.
+                        float pond = SwampPond(i % N, i / N) * Noise.SmoothStep(0.08f, 0.03f, GroundSlope(h, landFloor, i % N, i / N));
                         if (pond > 0)
                         {
                             float depth = 0.1f + 0.6f * pond;
@@ -591,6 +726,17 @@ namespace Osada.Simulation.Map
                     maxHeight = meters;
             }
             map.MaxHeight = maxHeight;
+        }
+
+        // Spadek gruntu (m na m) w komórce, liczony na odcinku 4 m.
+        static float GroundSlope(float[] h, float[] landFloor, int x, int z)
+        {
+            float G(int px, int pz)
+            {
+                int i = MapData.Index(Math.Clamp(px, 0, N - 1), Math.Clamp(pz, 0, N - 1));
+                return MathF.Max(h[i], landFloor[i]);
+            }
+            return (MathF.Abs(G(x + 2, z) - G(x - 2, z)) + MathF.Abs(G(x, z + 2) - G(x, z - 2))) * HeightScale / 4f;
         }
 
         // Głębokość wody w metrach ze względnej głębokości koryta (0..1). Przy brzegu ok. 0,2 m.

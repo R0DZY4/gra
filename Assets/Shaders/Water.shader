@@ -186,9 +186,12 @@ Shader "Osada/Water"
 
                 // --- Piana: pasek przy brzegu (idzie za falą) i spieniona woda na bystrzach.
                 half shore = 1 - saturate(shoreDepth / _FoamDepth);
-                half shoreFoam = saturate((shore * shore * 1.4 * input.color.g - foamNoise) * 7);
-                half rapidsFoam = saturate((input.rapids * 1.05 - foamNoise) * 5);
+                // Siła piany (0..1) mówi, jaką część powierzchni piana zakrywa: piana pojawia się najpierw
+                // tam, gdzie szum jest najwyższy, więc przy małej sile to pojedyncze strzępy, a nie biała plama.
+                half shoreFoam = saturate((shore * shore * 1.4 * input.color.g - (1 - foamNoise)) * 6);
+                half rapidsFoam = saturate((input.rapids * 0.7 - (1 - foamNoise)) * 5);
                 half foam = max(shoreFoam, rapidsFoam);
+                color = lerp(color, color * 0.6 + _FoamColor.rgb * 0.4, input.rapids * 0.25); // spieniona, jaśniejsza woda na bystrzu
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.5 + light.color * (0.5 + 0.5 * shadow));
                 color = lerp(color, foamLit, foam);
                 alpha = lerp(alpha, 1, foam);

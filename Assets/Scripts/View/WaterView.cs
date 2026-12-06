@@ -24,7 +24,7 @@ namespace Osada.View
         const float RiverSpeed = 0.9f;     // m/s w nurcie rzeki średniej szerokości
         const float StreamMinSpeed = 0.3f; // m/s, potok na płaskim
         const float StreamMaxSpeed = 2.5f; // m/s, potok na stromym zboczu
-        const float RapidsFromSlope = 0.12f, RapidsFullSlope = 0.35f; // spadek (m/m), od którego potok się pieni
+        const float RapidsFromSlope = 0.3f, RapidsFullSlope = 0.9f; // spadek (m/m), od którego potok się pieni
         // Ile piany przy brzegu (0..1): rzeki, potoki, oczka na bagnach.
         const float RiverFoam = 1f, StreamFoam = 0.15f, PondFoam = 0.3f;
         const int NormalMapSize = 256;
@@ -150,12 +150,19 @@ namespace Osada.View
             return new Vector2(dir.X, dir.Y) * (RiverSpeed * widthFactor);
         }
 
-        // Spadek terenu w dół (m na m) w komórce: kierunek to kierunek spływu, długość to stromizna.
+        // Spadek koryta potoku w dół (m na m): kierunek to kierunek spływu, długość to stromizna.
+        // Liczymy go tylko po dnie koryta: punkt poza potokiem (stromy brzeg) zastępuje środek, więc
+        // strome brzegi nie udają bystrza, a liczy się tylko spadek wzdłuż biegu potoku.
         static Vector2 Downhill(MapData map, int x, int z)
         {
             int n = MapData.Resolution;
-            float H(int px, int pz) => map.Heights[MapData.Index(Mathf.Clamp(px, 0, n - 1), Mathf.Clamp(pz, 0, n - 1))];
-            return new Vector2(H(x - 3, z) - H(x + 3, z), H(x, z - 3) - H(x, z + 3)) / 6f;
+            float center = map.Heights[MapData.Index(x, z)];
+            float H(int px, int pz)
+            {
+                int i = MapData.Index(Mathf.Clamp(px, 0, n - 1), Mathf.Clamp(pz, 0, n - 1));
+                return map.WaterDepth[i] > 0 ? map.Heights[i] : center;
+            }
+            return new Vector2(H(x - 4, z) - H(x + 4, z), H(x, z - 4) - H(x, z + 4)) / 8f;
         }
 
         // --- Siatka ----------------------------------------------------------------------------
