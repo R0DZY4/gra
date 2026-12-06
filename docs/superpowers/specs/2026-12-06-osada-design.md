@@ -1,6 +1,6 @@
 # Osada: dokument projektu gry
 
-*Data: 2026-12-06 · Status: szkic do akceptacji*
+*Data: 2026-12-06 · Status: zaakceptowany*
 
 Oznaczenia:
 - **[decyzja gracza]** to rzecz ustalona przez autora gry w rozmowie.
