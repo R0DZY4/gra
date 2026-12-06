@@ -133,27 +133,32 @@ namespace Osada.Simulation.Map
             float h = MapGenerator.BaseHeight(map.Recipe, map.NoiseSeed, u, v);
 
             float waterDepth = 0;
+            float landFloor = MapGenerator.LandMinN;
+            bool inRiver = false;
             foreach (var (points, halfWidth) in rivers)
             {
-                float d = DistanceToPolyline(points, x, z);
-                if (d > halfWidth + MapGenerator.ValleyFalloffMeters)
+                float d = DistanceToPolyline(points, x, z, out Vec2 nearest);
+                if (d > halfWidth + MapGenerator.MaxValleyReachMeters)
                     continue;
-                float valley = Noise.SmoothStep(halfWidth, halfWidth + MapGenerator.ValleyFalloffMeters, d);
-                h = MathF.Min(h, MapGenerator.WaterLevelN + (h - 0.06f) * valley);
+                float gentle = MapGenerator.BankGentleness(map.NoiseSeed, nearest.X, nearest.Y);
+                MapGenerator.ShapeValley(gentle, d, halfWidth, ref h, ref landFloor);
                 if (d < halfWidth)
-                    waterDepth = MathF.Max(waterDepth, 1 - d / halfWidth);
+                {
+                    inRiver = true;
+                    waterDepth = MathF.Max(waterDepth, 0.8f * MapGenerator.BankProfile(gentle, d, halfWidth));
+                }
             }
 
-            if (waterDepth > 0)
+            if (inRiver)
             {
                 type = waterDepth > 0.3f ? TerrainType.DeepWater : TerrainType.ShallowWater;
                 forest = 0;
-                return map.WaterLevel - (0.3f + waterDepth * 3f);
+                return map.WaterLevel - MapGenerator.RiverDepthMeters(waterDepth);
             }
 
             type = MapGenerator.ClassifyLand(h);
             forest = MapGenerator.ForestDensity(map.Recipe, map.NoiseSeed, u, v, type, h);
-            return MathF.Max(h, MapGenerator.LandMinN) * MapGenerator.HeightScale;
+            return MathF.Max(h, landFloor) * MapGenerator.HeightScale;
         }
 
         // Rzeki z mapy, przedłużone prosto poza brzegi (dopływy tylko od strony źródła).
@@ -177,17 +182,24 @@ namespace Osada.Simulation.Map
             return result;
         }
 
-        static float DistanceToPolyline(List<Vec2> pts, float x, float z)
+        static float DistanceToPolyline(List<Vec2> pts, float x, float z, out Vec2 nearest)
         {
             float best = float.MaxValue;
+            nearest = pts[0];
             for (int i = 0; i + 1 < pts.Count; i++)
             {
                 Vec2 a = pts[i], b = pts[i + 1];
                 float vx = b.X - a.X, vy = b.Y - a.Y;
                 float t = ((x - a.X) * vx + (z - a.Y) * vy) / (vx * vx + vy * vy);
                 t = t < 0 ? 0 : t > 1 ? 1 : t;
-                float dx = x - (a.X + vx * t), dz = z - (a.Y + vy * t);
-                best = MathF.Min(best, dx * dx + dz * dz);
+                float cx = a.X + vx * t, cz = a.Y + vy * t;
+                float dx = x - cx, dz = z - cz;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < best)
+                {
+                    best = d2;
+                    nearest = new Vec2(cx, cz);
+                }
             }
             return MathF.Sqrt(best);
         }

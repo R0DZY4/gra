@@ -91,3 +91,23 @@ Na środku łąki stoi szary słup. To miejsce startu osadników, tymczasowe do 
 ### Do zrobienia później
 - Generowanie trwa kilka sekund i na ten czas gra się zatrzymuje. Później: ekran ładowania i liczenie w tle.
 - Potoki i bagna są tylko na mapie, w okolicy ich nie ma. Z daleka tego nie widać.
+
+---
+
+## 2026-12-06 · Łagodniejsze brzegi rzek
+
+### Co się zmieniło
+- Brzegi rzek **zmieniają się wzdłuż biegu** (decyzja gracza: „nie aż tak stromo, albo chociaż w niektórych miejscach”):
+  - **łagodne odcinki**: szeroka dolina (do ok. 330 m), do 70 m płaskiej łąki nad wodą, ląd schodzi prawie do poziomu wody (0,25 m), a płycizna przy brzegu jest długa,
+  - **strome odcinki**: wąska dolina jak wcześniej, zbocza rosną o ok. 30 m na 60 m od wody.
+- O tym, który odcinek jest który, decyduje szum w skali ok. 700 m, liczony w najbliższym punkcie rzeki. Dzięki temu cały przekrój doliny ma jeden charakter, a odcinki przechodzą w siebie płynnie, bez ścian.
+- Okolica za brzegiem mapy używa tej samej funkcji (`MapGenerator.ShapeValley`), więc dolina nie zmienia się na granicy.
+
+### Gdzie i co można zmienić
+Stałe na początku sekcji „Kształt doliny rzecznej” w `Simulation/Map/MapGenerator.cs`:
+- `MaxFlatMeters`: szerokość płaskiej łąki nad wodą w najłagodniejszych miejscach,
+- `MaxExtraFalloff`: o ile szersze są zbocza doliny,
+- `MaxBeachMeters`: długość łagodnego zejścia do wody,
+- `BankGentleness`: jak często i jak długie są łagodne odcinki.
+
+Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.

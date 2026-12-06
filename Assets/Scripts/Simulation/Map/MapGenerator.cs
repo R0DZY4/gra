@@ -34,7 +34,8 @@ namespace Osada.Simulation.Map
 
         // Wysokości względne (z przepisu w szkicu).
         internal const float WaterLevelN = 0.08f;   // poziom wody w rzekach
-        internal const float LandMinN = 0.09f;      // ląd zawsze trochę nad wodą
+        internal const float LandMinN = 0.09f;      // ląd zawsze trochę nad wodą (ok. 1,2 m)
+        internal const float BankMinN = 0.0822f;    // tuż przy rzece ląd może zejść do ok. 0,25 m nad wodę
         const float HillN = 0.3f;          // od tej wysokości: wzgórze
         const float MountainN = 0.58f;     // od tej: góry (nie do przejścia)
         const float PeakN = 0.92f;         // od tej: śnieżny szczyt
@@ -69,14 +70,16 @@ namespace Osada.Simulation.Map
             var isRiver = new bool[N * N];
             var riverDist = new float[N * N];  // odległość do najbliższej rzeki w metrach
             Array.Fill(riverDist, float.MaxValue);
+            var landFloor = new float[N * N];  // najniższa dozwolona wysokość lądu (przy rzekach niżej)
+            Array.Fill(landFloor, LandMinN);
 
             BuildHeights(recipe, s, h);
-            BuildRivers(map, recipe, r, s, h, riverDepth, isRiver, riverDist);
+            BuildRivers(map, recipe, r, s, h, riverDepth, isRiver, riverDist, landFloor);
             ClassifyTerrain(map.Types, h, riverDepth, isRiver);
             BuildStreams(map.Types, h, recipe, r);
             BuildSwamps(map.Types, h, riverDist, recipe, s);
             BuildForest(map.Forest, map.Types, h, recipe, s);
-            ConvertToMeters(map, h, riverDepth, isRiver);
+            ConvertToMeters(map, h, riverDepth, isRiver, landFloor);
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
 
             map.Costs = new MovementCostGrid(map);
@@ -163,7 +166,7 @@ namespace Osada.Simulation.Map
         // --- 3. Rzeki --------------------------------------------------------------------------
 
         static void BuildRivers(MapData map, MapRecipe p, MapRandom r, int s,
-                                float[] h, float[] riverDepth, bool[] isRiver, float[] riverDist)
+                                float[] h, float[] riverDepth, bool[] isRiver, float[] riverDist, float[] landFloor)
         {
             foreach (var rr in p.Rivers)
             {
@@ -180,7 +183,7 @@ namespace Osada.Simulation.Map
                     path.FordPositions.Add(r.Range(0.15f, 0.85f));
                 map.Rivers.Add(path);
 
-                CarveRiver(path, rr, s, h, riverDepth, isRiver, riverDist);
+                CarveRiver(path, rr, s, h, riverDepth, isRiver, riverDist, landFloor);
             }
         }
 
@@ -206,35 +209,40 @@ namespace Osada.Simulation.Map
         }
 
         static void CarveRiver(RiverPath path, RiverRecipe rr, int s,
-                               float[] h, float[] riverDepth, bool[] isRiver, float[] riverDist)
+                               float[] h, float[] riverDepth, bool[] isRiver, float[] riverDist, float[] landFloor)
         {
             // Najpierw dla każdej komórki w pobliżu: odległość od rzeki i miejsce wzdłuż rzeki (0..1).
+            // Każdy wiersz liczymy osobno (równolegle), sprawdzając tylko odcinki rzeki, które go dotyczą.
             var dist = new float[N * N];
             var along = new float[N * N];
             Array.Fill(dist, float.MaxValue);
-            float reach = rr.HalfWidthMeters * 1.5f + ValleyFalloffMeters + 4;
+            float reach = rr.HalfWidthMeters * 1.5f + MaxValleyReachMeters + 4;
             int segments = path.Points.Count - 1;
-            for (int i = 0; i < segments; i++)
+            Parallel.For(0, N, z =>
             {
-                Vec2 a = path.Points[i], b = path.Points[i + 1];
-                int x0 = ClampCell(MathF.Min(a.X, b.X) - reach), x1 = ClampCell(MathF.Max(a.X, b.X) + reach);
-                int z0 = ClampCell(MathF.Min(a.Y, b.Y) - reach), z1 = ClampCell(MathF.Max(a.Y, b.Y) + reach);
-                float vx = b.X - a.X, vy = b.Y - a.Y, vv = vx * vx + vy * vy;
-                for (int z = z0; z <= z1; z++)
-                for (int x = x0; x <= x1; x++)
+                float pz = z + 0.5f;
+                for (int i = 0; i < segments; i++)
                 {
-                    float px = x + 0.5f, pz = z + 0.5f;
-                    float t = Clamp01(((px - a.X) * vx + (pz - a.Y) * vy) / vv);
-                    float dx = px - (a.X + vx * t), dz = pz - (a.Y + vy * t);
-                    float d = MathF.Sqrt(dx * dx + dz * dz);
-                    int idx = MapData.Index(x, z);
-                    if (d < dist[idx])
+                    Vec2 a = path.Points[i], b = path.Points[i + 1];
+                    if (pz < MathF.Min(a.Y, b.Y) - reach || pz > MathF.Max(a.Y, b.Y) + reach)
+                        continue;
+                    int x0 = ClampCell(MathF.Min(a.X, b.X) - reach), x1 = ClampCell(MathF.Max(a.X, b.X) + reach);
+                    float vx = b.X - a.X, vy = b.Y - a.Y, vv = vx * vx + vy * vy;
+                    for (int x = x0; x <= x1; x++)
                     {
-                        dist[idx] = d;
-                        along[idx] = (i + t) / segments;
+                        float px = x + 0.5f;
+                        float t = Clamp01(((px - a.X) * vx + (pz - a.Y) * vy) / vv);
+                        float dx = px - (a.X + vx * t), dz = pz - (a.Y + vy * t);
+                        float d = MathF.Sqrt(dx * dx + dz * dz);
+                        int idx = MapData.Index(x, z);
+                        if (d < dist[idx])
+                        {
+                            dist[idx] = d;
+                            along[idx] = (i + t) / segments;
+                        }
                     }
                 }
-            }
+            });
 
             // Potem żłobimy dolinę i ustalamy głębokość wody.
             Parallel.For(0, N, z =>
@@ -247,9 +255,14 @@ namespace Osada.Simulation.Map
                         continue;
                     float bt = along[i];
                     float halfWidth = rr.HalfWidthMeters * (0.65f + 0.8f * Noise.Fbm(bt * 5, 1.7f, s + 7));
+                    // Charakter brzegu bierzemy z najbliższego punktu rzeki, żeby cały przekrój doliny był jednolity.
+                    float fi = bt * segments;
+                    int si = Math.Min((int)fi, segments - 1);
+                    Vec2 a = path.Points[si], b = path.Points[si + 1];
+                    float ft = fi - si;
+                    float gentle = BankGentleness(s, a.X + (b.X - a.X) * ft, a.Y + (b.Y - a.Y) * ft);
 
-                    float valley = Noise.SmoothStep(halfWidth, halfWidth + ValleyFalloffMeters, d);
-                    h[i] = MathF.Min(h[i], WaterLevelN + (h[i] - 0.06f) * valley);
+                    ShapeValley(gentle, d, halfWidth, ref h[i], ref landFloor[i]);
                     if (d < riverDist[i])
                         riverDist[i] = d;
 
@@ -262,7 +275,7 @@ namespace Osada.Simulation.Map
                             float k = (bt - ford) / 0.025f;
                             depth *= 1 - 0.8f * MathF.Exp(-k * k); // bród: tu rzeka jest płytka
                         }
-                        depth *= 1 - d / halfWidth; // najgłębiej w nurcie, płycej przy brzegach
+                        depth *= BankProfile(gentle, d, halfWidth);
                         if (depth > riverDepth[i])
                             riverDepth[i] = depth;
                         isRiver[i] = true;
@@ -270,6 +283,39 @@ namespace Osada.Simulation.Map
                 }
             });
         }
+
+        // --- Kształt doliny rzecznej (wspólny dla mapy i okolicy za brzegiem) ------------------
+
+        // [propozycja Claude] Brzegi zmieniają się wzdłuż rzeki:
+        //   0 = stromo: wąska dolina, ląd tuż nad wodą opada szybko (jak dotąd),
+        //   1 = łagodnie: szeroka dolina z płaskimi łąkami nad wodą i płytkim, długim zejściem do wody.
+        // Szum jest liczony od pozycji na mapie, więc ten sam brzeg ma ten sam charakter także w okolicy.
+        const float MaxFlatMeters = 70f;     // płaska łąka nad wodą w najłagodniejszych miejscach
+        const float MaxExtraFalloff = 200f;  // o ile szersze są zbocza doliny w najłagodniejszych miejscach
+        const float MaxBeachMeters = 30f;    // długość łagodnego zejścia do wody
+        internal const float MaxValleyReachMeters = MaxFlatMeters + ValleyFalloffMeters + MaxExtraFalloff;
+
+        internal static float BankGentleness(int s, float x, float z) =>
+            Noise.SmoothStep(0.3f, 0.7f, Noise.Fbm(x / 700f, z / 700f, s + 21)); // zmienia się powoli, bez nagłych ścian
+
+        // Obniża teren wokół rzeki (h względne) i ustala, jak nisko może zejść ląd przy wodzie (landFloor).
+        internal static void ShapeValley(float gentle, float d, float halfWidth, ref float h, ref float landFloor)
+        {
+            float flat = MaxFlatMeters * gentle;
+            float falloff = ValleyFalloffMeters + MaxExtraFalloff * gentle;
+            float valley = Noise.SmoothStep(halfWidth + flat, halfWidth + flat + falloff, d);
+            h = MathF.Min(h, WaterLevelN + (h - 0.06f) * valley);
+
+            // Ląd przy samej wodzie jest tylko trochę wyżej niż woda, dalej wraca do zwykłego minimum.
+            float beach = 3f + MaxBeachMeters * gentle;
+            float floor = BankMinN + (LandMinN - BankMinN) * Noise.SmoothStep(halfWidth, halfWidth + beach, d);
+            if (floor < landFloor)
+                landFloor = floor;
+        }
+
+        // Jak głęboko jest w danym miejscu koryta (0 przy brzegu, 1 w nurcie). Łagodne brzegi mają długą płyciznę.
+        internal static float BankProfile(float gentle, float d, float halfWidth) =>
+            MathF.Pow(1 - d / halfWidth, 1 + 1.5f * gentle);
 
         // --- 4. Rodzaj terenu ------------------------------------------------------------------
 
@@ -465,7 +511,7 @@ namespace Osada.Simulation.Map
 
         // --- Wysokość w metrach ----------------------------------------------------------------
 
-        static void ConvertToMeters(MapData map, float[] h, float[] riverDepth, bool[] isRiver)
+        static void ConvertToMeters(MapData map, float[] h, float[] riverDepth, bool[] isRiver, float[] landFloor)
         {
             map.WaterLevel = WaterLevelN * HeightScale;
             float maxHeight = 0;
@@ -474,13 +520,13 @@ namespace Osada.Simulation.Map
                 float meters;
                 if (isRiver[i])
                 {
-                    float depth = 0.3f + riverDepth[i] * 3.5f;
+                    float depth = RiverDepthMeters(riverDepth[i]);
                     map.WaterDepth[i] = depth;
                     meters = map.WaterLevel - depth;
                 }
                 else
                 {
-                    meters = MathF.Max(h[i], LandMinN) * HeightScale;
+                    meters = MathF.Max(h[i], landFloor[i]) * HeightScale;
                     if (map.Types[i] == TerrainType.Stream)
                     {
                         meters -= 0.6f; // koryto potoku
@@ -493,6 +539,9 @@ namespace Osada.Simulation.Map
             }
             map.MaxHeight = maxHeight;
         }
+
+        // Głębokość wody w metrach ze względnej głębokości koryta (0..1). Przy brzegu ok. 0,2 m.
+        internal static float RiverDepthMeters(float relativeDepth) => 0.2f + relativeDepth * 3.5f;
 
         static float Clamp01(float t) => t < 0 ? 0 : t > 1 ? 1 : t;
         static int ClampCell(float meters) => Math.Clamp((int)MathF.Floor(meters), 0, N - 1);
