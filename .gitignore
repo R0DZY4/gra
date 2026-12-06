@@ -47,3 +47,9 @@ crashlytics-build.properties
 # System
 .DS_Store
 Thumbs.db
+
+# Robocze pliki z rozmów o projekcie (makiety)
+.superpowers/
+
+# Narzędzia lokalne (Node.js, instalatory) - nie są częścią gry
+/node/

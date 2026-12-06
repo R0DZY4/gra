@@ -79,7 +79,31 @@ Dzięki temu:
 
 ### 5.2 Teren i mapa
 
-- **Na start: jedna przygotowana mapa** na Unity Terrain, około 1×1 km, z lasem, łąkami, kamieniem, rzeką i polami o różnej żyzności. **[propozycja Claude]** Claude generuje ją skryptem w edytorze (wzgórza, rzeka, rozmieszczenie drzew i złóż). Autor może potem ręcznie ją rzeźbić w edytorze terenu. Mapy losowe w samej grze będą później.
+**Mapa jest losowana przy każdej nowej grze. [decyzja gracza]** Ustalenia z rozmowy z 2026-12-06. Szkic generatora, na którym je uzgodniono, leży w `.superpowers/brainstorm/mapy/krajobraz-v6.html`, poza git.
+
+- **Rozmiar:** około 1×1 km, na Unity Terrain. **[propozycja Claude]**
+- **Ziarno losowania:** każda mapa powstaje z jednej liczby (ziarna). To samo ziarno zawsze daje tę samą mapę. Zapis gry przechowuje ziarno i zmiany zrobione przez gracza, a nie cały teren. Można też podać ziarno ręcznie, żeby zagrać na tej samej mapie co ktoś inny. **[propozycja Claude]**
+- **Charakter: pogórze. [decyzja gracza]** Pofałdowany teren z wieloma wzgórzami, dużo lasów i potoków, trochę bagien.
+- **Rozmieszczenie wszystkiego jest losowe. [decyzja gracza]** Skąd i dokąd płyną rzeki, ile ich jest i czy się łączą, gdzie są góry, lasy i bagna. Za każdym razem inaczej.
+
+**Elementy krajobrazu na start [decyzja gracza]:** wzgórza, góry, las, rzeki, potoki, bagna, łąki. **Zwierzyna, żyzność gleby i złoża surowców dojdą później [decyzja gracza]**, jako kolejna warstwa tej samej mapy.
+
+| Element | Jak wygląda i jak działa |
+|---|---|
+| **Łąki** | płaskie, otwarte, trawiaste. Najłatwiej się na nich buduje. |
+| **Wzgórza** | łagodne wzniesienia. Budować można, teren pod budynkiem się wyrównuje. Wymuszają kręte drogi. |
+| **Góry** **[decyzja gracza: nie tylko na brzegach]** | strome i niedostępne: nie da się po nich chodzić ani budować, najwyższe mają śnieżne szczyty. Losowane jako 1–3 **pasma górskie** w środku mapy (losowe miejsce, kierunek i długość, z pogórzem dookoła), 0–2 **pojedyncze masywy** i **czasem** góry na 1–2 brzegach mapy (w około 2 na 3 gry). **[liczby: propozycja Claude]** |
+| **Las** | pojedyncze drzewa jako osobne obiekty, w skupiskach gęstych w środku i rzadszych na skraju. Rzadkie drzewa też na bagnach i u stóp gór. |
+| **Rzeki** **[decyzja gracza: przeszkoda, głębokość ma znaczenie]** | 1–3 na mapę, płyną z dowolnej strony na dowolną, czasem się łączą. **Głęboka woda** jest nie do przejścia i trzeba nad nią postawić most. **Płycizna (bród)** daje się przejść wolniej. Szersze odcinki są płytsze. Na każdej rzece jest kilka losowych brodów. Rzeka może przeciąć pasmo górskie i utworzyć wąwóz. |
+| **Potoki** **[decyzja gracza]** | małe, płytkie strumienie spływające ze wzgórz i gór do rzek. Da się je przejść wszędzie z lekkim spowolnieniem. Nie można na nich budować. **[propozycja Claude]** |
+| **Bagna** **[decyzja gracza]** | podmokłe, płaskie tereny przy rzekach i w zagłębieniach, z oczkami wody i trzciną. Ruch jest bardzo wolny, budować nie można, a drogę da się poprowadzić tylko dodatkową pracą. **[propozycja Claude]** |
+
+**Zasady grywalności [propozycja Claude]:** generator sprawdza każdą wylosowaną mapę i w razie potrzeby losuje ją ponownie lub poprawia:
+- miejsce startu osadników jest na łące, blisko lasu i wody;
+- z miejsca startu da się dojść do większości mapy, choćby przez brody;
+- rzeki nie biegną tuż przy brzegu mapy;
+- góry nie zajmują więcej niż około 1/4 mapy.
+
 - Symulacja wewnętrznie dzieli mapę na **niewidoczną siatkę kosztów ruchu** do wyszukiwania ścieżek (komórka około 1 m). Gracz jej **nie widzi** i nie wpływa ona na stawianie budynków. Służy tylko do tego, żeby osadnicy znaleźli drogę. **[propozycja Claude]**
 - Zasoby na mapie, czyli drzewa, złoża kamienia i zwierzęta, są obiektami symulacji z pozycją. Drzewa odrastają powoli.
 
@@ -165,14 +189,14 @@ Każdy etap kończy się wersją, którą autor uruchamia i sprawdza przed kolej
 | Etap | Co powstaje | Co da się sprawdzić |
 |---|---|---|
 | **0. Fundament** | struktura folderów, dwa assembly (Symulacja / Widok), pętla czasu z prędkościami, kamera, dziennik projektu | latanie kamerą nad płaskim terenem, zegar i pora roku w rogu ekranu, pauza i przyspieszanie |
-| **1. Mapa gry** **[decyzja gracza: mapa jako pierwszy duży element]** | teren 1×1 km generowany skryptem: wzgórza, rzeka, lasy, łąki, złoża kamienia, zwierzyna, mapa żyzności ziemi; zasoby zapisane w symulacji; widok żyzności i zasobów po wciśnięciu klawisza; niewidoczna siatka kosztów ruchu | przelot nad mapą, podgląd żyzności, liczba drzew i złóż, możliwość wygenerowania mapy na nowo z innym ziarnem i ręcznej poprawki w edytorze |
+| **1. Mapa gry** **[decyzja gracza: mapa jako pierwszy duży element]** | generator losowej mapy-pogórza 1×1 km według sekcji 5.2: wzgórza, góry (pasma, masywy, brzegi), lasy z pojedynczych drzew, rzeki z głęboką wodą i brodami, potoki, bagna, łąki; zasady grywalności; drzewa zapisane w symulacji; niewidoczna siatka kosztów ruchu z widokiem podglądu pod klawiszem | nowa mapa przy każdym starcie, ta sama mapa po podaniu tego samego ziarna, przelot kamerą nad terenem 3D, podgląd, gdzie da się przejść, a gdzie nie |
 | **2. Budowanie bez siatki** | rysowanie dróg krzywymi, stawianie i obracanie budynków (szare bryły), sprawdzanie kolizji, wyrównywanie terenu, przyciąganie do dróg, rysowanie pól | narysowanie krętej wioski z kilkoma budynkami i polem |
 | **3. Osadnicy i pierwszy łańcuch** | osadnicy, szukanie ścieżek, zadania, drwal → skład, budowa z materiałów | osadnicy ścinają drzewa, noszą kłody i stawiają budynki |
 | **4. Jedzenie i zima** | potrzeby, jagody i myśliwy, opał, zima ze śniegiem, głód i zimno, przybywanie osadników | czy osada przetrwa pierwszą zimę |
 | **5. Dłuższe łańcuchy** | zboże z pól, młyn, piekarnia, tartak, kamieniołom, spichlerz | pełny cykl roku z chlebem |
 | **6. Gra jako produkt** | menu główne, zapis i wczytanie, ustawienia, kamienie milowe, przegrana | zapis w środku zimy i wczytanie |
 | **7. Balans i testy** | strojenie liczb, wydajność przy 300 osadnikach | długa sesja bez spadków płynności |
-| **Później** | działki mieszkalne, choroby, handel, napady, mapy losowe, **grafika**, dźwięk, integracja ze Steam (osiągnięcia, strona sklepu) | według decyzji autora |
+| **Później** | zwierzyna, żyzność gleby i złoża surowców na mapie (przed etapami, które ich potrzebują), działki mieszkalne, choroby, handel, napady, inne charaktery map niż pogórze, **grafika**, dźwięk, integracja ze Steam (osiągnięcia, strona sklepu) | według decyzji autora |
 
 ## 7. Jak autor śledzi pracę [decyzja gracza + propozycja Claude]
 
