@@ -83,6 +83,8 @@ Dzięki temu:
 
 - **Rozmiar:** około **2×2 km** (2048×2048 m), na Unity Terrain. **[decyzja gracza]** Wzgórza i lasy mają tę samą wielkość co w szkicu 1 km, więc na większej mapie jest ich po prostu więcej. Liczba rzek i pasm górskich się nie zmienia, a pasma są dłuższe. **[propozycja Claude]**
 - **Za brzegiem mapy teren ciągnie się dalej. [decyzja gracza]** Wokół mapy leży niedostępna okolica tylko do oglądania: dalsze wzgórza, lasy i góry, a rzeki płyną dalej. Na horyzoncie okolica znika we mgle. Okolica nie trafia do zapisu, bo zawsze da się ją odtworzyć z ziarna.
+- **Okolica jest losowa i ma własny krajobraz. [decyzja gracza]** Ma swoje pasma górskie i masywy, 1–3 rzeki płynące obok mapy oraz bagna przy rzekach. Rzeki z mapy płyną dalej i wiją się. Na granicy wszystko łagodnie przechodzi w teren mapy.
+- **Woda wygląda jak woda. [decyzja gracza]** Rzeki, potoki i oczka na bagnach mają lustro wody z falami płynącymi z nurtem. Kolor wody zależy od głębokości: przy brzegu jest przejrzysta i widać dno, w nurcie jest ciemna. Na razie bez odbicia nieba, odblasku słońca i piany. **[decyzja gracza: „na razie nie dodawaj”]**
 - **Granica mapy jest delikatnie przyciemniona. [decyzja gracza]** Teren i drzewa za granicą są ciemniejsze i lekko wyblakłe.
 - **Ziarno losowania:** każda mapa powstaje z jednej liczby (ziarna). To samo ziarno zawsze daje tę samą mapę. Zapis gry przechowuje ziarno i zmiany zrobione przez gracza, a nie cały teren. Można też podać ziarno ręcznie, żeby zagrać na tej samej mapie co ktoś inny. **[propozycja Claude]**
 - **Charakter: pogórze. [decyzja gracza]** Pofałdowany teren z wieloma wzgórzami, dużo lasów i potoków, trochę bagien.

@@ -1,0 +1,250 @@
+// Losowy świat wokół mapy (decyzja gracza: „żeby za granicą też było losowo i jakoś wyglądało”).
+// Za brzegiem mapy losujemy osobny układ: kilka pasm górskich i masywów, dodatkowe rzeki,
+// które przepływają obok mapy, oraz dalszy, wijący się bieg rzek wypływających z mapy.
+//
+// Losujemy to z osobnego ziarna (pochodnego od ziarna mapy), więc sama mapa się nie zmienia.
+// Wszystko, co dodaje okolica, łagodnie zanika przy granicy mapy, żeby teren na granicy się zgadzał.
+using System;
+using System.Collections.Generic;
+using Osada.Simulation.Core;
+
+namespace Osada.Simulation.Map
+{
+    // Rzeka jako łamana, pocięta na kawałki z prostokątami granicznymi (szybkie sprawdzanie odległości).
+    public sealed class RiverLine
+    {
+        const int ChunkSize = 12;
+
+        public readonly List<Vec2> Points;
+        public readonly float HalfWidth;
+        readonly List<(float minX, float minZ, float maxX, float maxZ, int from, int to)> chunks =
+            new List<(float, float, float, float, int, int)>();
+
+        public RiverLine(List<Vec2> points, float halfWidth)
+        {
+            Points = points;
+            HalfWidth = halfWidth;
+            for (int start = 0; start < points.Count - 1; start += ChunkSize)
+            {
+                int end = Math.Min(start + ChunkSize, points.Count - 1);
+                float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
+                for (int i = start; i <= end; i++)
+                {
+                    minX = MathF.Min(minX, points[i].X);
+                    maxX = MathF.Max(maxX, points[i].X);
+                    minZ = MathF.Min(minZ, points[i].Y);
+                    maxZ = MathF.Max(maxZ, points[i].Y);
+                }
+                chunks.Add((minX, minZ, maxX, maxZ, start, end));
+            }
+        }
+
+        // Odległość od rzeki (w metrach) i najbliższy punkt rzeki. Dalej niż maxDistance: float.MaxValue.
+        public float Distance(float x, float z, float maxDistance, out Vec2 nearest) =>
+            Distance(x, z, maxDistance, out nearest, out _);
+
+        // To samo, plus kierunek rzeki w najbliższym miejscu (wektor jednostkowy, z biegiem punktów).
+        public float Distance(float x, float z, float maxDistance, out Vec2 nearest, out Vec2 direction)
+        {
+            float best = maxDistance * maxDistance;
+            bool found = false;
+            nearest = default;
+            direction = default;
+            foreach (var c in chunks)
+            {
+                if (x < c.minX - maxDistance || x > c.maxX + maxDistance || z < c.minZ - maxDistance || z > c.maxZ + maxDistance)
+                    continue;
+                for (int i = c.from; i < c.to; i++)
+                {
+                    Vec2 a = Points[i], b = Points[i + 1];
+                    float vx = b.X - a.X, vy = b.Y - a.Y;
+                    float vv = vx * vx + vy * vy;
+                    float t = vv > 0 ? ((x - a.X) * vx + (z - a.Y) * vy) / vv : 0;
+                    t = t < 0 ? 0 : t > 1 ? 1 : t;
+                    float cx = a.X + vx * t, cz = a.Y + vy * t;
+                    float d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+                    if (d2 < best)
+                    {
+                        best = d2;
+                        nearest = new Vec2(cx, cz);
+                        direction = vv > 0 ? new Vec2(vx, vy) * (1f / MathF.Sqrt(vv)) : default;
+                        found = true;
+                    }
+                }
+            }
+            return found ? MathF.Sqrt(best) : float.MaxValue;
+        }
+    }
+
+    public sealed class Surroundings
+    {
+        // [propozycja Claude] Jak daleko od środka mapy losujemy góry okolicy (w szerokościach mapy).
+        const float OuterReach = 2.1f;
+        const float RiverExtension = 7000f;   // m, jak daleko za mapę płyną rzeki
+        const float RiverStep = 40f;          // m między punktami przedłużenia rzeki
+        const float FadeWidth = 0.06f;        // jaka część szerokości mapy służy do łagodnego przejścia na granicy
+
+        Surroundings(MapData map)
+        {
+            Map = map;
+        }
+
+        public MapData Map { get; }
+        public readonly List<MountainRange> Ranges = new List<MountainRange>();
+        public readonly List<Massif> Massifs = new List<Massif>();
+        public readonly List<RiverLine> Rivers = new List<RiverLine>();
+
+        public static Surroundings Create(MapData map)
+        {
+            var w = new Surroundings(map);
+            var r = new MapRandom(Noise.Hash(map.Seed, map.Attempt, 777));
+            int s = map.NoiseSeed;
+
+            // Góry okolicy: 6–10 pasm i 4–7 masywów, z dala od mapy.
+            int rangeCount = 6 + r.Next(5);
+            for (int k = 0; k < rangeCount; k++)
+            {
+                Vec2 c = RandomOutsidePoint(r);
+                float angle = r.NextFloat() * MathF.PI, length = r.Range(0.3f, 0.9f);
+                var half = new Vec2(MathF.Cos(angle) * length / 2, MathF.Sin(angle) * length / 2);
+                w.Ranges.Add(new MountainRange
+                {
+                    A = c - half,
+                    B = c + half,
+                    Width = r.Range(0.08f, 0.16f),
+                    Strength = r.Range(0.55f, 1.0f)
+                });
+            }
+            int massifCount = 4 + r.Next(4);
+            for (int k = 0; k < massifCount; k++)
+            {
+                w.Massifs.Add(new Massif
+                {
+                    Center = RandomOutsidePoint(r),
+                    Radius = r.Range(0.07f, 0.15f),
+                    Strength = r.Range(0.5f, 0.9f)
+                });
+            }
+
+            // Rzeki z mapy płyną dalej, wijąc się (dopływy tylko od strony źródła).
+            for (int k = 0; k < map.Rivers.Count; k++)
+            {
+                var src = map.Rivers[k].Points;
+                var pts = new List<Vec2>();
+                var before = Meander(src[0], src[0] - src[1], s + 300 + k * 11);
+                for (int i = before.Count - 1; i > 0; i--)
+                    pts.Add(before[i]);
+                pts.AddRange(src);
+                if (!map.Rivers[k].JoinsMainRiver)
+                {
+                    var after = Meander(src[src.Count - 1], src[src.Count - 1] - src[src.Count - 2], s + 400 + k * 11);
+                    for (int i = 1; i < after.Count; i++)
+                        pts.Add(after[i]);
+                }
+                w.Rivers.Add(new RiverLine(pts, map.Recipe.Rivers[k].HalfWidthMeters));
+            }
+
+            // 1–3 dodatkowe rzeki, które płyną obok mapy.
+            int extra = 1 + r.Next(3);
+            for (int k = 0; k < extra; k++)
+            {
+                float angle = r.NextFloat() * MathF.PI * 2;
+                float offset = r.Range(1.15f, 1.8f) * MapData.SizeMeters; // od środka mapy, z dala od jej narożników
+                var center = new Vec2(MapData.SizeMeters / 2, MapData.SizeMeters / 2);
+                var normal = new Vec2(MathF.Cos(angle), MathF.Sin(angle));
+                var dir = new Vec2(-normal.Y, normal.X);
+                var mid = center + normal * offset;
+                var start = mid - dir * RiverExtension;
+                var line = Meander(start, dir, s + 500 + k * 13, RiverExtension * 2, startStraight: false);
+                w.Rivers.Add(new RiverLine(line, r.Range(6f, 11f)));
+            }
+            return w;
+        }
+
+        // Punkt okolicy (we współrzędnych względnych mapy) w pierścieniu wokół mapy, z dala od jej brzegu.
+        static Vec2 RandomOutsidePoint(MapRandom r)
+        {
+            while (true)
+            {
+                float u = r.Range(0.5f - OuterReach, 0.5f + OuterReach);
+                float v = r.Range(0.5f - OuterReach, 0.5f + OuterReach);
+                if (u < -0.3f || u > 1.3f || v < -0.3f || v > 1.3f)
+                    return new Vec2(u, v);
+            }
+        }
+
+        // Wijąca się linia rzeki od punktu start w kierunku dir. Przy starcie (na brzegu mapy) biegnie prosto,
+        // żeby zgadzała się z rzeką na mapie, a dalej coraz mocniej meandruje.
+        static List<Vec2> Meander(Vec2 start, Vec2 dir, int s, float length = RiverExtension, bool startStraight = true)
+        {
+            var unit = dir * (1f / dir.Length);
+            var normal = new Vec2(-unit.Y, unit.X);
+            var pts = new List<Vec2>();
+            for (float t = 0; t <= length; t += RiverStep)
+            {
+                float amplitude = startStraight ? 220f * Noise.SmoothStep(0, 600, t) : 220f;
+                float off = amplitude * (Noise.Fbm(t / 900f, 2.7f, s) * 2 - 1) * 1.6f;
+                pts.Add(start + unit * t + normal * off);
+            }
+            return pts;
+        }
+
+        // Ile z okolicy wpływa na dany punkt: 0 na mapie i na samej granicy, 1 dalej od niej.
+        public static float OutsideFade(float u, float v)
+        {
+            float du = MathF.Max(0, MathF.Max(-u, u - 1)), dv = MathF.Max(0, MathF.Max(-v, v - 1));
+            return Noise.SmoothStep(0, FadeWidth, MathF.Sqrt(du * du + dv * dv));
+        }
+
+        // Teren w punkcie poza mapą: wysokość (m), rodzaj i las. Liczony jak mapa, plus góry, rzeki i bagna okolicy.
+        public float Describe(float x, float z, out TerrainType type, out byte forest)
+        {
+            var map = Map;
+            var p = map.Recipe;
+            int s = map.NoiseSeed;
+            float u = x / MapData.SizeMeters, v = z / MapData.SizeMeters;
+            float h = MapGenerator.BaseHeight(p, s, u, v);
+            float fade = OutsideFade(u, v);
+            if (fade > 0)
+                h += fade * MapGenerator.MountainsHeight(Ranges, Massifs, s, u, v);
+
+            float waterDepth = 0, riverDist = float.MaxValue;
+            float landFloor = MapGenerator.LandMinN;
+            bool inRiver = false;
+            foreach (var river in Rivers)
+            {
+                float reach = river.HalfWidth + MapGenerator.MaxValleyReachMeters;
+                float d = river.Distance(x, z, reach, out Vec2 nearest);
+                if (d == float.MaxValue)
+                    continue;
+                riverDist = MathF.Min(riverDist, d);
+                float gentle = MapGenerator.BankGentleness(s, nearest.X, nearest.Y);
+                MapGenerator.ShapeValley(gentle, d, river.HalfWidth, ref h, ref landFloor);
+                if (d < river.HalfWidth)
+                {
+                    inRiver = true;
+                    waterDepth = MathF.Max(waterDepth, 0.8f * MapGenerator.BankProfile(gentle, d, river.HalfWidth));
+                }
+            }
+
+            if (inRiver)
+            {
+                type = waterDepth > 0.3f ? TerrainType.DeepWater : TerrainType.ShallowWater;
+                forest = 0;
+                return map.WaterLevel - MapGenerator.RiverDepthMeters(waterDepth);
+            }
+
+            type = MapGenerator.ClassifyLand(h);
+            if (type == TerrainType.Meadow || type == TerrainType.Hill)
+            {
+                // Bagna przy rzekach w nizinach, jak na mapie.
+                const float F = MapGenerator.FeatureScale;
+                float m = Noise.Fbm(u * 5 * F, v * 5 * F, s + 70);
+                if (riverDist < p.SwampNearRiverMeters + 60 * m && h < 0.24f && m > p.SwampThreshold)
+                    type = TerrainType.Swamp;
+            }
+            forest = MapGenerator.ForestDensity(p, s, u, v, type, h);
+            return MathF.Max(h, landFloor) * MapGenerator.HeightScale;
+        }
+    }
+}

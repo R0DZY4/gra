@@ -12,7 +12,7 @@ namespace Osada.Simulation.Tests
         public void BackdropMeetsMapAtBorder()
         {
             var map = MapGenerator.Generate(42);
-            var near = MapBackdrop.Build(map, 4096f, 513);
+            var near = MapBackdrop.Build(Surroundings.Create(map), 4096f, 513);
             for (float t = 0; t <= MapData.SizeMeters; t += near.Spacing)
             {
                 Assert.AreEqual(map.HeightAt(t, 0), near.HeightAt(t, 0), 0.01f);

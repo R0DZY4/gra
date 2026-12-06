@@ -109,15 +109,21 @@ namespace Osada.Simulation.Map
             float hgt = 0.18f + p.HillAmplitude * (Noise.WarpedFbm(u * p.HillFrequency * F, v * p.HillFrequency * F, s) - 0.35f);
 
             // Góry na brzegach. Odległości od brzegów: północ, wschód, południe, zachód.
-            // Poza mapą odległość jest ujemna, więc góry ciągną się dalej w okolicy.
+            // Poza mapą góry tworzą grzbiet wzdłuż brzegu i opadają dalej w okolicę,
+            // a wzdłuż brzegu, za narożnikami mapy, stopniowo się kończą.
             float edgeMask = 0;
             for (int k = 0; k < 4; k++)
             {
                 if (!p.EdgeMountains[k])
                     continue;
                 float d = k == 0 ? 1 - v : k == 1 ? 1 - u : k == 2 ? v : u;
+                float along = k == 0 || k == 2 ? u : v;
                 float jag = (Noise.Fbm(u * 6 * F + k * 3, v * 6 * F, s + 50) - 0.5f) * 0.12f / F;
-                edgeMask = MathF.Max(edgeMask, Noise.SmoothStep(p.EdgeWidth / F + jag, 0, d));
+                float mask = Noise.SmoothStep(p.EdgeWidth / F + jag, 0, MathF.Abs(d));
+                float beyondCorner = MathF.Max(-along, along - 1);
+                if (beyondCorner > 0)
+                    mask *= Noise.SmoothStep(0.35f, 0.05f, beyondCorner);
+                edgeMask = MathF.Max(edgeMask, mask);
             }
             float ridges = Noise.Ridged(u * 3.2f * F, v * 3.2f * F, s + 90);
             hgt += edgeMask * p.EdgeStrength * (0.55f + 0.6f * ridges);
@@ -126,40 +132,50 @@ namespace Osada.Simulation.Map
             hgt += p.InnerRidges * Noise.SmoothStep(0.55f, 0.85f, ridges)
                    * Noise.SmoothStep(0.45f, 0.7f, Noise.Fbm(u * 2 * F, v * 2 * F, s + 33)) * 2.2f;
 
-            // Pasma górskie w środku mapy. Długość rośnie z mapą, szerokość trochę wolniej.
+            return hgt + MountainsHeight(p.Ranges, p.Massifs, s, u, v);
+        }
+
+        // Wysokość, którą dokładają pasma górskie i masywy. Używane dla mapy i dla gór w okolicy.
+        // Długość pasm rośnie z mapą, szerokość trochę wolniej.
+        internal static float MountainsHeight(List<MountainRange> ranges, List<Massif> massifs, int s, float u, float v)
+        {
+            const float F = FeatureScale;
             float widthScale = 1f / MathF.Sqrt(F);
-            if (p.Ranges.Count > 0)
+            float hgt = 0;
+            if (ranges.Count > 0)
             {
                 float jag = (Noise.Fbm(u * 7 * F, v * 7 * F, s + 60) - 0.5f) * 0.07f / F;
                 float crest = 0.5f + 0.7f * Noise.Ridged(u * 5 * F, v * 5 * F, s + 95);
-                foreach (var range in p.Ranges)
+                foreach (var range in ranges)
                 {
                     float vx = range.B.X - range.A.X, vy = range.B.Y - range.A.Y;
                     float t = Clamp01(((u - range.A.X) * vx + (v - range.A.Y) * vy) / (vx * vx + vy * vy));
                     float dx = u - (range.A.X + vx * t), dy = v - (range.A.Y + vy * t);
                     float d = MathF.Sqrt(dx * dx + dy * dy);
                     float width = range.Width * widthScale * (0.55f + 0.45f * MathF.Sin(MathF.PI * t)); // pasmo niższe na końcach
+                    if (d > width * 2.2f + 0.05f)
+                        continue; // daleko od pasma: nic nie dokłada
                     float core = Noise.SmoothStep(width + jag, 0, d);
                     float foot = Noise.SmoothStep(width * 2.2f + jag, 0, d); // pogórze dookoła
                     hgt += (core * 0.75f + foot * 0.25f) * range.Strength * crest;
                 }
             }
 
-            // Pojedyncze masywy.
-            if (p.Massifs.Count > 0)
+            if (massifs.Count > 0)
             {
                 float jag = (Noise.Fbm(u * 8 * F, v * 8 * F, s + 65) - 0.5f) * 0.05f / F;
                 float crest = 0.55f + 0.6f * Noise.Ridged(u * 6 * F, v * 6 * F, s + 97);
-                foreach (var m in p.Massifs)
+                foreach (var m in massifs)
                 {
                     float dx = u - m.Center.X, dy = v - m.Center.Y;
                     float d = MathF.Sqrt(dx * dx + dy * dy);
                     float radius = m.Radius * widthScale;
+                    if (d > radius * 2.2f + 0.05f)
+                        continue;
                     hgt += (Noise.SmoothStep(radius + jag, 0, d) * 0.75f
                             + Noise.SmoothStep(radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest;
                 }
             }
-
             return hgt;
         }
 
@@ -503,7 +519,7 @@ namespace Osada.Simulation.Map
                 if (f == 0 || chance > (f == 2 ? 0.8f : 0.3f))
                     continue;
                 var t = map.Types[i];
-                if (t == TerrainType.Peak || IsWater(t))
+                if (t == TerrainType.Peak || IsWater(t) || map.WaterDepth[i] > 0) // także nie w oczkach bagna
                     continue;
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size });
             }
@@ -532,6 +548,17 @@ namespace Osada.Simulation.Map
                         meters -= 0.6f; // koryto potoku
                         map.WaterDepth[i] = 0.3f;
                     }
+                    else if (map.Types[i] == TerrainType.Swamp)
+                    {
+                        // Oczka wody na bagnie: lustro 0,1 m pod gruntem, dno do 0,7 m pod lustrem.
+                        float pond = SwampPond(i % N, i / N);
+                        if (pond > 0)
+                        {
+                            float depth = 0.1f + 0.6f * pond;
+                            meters -= 0.1f + depth;
+                            map.WaterDepth[i] = depth;
+                        }
+                    }
                 }
                 map.Heights[i] = meters;
                 if (meters > maxHeight)
@@ -542,6 +569,13 @@ namespace Osada.Simulation.Map
 
         // Głębokość wody w metrach ze względnej głębokości koryta (0..1). Przy brzegu ok. 0,2 m.
         internal static float RiverDepthMeters(float relativeDepth) => 0.2f + relativeDepth * 3.5f;
+
+        // Oczko wody na bagnie w komórce (x, z): 0 to brak wody, 1 to środek oczka. Oczka mają po kilka metrów.
+        internal static float SwampPond(int x, int z)
+        {
+            float w = Noise.Value(x * 0.15f, z * 0.15f, 9);
+            return w > 0.6f ? Clamp01((w - 0.6f) / 0.25f) : 0;
+        }
 
         static float Clamp01(float t) => t < 0 ? 0 : t > 1 ? 1 : t;
         static int ClampCell(float meters) => Math.Clamp((int)MathF.Floor(meters), 0, N - 1);

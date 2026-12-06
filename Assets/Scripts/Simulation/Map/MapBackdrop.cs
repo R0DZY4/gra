@@ -1,21 +1,19 @@
-// Okolica za brzegiem mapy (decyzja gracza: „teren ciągnie się dalej”).
-// To niedostępny krajobraz tylko do oglądania: dalsze wzgórza, lasy i góry, a rzeki płyną dalej.
-// Nie jest częścią stanu gry i nie trafia do zapisu, bo zawsze da się ją odtworzyć z mapy (z tego samego ziarna).
+// Okolica za brzegiem mapy jako siatka wysokości do narysowania (decyzja gracza: „teren ciągnie się dalej”).
+// To niedostępny krajobraz tylko do oglądania. Nie jest częścią stanu gry i nie trafia do zapisu,
+// bo zawsze da się ją odtworzyć z mapy (z tego samego ziarna).
 //
-// Okolica to rzadsza siatka wysokości (np. co 8 m), liczona tą samą funkcją co mapa (MapGenerator.BaseHeight),
-// więc góry i rzeki przechodzą płynnie przez granicę. Pod samą mapą okolica jest lekko obniżona,
+// Okolica to rzadsza siatka wysokości (np. co 8 m). Teren w każdym punkcie opisuje Surroundings
+// (ta sama funkcja co mapa plus losowe góry i rzeki okolicy). Pod samą mapą okolica jest lekko obniżona,
 // żeby jej nie przebijała. Na granicy obie wysokości są równe.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Osada.Simulation.Core;
 
 namespace Osada.Simulation.Map
 {
     public sealed class MapBackdrop
     {
-        const float RiverExtension = 20000f;  // m, o ile rzeki płyną dalej poza mapę
-        const float HiddenDrop = 0.5f;        // m, obniżenie okolicy pod dokładniejszym terenem
+        const float HiddenDrop = 0.5f; // m, obniżenie okolicy pod dokładniejszym terenem
 
         MapBackdrop(int samples, float spacing, float origin)
         {
@@ -38,13 +36,18 @@ namespace Osada.Simulation.Map
         public readonly byte[] Forest;
         public readonly List<TreeData> Trees = new List<TreeData>();
 
+        // Czy punkt siatki leży pod dokładniejszym terenem (mapą albo bliższą okolicą) i jest niewidoczny.
+        public bool IsHidden(int ix, int iz) => hidden[iz * Samples + ix];
+        bool[] hidden;
+
         // Buduje okolicę o boku extent metrów, wyśrodkowaną na mapie.
         // inner to dokładniejsza okolica, którą ta przykrywa od spodu (albo null, gdy pod spodem jest tylko mapa).
-        public static MapBackdrop Build(MapData map, float extent, int samples, MapBackdrop inner = null)
+        public static MapBackdrop Build(Surroundings world, float extent, int samples, MapBackdrop inner = null)
         {
+            var map = world.Map;
             float spacing = extent / (samples - 1);
             var b = new MapBackdrop(samples, spacing, MapData.SizeMeters / 2 - extent / 2);
-            var rivers = ExtendedRivers(map);
+            b.hidden = new bool[samples * samples];
 
             // Obszar zakryty przez dokładniejszy teren: sama mapa albo bliższa okolica.
             float innerMin = inner?.Origin ?? 0, innerMax = inner != null ? inner.Origin + inner.Extent : MapData.SizeMeters;
@@ -62,15 +65,16 @@ namespace Osada.Simulation.Map
                     {
                         // Ukryte pod dokładniejszym terenem: bierzemy najniższy punkt w pobliżu i jeszcze obniżamy.
                         b.Heights[i] = LowestNearby(map, inner, x, z, spacing) - HiddenDrop;
+                        b.hidden[i] = true;
                     }
                     else if (onBorder)
                     {
                         b.Heights[i] = inner != null ? inner.HeightAt(x, z) : map.HeightAt(x, z);
-                        Describe(map, rivers, x, z, out b.Types[i], out b.Forest[i]);
+                        world.Describe(x, z, out b.Types[i], out b.Forest[i]);
                     }
                     else
                     {
-                        b.Heights[i] = Describe(map, rivers, x, z, out b.Types[i], out b.Forest[i]);
+                        b.Heights[i] = world.Describe(x, z, out b.Types[i], out b.Forest[i]);
                     }
                 }
             });
@@ -123,85 +127,6 @@ namespace Osada.Simulation.Map
             int ix = Math.Clamp((int)MathF.Round((x - Origin) / Spacing), 0, Samples - 1);
             int iz = Math.Clamp((int)MathF.Round((z - Origin) / Spacing), 0, Samples - 1);
             return iz * Samples + ix;
-        }
-
-        // Wysokość (m), rodzaj terenu i las w punkcie poza mapą, liczone jak na mapie (bez potoków i bagien).
-        static float Describe(MapData map, List<(List<Vec2> points, float halfWidth)> rivers, float x, float z,
-                              out TerrainType type, out byte forest)
-        {
-            float u = x / MapData.SizeMeters, v = z / MapData.SizeMeters;
-            float h = MapGenerator.BaseHeight(map.Recipe, map.NoiseSeed, u, v);
-
-            float waterDepth = 0;
-            float landFloor = MapGenerator.LandMinN;
-            bool inRiver = false;
-            foreach (var (points, halfWidth) in rivers)
-            {
-                float d = DistanceToPolyline(points, x, z, out Vec2 nearest);
-                if (d > halfWidth + MapGenerator.MaxValleyReachMeters)
-                    continue;
-                float gentle = MapGenerator.BankGentleness(map.NoiseSeed, nearest.X, nearest.Y);
-                MapGenerator.ShapeValley(gentle, d, halfWidth, ref h, ref landFloor);
-                if (d < halfWidth)
-                {
-                    inRiver = true;
-                    waterDepth = MathF.Max(waterDepth, 0.8f * MapGenerator.BankProfile(gentle, d, halfWidth));
-                }
-            }
-
-            if (inRiver)
-            {
-                type = waterDepth > 0.3f ? TerrainType.DeepWater : TerrainType.ShallowWater;
-                forest = 0;
-                return map.WaterLevel - MapGenerator.RiverDepthMeters(waterDepth);
-            }
-
-            type = MapGenerator.ClassifyLand(h);
-            forest = MapGenerator.ForestDensity(map.Recipe, map.NoiseSeed, u, v, type, h);
-            return MathF.Max(h, landFloor) * MapGenerator.HeightScale;
-        }
-
-        // Rzeki z mapy, przedłużone prosto poza brzegi (dopływy tylko od strony źródła).
-        static List<(List<Vec2>, float)> ExtendedRivers(MapData map)
-        {
-            var result = new List<(List<Vec2>, float)>();
-            for (int k = 0; k < map.Rivers.Count; k++)
-            {
-                var src = map.Rivers[k].Points;
-                var pts = new List<Vec2>(src.Count + 2);
-                var startDir = src[0] - src[1];
-                pts.Add(src[0] + startDir * (RiverExtension / startDir.Length));
-                pts.AddRange(src);
-                if (!map.Rivers[k].JoinsMainRiver)
-                {
-                    var endDir = src[src.Count - 1] - src[src.Count - 2];
-                    pts.Add(src[src.Count - 1] + endDir * (RiverExtension / endDir.Length));
-                }
-                result.Add((pts, map.Recipe.Rivers[k].HalfWidthMeters));
-            }
-            return result;
-        }
-
-        static float DistanceToPolyline(List<Vec2> pts, float x, float z, out Vec2 nearest)
-        {
-            float best = float.MaxValue;
-            nearest = pts[0];
-            for (int i = 0; i + 1 < pts.Count; i++)
-            {
-                Vec2 a = pts[i], b = pts[i + 1];
-                float vx = b.X - a.X, vy = b.Y - a.Y;
-                float t = ((x - a.X) * vx + (z - a.Y) * vy) / (vx * vx + vy * vy);
-                t = t < 0 ? 0 : t > 1 ? 1 : t;
-                float cx = a.X + vx * t, cz = a.Y + vy * t;
-                float dx = x - cx, dz = z - cz;
-                float d2 = dx * dx + dz * dz;
-                if (d2 < best)
-                {
-                    best = d2;
-                    nearest = new Vec2(cx, cz);
-                }
-            }
-            return MathF.Sqrt(best);
         }
 
         static bool OnSquareBorder(float x, float z, float min, float max)

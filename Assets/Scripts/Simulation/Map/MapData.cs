@@ -57,7 +57,8 @@ namespace Osada.Simulation.Map
 
         public readonly float[] Heights = new float[Resolution * Resolution];      // wysokość w metrach
         public readonly TerrainType[] Types = new TerrainType[Resolution * Resolution];
-        public readonly float[] WaterDepth = new float[Resolution * Resolution];   // głębokość wody w metrach
+        // Głębokość wody w metrach (rzeki, potoki, oczka na bagnach). Lustro wody = Heights + WaterDepth.
+        public readonly float[] WaterDepth = new float[Resolution * Resolution];
         public readonly byte[] Forest = new byte[Resolution * Resolution];         // 0 brak, 1 skraj lasu, 2 gęsty las
         public readonly List<TreeData> Trees = new List<TreeData>();
         public readonly List<RiverPath> Rivers = new List<RiverPath>();

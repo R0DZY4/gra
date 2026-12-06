@@ -1,4 +1,4 @@
-// Wyświetla mapę z symulacji: teren Unity (Terrain), okolicę za brzegiem, lustro wody, drzewa i znacznik startu.
+// Wyświetla mapę z symulacji: teren Unity (Terrain), okolicę za brzegiem, wodę (WaterView), drzewa i znacznik startu.
 // To tylko obraz. Mapa „naprawdę” istnieje w MapData (symulacja), a ten kod ją odrysowuje.
 //
 // Teren na razie jest „greybox”: zamiast tekstur każda komórka ma kolor według rodzaju terenu
@@ -22,7 +22,7 @@ namespace Osada.View
         const float FarBackdropSize = 16384f;
         const int BackdropSamples = 513;
         const float BackdropTreeBand = 300f; // m od brzegu mapy, do których rosną drzewa w okolicy
-        const float OutsideDarkening = 0.62f;
+        internal const float OutsideDarkening = 0.62f;
         const float DarkeningWidth = 40f;    // m, na jakiej szerokości przyciemnienie narasta
 
         readonly MapData map;
@@ -53,13 +53,17 @@ namespace Osada.View
                 (x, z) => map.HeightAt(x, z), 3f);
 
             // Okolica: najpierw bliższa, potem dalsza, która chowa się pod bliższą.
-            var near = MapBackdrop.Build(map, NearBackdropSize, BackdropSamples);
-            var far = MapBackdrop.Build(map, FarBackdropSize, BackdropSamples, near);
+            var world = Surroundings.Create(map);
+            var near = MapBackdrop.Build(world, NearBackdropSize, BackdropSamples);
+            var far = MapBackdrop.Build(world, FarBackdropSize, BackdropSamples, near);
             near.PlaceTrees(map, BackdropTreeBand);
             BuildBackdropTerrain("BackdropNear", near, 6f);
             BuildBackdropTerrain("BackdropFar", far, 12f);
 
-            BuildWater(waterMaterial, FarBackdropSize);
+            var water = new WaterView(root.transform, waterMaterial, ownedAssets);
+            water.AddMap(map, world);
+            water.AddBackdrop("BackdropNearWater", near, world);
+            water.AddBackdrop("BackdropFarWater", far, world);
             BuildStartMarker();
 
             treeMesh = Own(BuildTreeMesh());
@@ -138,20 +142,6 @@ namespace Osada.View
                 backdrop.MaxHeight + 1f, layer, backdrop.HeightAt, pixelError);
         }
 
-        void BuildWater(Material waterMaterial, float size)
-        {
-            // Płaszczyzna wody na poziomie rzek. Ląd jest zawsze wyżej, więc wodę widać tylko w korytach.
-            var water = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            water.name = "Water";
-            Object.Destroy(water.GetComponent<Collider>());
-            water.transform.SetParent(root.transform, false);
-            water.transform.localPosition = new Vector3(MapData.SizeMeters / 2, map.WaterLevel, MapData.SizeMeters / 2);
-            water.transform.localScale = new Vector3(size / 10f, 1, size / 10f);
-            var renderer = water.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = waterMaterial;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-        }
-
         void BuildStartMarker()
         {
             // Tymczasowy słup w miejscu startu osadników. Zniknie, gdy pojawią się osadnicy (etap 3).
@@ -225,6 +215,13 @@ namespace Osada.View
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
+        // Jasność w punkcie: 1 na mapie, OutsideDarkening dalej za granicą (używa jej też woda).
+        internal static float OutsideShade(float x, float z)
+        {
+            float k = Mathf.SmoothStep(0, 1, DistanceOutsideMap(x, z) / DarkeningWidth);
+            return Mathf.Lerp(1, OutsideDarkening, k);
+        }
+
         // Okolica za granicą jest ciemniejsza i trochę wyblakła, żeby było widać, gdzie kończy się mapa.
         static Color32 Darken(Color32 c, float distanceOutside)
         {
@@ -256,15 +253,16 @@ namespace Osada.View
                 }
                 case TerrainType.Peak:
                     return new Color32(238, 240, 242, 255);
+                // Pod wodą widać dno; kolor wody dodaje shader.
                 case TerrainType.DeepWater:
-                    return new Color32(30, 62, 98, 255);
+                    return new Color32(74, 76, 58, 255);    // dno nurtu: muł i kamienie
                 case TerrainType.ShallowWater:
-                    return new Color32(150, 160, 120, 255); // dno brodu: piasek i żwir
+                    return new Color32(150, 146, 112, 255); // płycizna i bród: piasek i żwir
                 case TerrainType.Stream:
-                    return new Color32(79, 143, 191, 255);
-                default: // bagno z oczkami wody
+                    return new Color32(112, 108, 86, 255);  // dno potoku: żwir
+                default: // bagno, w oczkach wody mulisty spód
                     float w = Noise.Value(x * 0.15f, z * 0.15f, 9);
-                    return w > 0.62f ? new Color32(70, 105, 110, 255) : new Color32(118, 122, 70, 255);
+                    return w > 0.6f ? new Color32(78, 80, 56, 255) : new Color32(118, 122, 70, 255);
             }
         }
 

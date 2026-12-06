@@ -111,3 +111,43 @@ Stałe na początku sekcji „Kształt doliny rzecznej” w `Simulation/Map/MapG
 - `BankGentleness`: jak często i jak długie są łagodne odcinki.
 
 Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
+
+---
+
+## 2026-12-06 · Losowa okolica i prawdziwa woda
+
+### Co się zmieniło
+- **Okolica za granicą jest losowa** (decyzja gracza: „żeby za granicą też było losowo i jakoś wyglądało”). Nowy plik `Simulation/Map/Surroundings.cs` losuje z ziarna mapy osobny krajobraz wokół niej:
+  - 6–10 pasm górskich i 4–7 masywów, do ok. 4 km od mapy,
+  - 1–3 dodatkowe rzeki, które płyną obok mapy,
+  - rzeki z mapy płyną dalej i coraz mocniej się wiją (przy samym brzegu biegną prosto, żeby zgadzały się z mapą),
+  - bagna przy rzekach i lasy, liczone jak na mapie.
+  Na granicy mapy dodatki okolicy łagodnie zanikają, więc teren na brzegu się zgadza. Sama mapa się nie zmieniła.
+- Góry przy brzegu mapy mają teraz po drugiej stronie granicy lustrzany grzbiet i łagodnie opadają za narożnikami, zamiast się urywać.
+- **Woda jest prawdziwą wodą** (decyzja gracza). Zamiast jednej płaskiej tafli są siatki wody (`View/WaterView.cs`) i własny shader `Assets/Shaders/Water.shader` (`Osada/Water`):
+  - **fale płyną z nurtem**: w rzekach wzdłuż koryta, w potokach w dół zbocza. Do tego wolne fale od wiatru, także na stojącej wodzie,
+  - **kolor zależy od głębokości**: przy brzegu woda jest przejrzysta i widać dno (piasek, żwir, muł), w nurcie ciemnoniebieska,
+  - miękki brzeg zamiast ostrej krawędzi,
+  - woda przyjmuje cienie drzew i znika we mgle jak teren.
+  Na razie bez odbicia nieba, odblasku słońca i piany (decyzja gracza).
+- **Oczka na bagnach są prawdziwą wodą** także w symulacji: mają głębokość (`MapData.WaterDepth`), a drzewa w nich nie rosną.
+- Potoki mają lustro wody tuż pod gruntem i spływają po zboczach. Rzeki okolicy (bliskiej i dalekiej) też mają wodę.
+
+### Jak to działa
+1. Każdy wierzchołek siatki wody zna wysokość lustra, kierunek nurtu i jasność (za granicą woda jest przyciemniona jak teren).
+2. Shader przesuwa teksturę fal z nurtem w dwóch fazach, które się przenikają. Dzięki temu fale płyną bez końca i się nie rozciągają.
+3. Głębokość shader bierze z tekstury głębi kamery: porównuje, jak daleko jest dno, a jak daleko lustro wody.
+
+### Gdzie i co można zmienić
+- Kolory wody, przejrzystość, wielkość i siła fal, szybkość wiatru: materiał `Assets/Materials/Water.mat`.
+- Szybkość nurtu rzek i potoków: stałe na górze `View/WaterView.cs`.
+- Ile gór i rzek ma okolica, jak daleko i jak się wiją: `Simulation/Map/Surroundings.cs`.
+- Wielkość i głębokość oczek na bagnach: `MapGenerator.SwampPond` i `ConvertToMeters`.
+
+### Liczby
+- Woda na mapie to ok. 60–70 kawałków siatki (ok. 75 tys. wierzchołków). W edytorze nadal ok. 50 klatek na sekundę.
+- 11 testów przechodzi.
+
+### Do zrobienia później
+- Odbicie nieba, odblask słońca i piana przy brzegu, gdy gracz zdecyduje.
+- W okolicy nie ma potoków ani oczek na bagnach (z daleka tego nie widać).
