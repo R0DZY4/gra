@@ -70,3 +70,24 @@ Na środku łąki stoi szary słup. To miejsce startu osadników, tymczasowe do 
 - Pasek informacji to tymczasowy greybox (IMGUI). Prawdziwy interfejs powstanie później.
 - Pory roku jeszcze nie zmieniają mapy (śnieg, zamarzanie rzek). To etap 4.
 - Krawędzie rzek na kolorach terenu są lekko „schodkowe”, bo kolor jest co 1 m. To zniknie przy prawdziwej grafice.
+
+---
+
+## 2026-12-06 · Mapa 2×2 km i okolica za brzegiem
+
+### Co się zmieniło
+- **Mapa ma teraz 2×2 km** (2048×2048 m, decyzja gracza). Wzgórza, lasy i grzbiety mają tę samą wielkość co wcześniej (`FeatureScale` w `MapGenerator.cs`), więc jest ich więcej. Potoków jest proporcjonalnie więcej. Liczba rzek (1–3) i pasm (1–3) się nie zmienia, a pasma są dłuższe.
+- **Za brzegiem teren ciągnie się dalej** (decyzja gracza). Nowy plik `Simulation/Map/MapBackdrop.cs` liczy okolicę tą samą funkcją wysokości co mapę, więc góry i rzeki przechodzą przez granicę płynnie. Rzeki płyną dalej prosto za brzeg.
+  - Bliska okolica: pas 1 km wokół mapy, punkt co 8 m, drzewa do 300 m od brzegu.
+  - Daleka okolica: do ok. 7 km od mapy, punkt co 32 m, znika we mgle na horyzoncie.
+- **Granica jest delikatnie przyciemniona** (decyzja gracza). Teren i drzewa za nią są ciemniejsze i lekko wyblakłe (`MapView.Darken`).
+- Kamera może się oddalić do 1500 m. Mgła zaczyna się 2,5 km od kamery.
+
+### Liczby
+- Nowa mapa powstaje średnio w ok. 4 s (najdłużej ok. 7 s), a okolica w kolejne 0,7 s. Wynik widać w rogu ekranu jako „generated in”.
+- Na mapie rośnie ok. 40–55 tys. drzew, a w okolicy ok. 30 tys.
+- 11 testów przechodzi, w tym nowy `BackdropMeetsMapAtBorder`: sprawdza, że okolica i mapa mają na granicy tę samą wysokość.
+
+### Do zrobienia później
+- Generowanie trwa kilka sekund i na ten czas gra się zatrzymuje. Później: ekran ładowania i liczenie w tle.
+- Potoki i bagna są tylko na mapie, w okolicy ich nie ma. Z daleka tego nie widać.

@@ -26,6 +26,18 @@ namespace Osada.View
 
         public GameSimulation Simulation => simulation;
 
+        void Awake()
+        {
+            // Mgła na horyzoncie: daleka okolica za mapą płynnie w niej znika.
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.74f, 0.80f, 0.86f);
+            RenderSettings.fogStartDistance = 2500f;
+            RenderSettings.fogEndDistance = 7500f;
+            var cam = cameraController.GetComponent<Camera>();
+            cam.farClipPlane = 9000f;
+        }
+
         void Start()
         {
             StartNewGame(useRandomSeed ? Random.Range(1, 1000000) : seed);

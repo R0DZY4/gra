@@ -81,7 +81,9 @@ Dzięki temu:
 
 **Mapa jest losowana przy każdej nowej grze. [decyzja gracza]** Ustalenia z rozmowy z 2026-12-06. Szkic generatora, na którym je uzgodniono, leży w `.superpowers/brainstorm/mapy/krajobraz-v6.html`, poza git.
 
-- **Rozmiar:** około 1×1 km, na Unity Terrain. **[propozycja Claude]**
+- **Rozmiar:** około **2×2 km** (2048×2048 m), na Unity Terrain. **[decyzja gracza]** Wzgórza i lasy mają tę samą wielkość co w szkicu 1 km, więc na większej mapie jest ich po prostu więcej. Liczba rzek i pasm górskich się nie zmienia, a pasma są dłuższe. **[propozycja Claude]**
+- **Za brzegiem mapy teren ciągnie się dalej. [decyzja gracza]** Wokół mapy leży niedostępna okolica tylko do oglądania: dalsze wzgórza, lasy i góry, a rzeki płyną dalej. Na horyzoncie okolica znika we mgle. Okolica nie trafia do zapisu, bo zawsze da się ją odtworzyć z ziarna.
+- **Granica mapy jest delikatnie przyciemniona. [decyzja gracza]** Teren i drzewa za granicą są ciemniejsze i lekko wyblakłe.
 - **Ziarno losowania:** każda mapa powstaje z jednej liczby (ziarna). To samo ziarno zawsze daje tę samą mapę. Zapis gry przechowuje ziarno i zmiany zrobione przez gracza, a nie cały teren. Można też podać ziarno ręcznie, żeby zagrać na tej samej mapie co ktoś inny. **[propozycja Claude]**
 - **Charakter: pogórze. [decyzja gracza]** Pofałdowany teren z wieloma wzgórzami, dużo lasów i potoków, trochę bagien.
 - **Rozmieszczenie wszystkiego jest losowe. [decyzja gracza]** Skąd i dokąd płyną rzeki, ile ich jest i czy się łączą, gdzie są góry, lasy i bagna. Za każdym razem inaczej.
@@ -189,7 +191,7 @@ Każdy etap kończy się wersją, którą autor uruchamia i sprawdza przed kolej
 | Etap | Co powstaje | Co da się sprawdzić |
 |---|---|---|
 | **0. Fundament** | struktura folderów, dwa assembly (Symulacja / Widok), pętla czasu z prędkościami, kamera, dziennik projektu | latanie kamerą nad płaskim terenem, zegar i pora roku w rogu ekranu, pauza i przyspieszanie |
-| **1. Mapa gry** **[decyzja gracza: mapa jako pierwszy duży element]** | generator losowej mapy-pogórza 1×1 km według sekcji 5.2: wzgórza, góry (pasma, masywy, brzegi), lasy z pojedynczych drzew, rzeki z głęboką wodą i brodami, potoki, bagna, łąki; zasady grywalności; drzewa zapisane w symulacji; niewidoczna siatka kosztów ruchu z widokiem podglądu pod klawiszem | nowa mapa przy każdym starcie, ta sama mapa po podaniu tego samego ziarna, przelot kamerą nad terenem 3D, podgląd, gdzie da się przejść, a gdzie nie |
+| **1. Mapa gry** **[decyzja gracza: mapa jako pierwszy duży element]** | generator losowej mapy-pogórza 2×2 km według sekcji 5.2, z okolicą za brzegiem: wzgórza, góry (pasma, masywy, brzegi), lasy z pojedynczych drzew, rzeki z głęboką wodą i brodami, potoki, bagna, łąki; zasady grywalności; drzewa zapisane w symulacji; niewidoczna siatka kosztów ruchu z widokiem podglądu pod klawiszem | nowa mapa przy każdym starcie, ta sama mapa po podaniu tego samego ziarna, przelot kamerą nad terenem 3D, podgląd, gdzie da się przejść, a gdzie nie |
 | **2. Budowanie bez siatki** | rysowanie dróg krzywymi, stawianie i obracanie budynków (szare bryły), sprawdzanie kolizji, wyrównywanie terenu, przyciąganie do dróg, rysowanie pól | narysowanie krętej wioski z kilkoma budynkami i polem |
 | **3. Osadnicy i pierwszy łańcuch** | osadnicy, szukanie ścieżek, zadania, drwal → skład, budowa z materiałów | osadnicy ścinają drzewa, noszą kłody i stawiają budynki |
 | **4. Jedzenie i zima** | potrzeby, jagody i myśliwy, opał, zima ze śniegiem, głód i zimno, przybywanie osadników | czy osada przetrwa pierwszą zimę |

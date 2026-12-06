@@ -28,14 +28,18 @@ namespace Osada.Simulation.Map
         // [propozycja Claude] Skala wysokości: wysokość względna 1.0 to 120 m.
         public const float HeightScale = 120f;
 
+        // Przepis ze szkicu był robiony dla mapy 1 km. Na większej mapie wzgórza, lasy i grzbiety
+        // zachowują tę samą wielkość w metrach, a jest ich po prostu więcej.
+        internal const float FeatureScale = MapData.SizeMeters / 1024f;
+
         // Wysokości względne (z przepisu w szkicu).
-        const float WaterLevelN = 0.08f;   // poziom wody w rzekach
-        const float LandMinN = 0.09f;      // ląd zawsze trochę nad wodą
+        internal const float WaterLevelN = 0.08f;   // poziom wody w rzekach
+        internal const float LandMinN = 0.09f;      // ląd zawsze trochę nad wodą
         const float HillN = 0.3f;          // od tej wysokości: wzgórze
         const float MountainN = 0.58f;     // od tej: góry (nie do przejścia)
         const float PeakN = 0.92f;         // od tej: śnieżny szczyt
 
-        const float ValleyFalloffMeters = 60f;  // jak szeroko rzeka obniża teren wokół siebie
+        internal const float ValleyFalloffMeters = 60f;  // jak szeroko rzeka obniża teren wokół siebie
         const float StreamRadiusMeters = 1.6f;  // potok ma ok. 3 m szerokości
         const float SinkSwampRadiusMeters = 20f;
         const int StreamCell = 4;               // potoki szukają drogi w dół na siatce co 4 m
@@ -58,7 +62,7 @@ namespace Osada.Simulation.Map
             var r = new MapRandom(Noise.Hash(seed, attempt, 7919));
             int s = (int)(r.NextUInt() % 100000); // ziarno szumu
             var recipe = MapRecipe.CreateRandom(r);
-            var map = new MapData(seed, attempt, recipe);
+            var map = new MapData(seed, attempt, recipe) { NoiseSeed = s };
 
             var h = new float[N * N];          // wysokość względna
             var riverDepth = new float[N * N]; // względna głębokość rzeki (0..1)
@@ -87,65 +91,73 @@ namespace Osada.Simulation.Map
             Parallel.For(0, N, z =>
             {
                 for (int x = 0; x < N; x++)
-                {
-                    float u = (x + 0.5f) / N, v = (z + 0.5f) / N;
-
-                    // Pofałdowane wzgórza.
-                    float hgt = 0.18f + p.HillAmplitude * (Noise.WarpedFbm(u * p.HillFrequency, v * p.HillFrequency, s) - 0.35f);
-
-                    // Góry na brzegach. Odległości od brzegów: północ, wschód, południe, zachód.
-                    float edgeMask = 0;
-                    for (int k = 0; k < 4; k++)
-                    {
-                        if (!p.EdgeMountains[k])
-                            continue;
-                        float d = k == 0 ? 1 - v : k == 1 ? 1 - u : k == 2 ? v : u;
-                        float jag = (Noise.Fbm(u * 6 + k * 3, v * 6, s + 50) - 0.5f) * 0.12f;
-                        edgeMask = MathF.Max(edgeMask, Noise.SmoothStep(p.EdgeWidth + jag, 0, d));
-                    }
-                    float ridges = Noise.Ridged(u * 3.2f, v * 3.2f, s + 90);
-                    hgt += edgeMask * p.EdgeStrength * (0.55f + 0.6f * ridges);
-
-                    // Pojedyncze grzbiety wśród wzgórz.
-                    hgt += p.InnerRidges * Noise.SmoothStep(0.55f, 0.85f, ridges)
-                           * Noise.SmoothStep(0.45f, 0.7f, Noise.Fbm(u * 2, v * 2, s + 33)) * 2.2f;
-
-                    // Pasma górskie w środku mapy.
-                    if (p.Ranges.Count > 0)
-                    {
-                        float jag = (Noise.Fbm(u * 7, v * 7, s + 60) - 0.5f) * 0.07f;
-                        float crest = 0.5f + 0.7f * Noise.Ridged(u * 5, v * 5, s + 95);
-                        foreach (var range in p.Ranges)
-                        {
-                            float vx = range.B.X - range.A.X, vy = range.B.Y - range.A.Y;
-                            float t = ((u - range.A.X) * vx + (v - range.A.Y) * vy) / (vx * vx + vy * vy);
-                            t = Clamp01(t);
-                            float dx = u - (range.A.X + vx * t), dy = v - (range.A.Y + vy * t);
-                            float d = MathF.Sqrt(dx * dx + dy * dy);
-                            float taper = 0.55f + 0.45f * MathF.Sin(MathF.PI * t); // pasmo niższe na końcach
-                            float core = Noise.SmoothStep(range.Width * taper + jag, 0, d);
-                            float foot = Noise.SmoothStep(range.Width * taper * 2.2f + jag, 0, d); // pogórze dookoła
-                            hgt += (core * 0.75f + foot * 0.25f) * range.Strength * crest;
-                        }
-                    }
-
-                    // Pojedyncze masywy.
-                    if (p.Massifs.Count > 0)
-                    {
-                        float jag = (Noise.Fbm(u * 8, v * 8, s + 65) - 0.5f) * 0.05f;
-                        float crest = 0.55f + 0.6f * Noise.Ridged(u * 6, v * 6, s + 97);
-                        foreach (var m in p.Massifs)
-                        {
-                            float dx = u - m.Center.X, dy = v - m.Center.Y;
-                            float d = MathF.Sqrt(dx * dx + dy * dy);
-                            hgt += (Noise.SmoothStep(m.Radius + jag, 0, d) * 0.75f
-                                    + Noise.SmoothStep(m.Radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest;
-                        }
-                    }
-
-                    h[MapData.Index(x, z)] = hgt;
-                }
+                    h[MapData.Index(x, z)] = BaseHeight(p, s, (x + 0.5f) / N, (z + 0.5f) / N);
             });
+        }
+
+        // Wysokość względna terenu (bez rzek) w punkcie (u, v). 0..1 to mapa, ale funkcja działa
+        // także poza nią: z niej powstaje okolica za brzegiem mapy (MapBackdrop).
+        // F (FeatureScale) utrzymuje wielkość wzgórz i grzbietów w metrach, niezależnie od rozmiaru mapy.
+        internal static float BaseHeight(MapRecipe p, int s, float u, float v)
+        {
+            const float F = FeatureScale;
+
+            // Pofałdowane wzgórza.
+            float hgt = 0.18f + p.HillAmplitude * (Noise.WarpedFbm(u * p.HillFrequency * F, v * p.HillFrequency * F, s) - 0.35f);
+
+            // Góry na brzegach. Odległości od brzegów: północ, wschód, południe, zachód.
+            // Poza mapą odległość jest ujemna, więc góry ciągną się dalej w okolicy.
+            float edgeMask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (!p.EdgeMountains[k])
+                    continue;
+                float d = k == 0 ? 1 - v : k == 1 ? 1 - u : k == 2 ? v : u;
+                float jag = (Noise.Fbm(u * 6 * F + k * 3, v * 6 * F, s + 50) - 0.5f) * 0.12f / F;
+                edgeMask = MathF.Max(edgeMask, Noise.SmoothStep(p.EdgeWidth / F + jag, 0, d));
+            }
+            float ridges = Noise.Ridged(u * 3.2f * F, v * 3.2f * F, s + 90);
+            hgt += edgeMask * p.EdgeStrength * (0.55f + 0.6f * ridges);
+
+            // Pojedyncze grzbiety wśród wzgórz.
+            hgt += p.InnerRidges * Noise.SmoothStep(0.55f, 0.85f, ridges)
+                   * Noise.SmoothStep(0.45f, 0.7f, Noise.Fbm(u * 2 * F, v * 2 * F, s + 33)) * 2.2f;
+
+            // Pasma górskie w środku mapy. Długość rośnie z mapą, szerokość trochę wolniej.
+            float widthScale = 1f / MathF.Sqrt(F);
+            if (p.Ranges.Count > 0)
+            {
+                float jag = (Noise.Fbm(u * 7 * F, v * 7 * F, s + 60) - 0.5f) * 0.07f / F;
+                float crest = 0.5f + 0.7f * Noise.Ridged(u * 5 * F, v * 5 * F, s + 95);
+                foreach (var range in p.Ranges)
+                {
+                    float vx = range.B.X - range.A.X, vy = range.B.Y - range.A.Y;
+                    float t = Clamp01(((u - range.A.X) * vx + (v - range.A.Y) * vy) / (vx * vx + vy * vy));
+                    float dx = u - (range.A.X + vx * t), dy = v - (range.A.Y + vy * t);
+                    float d = MathF.Sqrt(dx * dx + dy * dy);
+                    float width = range.Width * widthScale * (0.55f + 0.45f * MathF.Sin(MathF.PI * t)); // pasmo niższe na końcach
+                    float core = Noise.SmoothStep(width + jag, 0, d);
+                    float foot = Noise.SmoothStep(width * 2.2f + jag, 0, d); // pogórze dookoła
+                    hgt += (core * 0.75f + foot * 0.25f) * range.Strength * crest;
+                }
+            }
+
+            // Pojedyncze masywy.
+            if (p.Massifs.Count > 0)
+            {
+                float jag = (Noise.Fbm(u * 8 * F, v * 8 * F, s + 65) - 0.5f) * 0.05f / F;
+                float crest = 0.55f + 0.6f * Noise.Ridged(u * 6 * F, v * 6 * F, s + 97);
+                foreach (var m in p.Massifs)
+                {
+                    float dx = u - m.Center.X, dy = v - m.Center.Y;
+                    float d = MathF.Sqrt(dx * dx + dy * dy);
+                    float radius = m.Radius * widthScale;
+                    hgt += (Noise.SmoothStep(radius + jag, 0, d) * 0.75f
+                            + Noise.SmoothStep(radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest;
+                }
+            }
+
+            return hgt;
         }
 
         // --- 3. Rzeki --------------------------------------------------------------------------
@@ -271,12 +283,15 @@ namespace Osada.Simulation.Map
                 if (isRiver[i])
                     types[i] = riverDepth[i] > DeepWaterThreshold ? TerrainType.DeepWater : TerrainType.ShallowWater;
                 else
-                    types[i] = h[i] > PeakN ? TerrainType.Peak
-                             : h[i] > MountainN ? TerrainType.Mountain
-                             : h[i] > HillN ? TerrainType.Hill
-                             : TerrainType.Meadow;
+                    types[i] = ClassifyLand(h[i]);
             }
         }
+
+        internal static TerrainType ClassifyLand(float hN) =>
+            hN > PeakN ? TerrainType.Peak
+            : hN > MountainN ? TerrainType.Mountain
+            : hN > HillN ? TerrainType.Hill
+            : TerrainType.Meadow;
 
         // --- 5. Potoki -------------------------------------------------------------------------
 
@@ -286,7 +301,9 @@ namespace Osada.Simulation.Map
             float CoarseHeight(int cx, int cz) => h[MapData.Index(cx * StreamCell + 2, cz * StreamCell + 2)];
             var points = new List<Vec2>();
 
-            for (int k = 0; k < p.Streams; k++)
+            // Liczba potoków w przepisie jest na 1 km²; większa mapa ma ich proporcjonalnie więcej.
+            int streams = (int)(p.Streams * FeatureScale * FeatureScale);
+            for (int k = 0; k < streams; k++)
             {
                 // Źródło: na wzgórzu lub zboczu góry.
                 int sx = 0, sz = 0;
@@ -387,7 +404,7 @@ namespace Osada.Simulation.Map
                     int i = MapData.Index(x, z);
                     if (types[i] != TerrainType.Meadow && types[i] != TerrainType.Hill)
                         continue;
-                    float m = Noise.Fbm((x + 0.5f) / N * 5, (z + 0.5f) / N * 5, s + 70);
+                    float m = Noise.Fbm((x + 0.5f) / N * 5 * FeatureScale, (z + 0.5f) / N * 5 * FeatureScale, s + 70);
                     bool nearRiver = riverDist[i] < p.SwampNearRiverMeters + 60 * m;
                     if (nearRiver && h[i] < 0.24f && m > p.SwampThreshold)
                         types[i] = TerrainType.Swamp;
@@ -404,16 +421,23 @@ namespace Osada.Simulation.Map
                 for (int x = 0; x < N; x++)
                 {
                     int i = MapData.Index(x, z);
-                    float f = Noise.WarpedFbm((x + 0.5f) / N * p.ForestFrequency, (z + 0.5f) / N * p.ForestFrequency, s + 120);
-                    var t = types[i];
-                    if ((t == TerrainType.Meadow || t == TerrainType.Hill) && f > p.ForestThreshold)
-                        forest[i] = f > p.ForestThreshold + 0.06f ? (byte)2 : (byte)1;
-                    else if (t == TerrainType.Mountain && f > p.ForestThreshold + 0.04f && h[i] < 0.66f)
-                        forest[i] = 1; // rzadkie drzewa u stóp gór
-                    else if (t == TerrainType.Swamp && f > p.ForestThreshold - 0.05f)
-                        forest[i] = 1; // rzadkie drzewa na bagnach
+                    forest[i] = ForestDensity(p, s, (x + 0.5f) / N, (z + 0.5f) / N, types[i], h[i]);
                 }
             });
+        }
+
+        // Gęstość lasu w punkcie (u, v): 0 brak, 1 skraj lasu, 2 gęsty las. Działa też poza mapą.
+        internal static byte ForestDensity(MapRecipe p, int s, float u, float v, TerrainType t, float hN)
+        {
+            float freq = p.ForestFrequency * FeatureScale;
+            float f = Noise.WarpedFbm(u * freq, v * freq, s + 120);
+            if ((t == TerrainType.Meadow || t == TerrainType.Hill) && f > p.ForestThreshold)
+                return f > p.ForestThreshold + 0.06f ? (byte)2 : (byte)1;
+            if (t == TerrainType.Mountain && f > p.ForestThreshold + 0.04f && hN < 0.66f)
+                return 1; // rzadkie drzewa u stóp gór
+            if (t == TerrainType.Swamp && f > p.ForestThreshold - 0.05f)
+                return 1; // rzadkie drzewa na bagnach
+            return 0;
         }
 
         static void PlaceTrees(MapData map, MapRandom r)

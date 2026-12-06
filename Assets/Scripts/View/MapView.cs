@@ -1,9 +1,13 @@
-// Wyświetla mapę z symulacji: teren Unity (Terrain), lustro wody, drzewa i znacznik startu.
+// Wyświetla mapę z symulacji: teren Unity (Terrain), okolicę za brzegiem, lustro wody, drzewa i znacznik startu.
 // To tylko obraz. Mapa „naprawdę” istnieje w MapData (symulacja), a ten kod ją odrysowuje.
 //
 // Teren na razie jest „greybox”: zamiast tekstur każda komórka ma kolor według rodzaju terenu
 // (łąka, wzgórze, las, bagno...), jak w szkicu krajobraz-v6.html.
 // Klawisz M przełącza na podgląd kosztów ruchu: zielony to szybko, czerwony wolno, czarny nie da się przejść.
+//
+// Okolica (decyzja gracza: teren ciągnie się dalej, granica delikatnie przyciemniona) ma dwie warstwy:
+//   - bliską: pas 1 km wokół mapy, punkt co 8 m, z drzewami do 300 m od brzegu,
+//   - daleką: do ok. 7 km od mapy, punkt co 32 m, bez drzew, ginie we mgle.
 using System.Collections.Generic;
 using Osada.Simulation.Map;
 using UnityEngine;
@@ -13,7 +17,13 @@ namespace Osada.View
 {
     public sealed class MapView
     {
-        const int TreesPerBatch = 1023; // limit jednego wywołania rysowania wielu kopii
+        const int TreesPerBatch = 1023;      // limit jednego wywołania rysowania wielu kopii
+        const float NearBackdropSize = 4096f;
+        const float FarBackdropSize = 16384f;
+        const int BackdropSamples = 513;
+        const float BackdropTreeBand = 300f; // m od brzegu mapy, do których rosną drzewa w okolicy
+        const float OutsideDarkening = 0.62f;
+        const float DarkeningWidth = 40f;    // m, na jakiej szerokości przyciemnienie narasta
 
         readonly MapData map;
         readonly GameObject root;
@@ -21,9 +31,9 @@ namespace Osada.View
         readonly Texture2D groundTexture;
         readonly Texture2D costTexture;
         readonly Mesh treeMesh;
-        readonly RenderParams treeRenderParams;
-        readonly List<Matrix4x4[]> treeBatches = new List<Matrix4x4[]>();
-        readonly List<int> treeBatchCounts = new List<int>();
+        readonly List<Object> ownedAssets = new List<Object>();
+        readonly TreeBatches mapTrees;
+        readonly TreeBatches backdropTrees;
 
         public MapView(MapData map, Transform parent, Material treeMaterial, Material waterMaterial)
         {
@@ -31,26 +41,34 @@ namespace Osada.View
             root = new GameObject("Map");
             root.transform.SetParent(parent, false);
 
-            groundTexture = BuildGroundTexture(map);
-            costTexture = BuildCostTexture(map);
-            terrainLayer = new TerrainLayer
+            groundTexture = Own(BuildGroundTexture(map));
+            costTexture = Own(BuildCostTexture(map));
+            terrainLayer = Own(new TerrainLayer
             {
                 diffuseTexture = groundTexture,
                 tileSize = new Vector2(MapData.SizeMeters, MapData.SizeMeters)
-            };
-            BuildTerrain();
-            BuildWater(waterMaterial);
+            });
+            float top = map.MaxHeight + 1f;
+            BuildTerrain("Terrain", Vector3.zero, MapData.SizeMeters, MapData.Resolution + 1, top, terrainLayer,
+                (x, z) => map.HeightAt(x, z), 3f);
+
+            // Okolica: najpierw bliższa, potem dalsza, która chowa się pod bliższą.
+            var near = MapBackdrop.Build(map, NearBackdropSize, BackdropSamples);
+            var far = MapBackdrop.Build(map, FarBackdropSize, BackdropSamples, near);
+            near.PlaceTrees(map, BackdropTreeBand);
+            BuildBackdropTerrain("BackdropNear", near, 6f);
+            BuildBackdropTerrain("BackdropFar", far, 12f);
+
+            BuildWater(waterMaterial, FarBackdropSize);
             BuildStartMarker();
 
-            treeMesh = BuildTreeMesh();
-            treeRenderParams = new RenderParams(treeMaterial)
-            {
-                shadowCastingMode = ShadowCastingMode.On,
-                receiveShadows = true,
-                worldBounds = new Bounds(new Vector3(MapData.SizeMeters / 2, map.MaxHeight / 2, MapData.SizeMeters / 2),
-                                         new Vector3(MapData.SizeMeters, map.MaxHeight + 40, MapData.SizeMeters))
-            };
-            BuildTreeBatches();
+            treeMesh = Own(BuildTreeMesh());
+            var mapTreeMaterial = treeMaterial;
+            var backdropTreeMaterial = Own(new Material(treeMaterial) { name = "BackdropTree" });
+            backdropTreeMaterial.SetColor("_BaseColor", treeMaterial.GetColor("_BaseColor") * OutsideDarkening);
+            float boundsTop = Mathf.Max(map.MaxHeight, near.MaxHeight) + 40f;
+            mapTrees = new TreeBatches(map.Trees, map.HeightAt, map.Seed, mapTreeMaterial, boundsTop);
+            backdropTrees = new TreeBatches(near.Trees, near.HeightAt, map.Seed + 1, backdropTreeMaterial, boundsTop);
         }
 
         public bool ShowingCostOverlay { get; private set; }
@@ -64,55 +82,74 @@ namespace Osada.View
         // Wołane co klatkę: drzewa rysujemy hurtowo, bez osobnego obiektu na każde drzewo.
         public void DrawTrees()
         {
-            for (int b = 0; b < treeBatches.Count; b++)
-                Graphics.RenderMeshInstanced(treeRenderParams, treeMesh, 0, treeBatches[b], treeBatchCounts[b]);
+            mapTrees.Draw(treeMesh);
+            backdropTrees.Draw(treeMesh);
         }
 
         public void Destroy()
         {
             Object.Destroy(root);
-            Object.Destroy(groundTexture);
-            Object.Destroy(costTexture);
-            Object.Destroy(treeMesh);
-            Object.Destroy(terrainLayer);
+            foreach (var asset in ownedAssets)
+                Object.Destroy(asset);
+        }
+
+        T Own<T>(T asset) where T : Object
+        {
+            ownedAssets.Add(asset);
+            return asset;
         }
 
         // --- Teren -----------------------------------------------------------------------------
 
-        void BuildTerrain()
+        void BuildTerrain(string name, Vector3 position, float size, int resolution, float top, TerrainLayer layer,
+                          System.Func<float, float, float> heightAt, float pixelError)
         {
-            const int res = MapData.Resolution + 1; // Unity wymaga 2^n + 1 punktów wysokości
-            var data = new TerrainData { heightmapResolution = res };
-            float top = map.MaxHeight + 1f;
-            data.size = new Vector3(MapData.SizeMeters, top, MapData.SizeMeters);
-
-            var heights = new float[res, res];
-            for (int z = 0; z < res; z++)
-            for (int x = 0; x < res; x++)
-                heights[z, x] = map.HeightAt(x * MapData.CellSize, z * MapData.CellSize) / top;
+            var data = Own(new TerrainData { heightmapResolution = resolution });
+            data.size = new Vector3(size, top, size);
+            float step = size / (resolution - 1);
+            var heights = new float[resolution, resolution];
+            for (int z = 0; z < resolution; z++)
+            for (int x = 0; x < resolution; x++)
+                heights[z, x] = Mathf.Max(0, heightAt(position.x + x * step, position.z + z * step)) / top;
             data.SetHeights(0, 0, heights);
-            data.terrainLayers = new[] { terrainLayer };
+            data.terrainLayers = new[] { layer };
 
             var go = Terrain.CreateTerrainGameObject(data);
-            go.name = "Terrain";
+            go.name = name;
             go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = position;
             var terrain = go.GetComponent<Terrain>();
-            terrain.basemapDistance = 3000f; // kolory pełnej jakości także z daleka
-            terrain.heightmapPixelError = 3f;
+            terrain.basemapDistance = 20000f; // kolory pełnej jakości także z daleka
+            terrain.heightmapPixelError = pixelError;
             terrain.drawTreesAndFoliage = false;
+            terrain.allowAutoConnect = false;
         }
 
-        void BuildWater(Material waterMaterial)
+        void BuildBackdropTerrain(string name, MapBackdrop backdrop, float pixelError)
         {
-            // Płaszczyzna wody na poziomie rzek. Ląd jest zawsze wyżej, więc woda widać tylko w korytach.
+            var texture = Own(BuildBackdropTexture(backdrop));
+            var layer = Own(new TerrainLayer
+            {
+                diffuseTexture = texture,
+                tileSize = new Vector2(backdrop.Extent, backdrop.Extent),
+                tileOffset = Vector2.zero
+            });
+            BuildTerrain(name, new Vector3(backdrop.Origin, 0, backdrop.Origin), backdrop.Extent, backdrop.Samples,
+                backdrop.MaxHeight + 1f, layer, backdrop.HeightAt, pixelError);
+        }
+
+        void BuildWater(Material waterMaterial, float size)
+        {
+            // Płaszczyzna wody na poziomie rzek. Ląd jest zawsze wyżej, więc wodę widać tylko w korytach.
             var water = GameObject.CreatePrimitive(PrimitiveType.Plane);
             water.name = "Water";
             Object.Destroy(water.GetComponent<Collider>());
             water.transform.SetParent(root.transform, false);
             water.transform.localPosition = new Vector3(MapData.SizeMeters / 2, map.WaterLevel, MapData.SizeMeters / 2);
-            water.transform.localScale = new Vector3(MapData.SizeMeters / 10f, 1, MapData.SizeMeters / 10f);
-            water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
-            water.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            water.transform.localScale = new Vector3(size / 10f, 1, size / 10f);
+            var renderer = water.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = waterMaterial;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         void BuildStartMarker()
@@ -129,9 +166,9 @@ namespace Osada.View
 
         // --- Kolory terenu ---------------------------------------------------------------------
 
-        static Texture2D NewMapTexture(string name)
+        static Texture2D NewTexture(string name, int size)
         {
-            return new Texture2D(MapData.Resolution, MapData.Resolution, TextureFormat.RGBA32, true)
+            return new Texture2D(size, size, TextureFormat.RGBA32, true)
             {
                 name = name,
                 wrapMode = TextureWrapMode.Clamp,
@@ -149,24 +186,59 @@ namespace Osada.View
 
         static Texture2D BuildGroundTexture(MapData map)
         {
-            var tex = NewMapTexture("Ground");
+            var tex = NewTexture("Ground", MapData.Resolution);
             var pixels = new Color32[MapData.Resolution * MapData.Resolution];
             for (int z = 0; z < MapData.Resolution; z++)
             for (int x = 0; x < MapData.Resolution; x++)
             {
                 int i = MapData.Index(x, z);
-                pixels[i] = Matte(GroundColor(map, i, x, z));
+                pixels[i] = Matte(GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z));
             }
             tex.SetPixels32(pixels);
             tex.Apply(true);
             return tex;
         }
 
-        static Color32 GroundColor(MapData map, int i, int x, int z)
+        static Texture2D BuildBackdropTexture(MapBackdrop backdrop)
         {
-            float h = map.Heights[i];
-            bool forest = map.Forest[i] > 0;
-            switch (map.Types[i])
+            int size = backdrop.Samples - 1;
+            var tex = NewTexture("Backdrop", size);
+            var pixels = new Color32[size * size];
+            for (int iz = 0; iz < size; iz++)
+            for (int ix = 0; ix < size; ix++)
+            {
+                int i = iz * backdrop.Samples + ix;
+                float x = backdrop.Origin + (ix + 0.5f) * backdrop.Spacing;
+                float z = backdrop.Origin + (iz + 0.5f) * backdrop.Spacing;
+                var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], (int)x, (int)z);
+                pixels[iz * size + ix] = Matte(Darken(c, DistanceOutsideMap(x, z)));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(true);
+            return tex;
+        }
+
+        static float DistanceOutsideMap(float x, float z)
+        {
+            float dx = Mathf.Max(0, Mathf.Max(-x, x - MapData.SizeMeters));
+            float dz = Mathf.Max(0, Mathf.Max(-z, z - MapData.SizeMeters));
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        // Okolica za granicą jest ciemniejsza i trochę wyblakła, żeby było widać, gdzie kończy się mapa.
+        static Color32 Darken(Color32 c, float distanceOutside)
+        {
+            float k = Mathf.SmoothStep(0, 1, distanceOutside / DarkeningWidth);
+            Color color = c;
+            float gray = color.grayscale;
+            var faded = Color.Lerp(color, new Color(gray, gray, gray), 0.25f) * OutsideDarkening;
+            return Color.Lerp(color, faded, k);
+        }
+
+        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, int x, int z)
+        {
+            bool forest = forestDensity > 0;
+            switch (type)
             {
                 case TerrainType.Meadow:
                     return forest ? new Color32(104, 140, 76, 255) : new Color32(159, 196, 110, 255);
@@ -198,7 +270,7 @@ namespace Osada.View
 
         static Texture2D BuildCostTexture(MapData map)
         {
-            var tex = NewMapTexture("MovementCost");
+            var tex = NewTexture("MovementCost", MapData.Resolution);
             var pixels = new Color32[MapData.Resolution * MapData.Resolution];
             var fast = new Color32(70, 190, 70, 255);
             var slow = new Color32(220, 40, 30, 255);
@@ -217,28 +289,51 @@ namespace Osada.View
 
         // --- Drzewa ----------------------------------------------------------------------------
 
-        void BuildTreeBatches()
+        // Zestaw drzew rysowany hurtowo, po 1023 naraz.
+        sealed class TreeBatches
         {
-            var random = new System.Random(map.Seed);
-            Matrix4x4[] batch = null;
-            int count = 0;
-            foreach (var tree in map.Trees)
+            readonly List<Matrix4x4[]> batches = new List<Matrix4x4[]>();
+            readonly List<int> counts = new List<int>();
+            readonly RenderParams renderParams;
+
+            public TreeBatches(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed,
+                               Material material, float boundsTop)
             {
-                if (batch == null || count == TreesPerBatch)
+                renderParams = new RenderParams(material)
                 {
-                    if (batch != null)
-                        treeBatchCounts.Add(count);
-                    batch = new Matrix4x4[TreesPerBatch];
-                    treeBatches.Add(batch);
-                    count = 0;
+                    shadowCastingMode = ShadowCastingMode.On,
+                    receiveShadows = true,
+                    worldBounds = new Bounds(new Vector3(MapData.SizeMeters / 2, boundsTop / 2, MapData.SizeMeters / 2),
+                                             new Vector3(FarBackdropSize, boundsTop, FarBackdropSize))
+                };
+
+                var random = new System.Random(seed);
+                Matrix4x4[] batch = null;
+                int count = 0;
+                foreach (var tree in trees)
+                {
+                    if (batch == null || count == TreesPerBatch)
+                    {
+                        if (batch != null)
+                            counts.Add(count);
+                        batch = new Matrix4x4[TreesPerBatch];
+                        batches.Add(batch);
+                        count = 0;
+                    }
+                    var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
+                    var rotation = Quaternion.Euler(0, (float)random.NextDouble() * 360f, 0);
+                    var scale = new Vector3(4.5f, 11f, 4.5f) * tree.Size;
+                    batch[count++] = Matrix4x4.TRS(position, rotation, scale);
                 }
-                var position = new Vector3(tree.X, map.HeightAt(tree.X, tree.Z) - 0.3f, tree.Z);
-                var rotation = Quaternion.Euler(0, (float)random.NextDouble() * 360f, 0);
-                var scale = new Vector3(4.5f, 11f, 4.5f) * tree.Size;
-                batch[count++] = Matrix4x4.TRS(position, rotation, scale);
+                if (batch != null)
+                    counts.Add(count);
             }
-            if (batch != null)
-                treeBatchCounts.Add(count);
+
+            public void Draw(Mesh mesh)
+            {
+                for (int b = 0; b < batches.Count; b++)
+                    Graphics.RenderMeshInstanced(renderParams, mesh, 0, batches[b], counts[b]);
+            }
         }
 
         // Drzewo z prostych brył (greybox): stożek korony na krótkim pniu. Wysokość 1, podstawa w 0.

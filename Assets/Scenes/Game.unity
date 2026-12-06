@@ -154,7 +154,7 @@ MonoBehaviour:
   rotateSpeed: 90
   mouseRotateSpeed: 0.25
   minDistance: 15
-  maxDistance: 700
+  maxDistance: 1500
   minPitch: 25
   maxPitch: 85
 --- !u!81 &326026400

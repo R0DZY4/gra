@@ -13,7 +13,7 @@ namespace Osada.View
         [SerializeField] float rotateSpeed = 90f;      // stopnie na sekundę (Q/E)
         [SerializeField] float mouseRotateSpeed = 0.25f;
         [SerializeField] float minDistance = 15f;
-        [SerializeField] float maxDistance = 700f;
+        [SerializeField] float maxDistance = 1500f;
         [SerializeField] float minPitch = 25f;
         [SerializeField] float maxPitch = 85f;
 

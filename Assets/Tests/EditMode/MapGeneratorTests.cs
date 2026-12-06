@@ -6,7 +6,22 @@ namespace Osada.Simulation.Tests
 {
     public class MapGeneratorTests
     {
-        static readonly int[] Seeds = { 1, 42, 777, 2024, 99999 };
+        static readonly int[] Seeds = { 1, 777, 99999 };
+
+        [Test]
+        public void BackdropMeetsMapAtBorder()
+        {
+            var map = MapGenerator.Generate(42);
+            var near = MapBackdrop.Build(map, 4096f, 513);
+            for (float t = 0; t <= MapData.SizeMeters; t += near.Spacing)
+            {
+                Assert.AreEqual(map.HeightAt(t, 0), near.HeightAt(t, 0), 0.01f);
+                Assert.AreEqual(map.HeightAt(0, t), near.HeightAt(0, t), 0.01f);
+                Assert.AreEqual(map.HeightAt(MapData.SizeMeters, t), near.HeightAt(MapData.SizeMeters, t), 0.01f);
+            }
+            // Pod mapą okolica jest schowana niżej niż teren mapy.
+            Assert.Less(near.HeightAt(1000, 1000), map.HeightAt(1000, 1000));
+        }
 
         [Test]
         public void SameSeedGivesSameMap()

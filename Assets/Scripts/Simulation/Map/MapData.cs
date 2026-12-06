@@ -1,5 +1,5 @@
 // Gotowa mapa: wszystko, co generator ustalił o terenie.
-// Mapa to siatka 1024×1024 komórek po 1 m (razem około 1×1 km). Komórka (x, z) leży na pozycji
+// Mapa to siatka 2048×2048 komórek po 1 m (razem około 2×2 km, decyzja gracza). Komórka (x, z) leży na pozycji
 // od x do x+1 metra na osi X i od z do z+1 metra na osi Z (w Unity: X to wschód, Z to północ).
 // Ta siatka służy tylko do opisu terenu i szukania ścieżek. Budynki i drogi nie będą do niej przyciągane.
 using System;
@@ -36,7 +36,7 @@ namespace Osada.Simulation.Map
 
     public sealed class MapData
     {
-        public const int Resolution = 1024;
+        public const int Resolution = 2048;
         public const float CellSize = 1f;
         public const float SizeMeters = Resolution * CellSize;
 
@@ -51,6 +51,9 @@ namespace Osada.Simulation.Map
         public int Seed { get; }
         public int Attempt { get; }
         public MapRecipe Recipe { get; }
+
+        // Ziarno szumu, z którego powstał kształt terenu. Potrzebne do odtworzenia okolicy za brzegiem mapy.
+        public int NoiseSeed { get; internal set; }
 
         public readonly float[] Heights = new float[Resolution * Resolution];      // wysokość w metrach
         public readonly TerrainType[] Types = new TerrainType[Resolution * Resolution];
