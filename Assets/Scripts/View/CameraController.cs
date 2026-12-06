@@ -23,6 +23,9 @@ namespace Osada.View
         float distance = 180f;
         float mapSize = 1000f;
         Func<float, float, float> groundHeight = (x, z) => 0f;
+        Camera cachedCamera;
+
+        public Camera Camera => cachedCamera != null ? cachedCamera : cachedCamera = GetComponent<Camera>();
 
         // Ustawia kamerę nad nową mapą. groundHeight podaje wysokość terenu w punkcie (x, z).
         public void Setup(float mapSizeMeters, Func<float, float, float> heightAt, Vector3 startFocus)

@@ -33,7 +33,7 @@ Gra o budowaniu średniowiecznej osady w czasie rzeczywistym, z widokiem z góry
 - Chorób, handlu, religii, rozbudowanego zadowolenia mieszkańców.
 - Trybu wieloosobowego.
 - Kampanii i fabuły.
-- Ładnej grafiki. Do późnego etapu są tylko proste bryły (greybox). **[decyzja gracza]**
+- Ładnych modeli. Budynki i postacie do późnego etapu są prostymi bryłami (greybox). **[decyzja gracza]** Teren ma jednak wyglądać jak z prawdziwego świata (patrz 5.2). **[decyzja gracza]**
 
 ### Czego unikamy (porażka, nawet jeśli „działa”)
 - Gra wygląda lub zachowuje się jak budowanie na siatce.
@@ -88,6 +88,9 @@ Dzięki temu:
 - **Góry wyglądają naturalnie. [decyzja gracza]** Mają ostre granie, żebra i żleby, skałę w warstwach, piargi, hale na łagodnych zboczach i śnieg, który nie trzyma się stromych ścian.
 - **Na razie bez potoków i bagien. [decyzja gracza]** Jedyną wodą na mapie są rzeki. Potoki i bagna usunęliśmy, bo nie wyglądały dobrze; mogą wrócić później w nowej formie.
 - **Drzewa iglaste i liściaste. [decyzja gracza]** W dolinach i przy wodzie przeważają liściaste, wyżej i w górach iglaste. Drzewostany tworzą płaty po kilkaset metrów. Rodzaj drzewa zapisuje symulacja, bo przyda się później (np. różne drewno).
+- **Teren wygląda jak z prawdziwego świata. [decyzja gracza]** Z daleka widać duże płaty (łąki, las, skała, śnieg). Z bliska ziemia ma drobną fakturę trawy, ziemi, skały, śniegu i żwiru, którą wydobywa światło; skała na stromych ścianach się nie rozciąga. Obraz jest obrabiany jak w aparacie (filmowe tony, lekka poświata), a cienie sięgają ok. 280 m od kamery.
+- **Trawa i krzaki. [decyzja gracza]** Wokół kamery (do ok. 140 m) rośnie trawa z pojedynczych źdźbeł, poruszana wiatrem: gęsta na łąkach, rzadka w lesie i na halach, bez trawy w wodzie, na skale i w śniegu. Krzaki rosną na skraju lasu, w kępach na łąkach i nisko w górach. Trawa i krzaki są tylko obrazem, nie ma ich w symulacji.
+- **Wydajność. [propozycja Claude]** Rośliny są rysowane hurtowo, z uproszczonymi kształtami z daleka; trawa jest liczona w całości na karcie graficznej.
 - **Granica mapy jest delikatnie przyciemniona. [decyzja gracza]** Teren i drzewa za granicą są ciemniejsze i lekko wyblakłe.
 - **Ziarno losowania:** każda mapa powstaje z jednej liczby (ziarna). To samo ziarno zawsze daje tę samą mapę. Zapis gry przechowuje ziarno i zmiany zrobione przez gracza, a nie cały teren. Można też podać ziarno ręcznie, żeby zagrać na tej samej mapie co ktoś inny. **[propozycja Claude]**
 - **Charakter: pogórze. [decyzja gracza]** Pofałdowany teren z wieloma wzgórzami i dużo lasów.

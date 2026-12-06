@@ -230,3 +230,30 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 
 **Do przemyślenia później:** potoki i bagna mogą wrócić w nowej formie, gdy gracz zdecyduje, jak mają wyglądać.
 
+## 2026-12-06 · Teren jak z prawdziwego świata, trawa, krzaki, szybsze rysowanie
+
+**Prośba gracza:** teren ma wyglądać bardziej jak z prawdziwego świata; dodać trawę i krzaki; ogólnie wszystko zoptymalizować.
+
+**Co zrobiłem:**
+- **Szybsze rysowanie roślin.** Drzewa nie są już osobnymi obiektami. Rysuję je hurtowo (tysiące naraz), tylko te w polu widzenia kamery, a z daleka w uproszczonej postaci (trzy poziomy szczegółów). Cień rzucają tylko drzewa blisko kamery.
+- **Krzaki:** liściaste i jałowce. Rosną na skraju i w prześwitach lasu, w kępach na łąkach, rzadko pojedynczo i nisko w górach. Nie rosną w wodzie, na szczytach i na stromiznach.
+- **Nowy shader ziemi:**
+  - z daleka kolory płatów terenu jak dotąd;
+  - z bliska drobne tekstury pięciu rodzajów ziemi: trawa, ziemia, skała, śnieg, żwir. Mapa mówi, gdzie który rodzaj leży, a na granicach mieszają się według faktury (np. kamienie wystają z trawy);
+  - skała na stromych ścianach jest rzutowana z trzech stron, więc się nie rozciąga;
+  - tekstury są liczone przy starcie gry z szumów, bez plików graficznych.
+- **Trawa:** pojedyncze źdźbła w kępach, poruszane falami wiatru. Rysuje ją w całości karta graficzna, w dwóch pierścieniach wokół kamery (gęsto blisko, rzadziej dalej, do ok. 140 m), bez obiektów w pamięci. Gęsta na łąkach, rzadka w lesie i na halach, z gołymi plamami i kępami wyższej trawy. Kolor bierze z ziemi pod spodem.
+- **Światło i obraz:**
+  - cienie sięgają 280 m od kamery (wcześniej 50 m);
+  - obróbka obrazu jak w aparacie: filmowe tony (ACES), trochę kontrastu, lekka poświata jasnych miejsc i przyciemnienie rogów;
+  - wygładzanie krawędzi SMAA.
+- Krzaki trochę jaśniejsze, a tekstura skały to duże bloki z cienkimi szczelinami (pierwsza wersja wyglądała jak bruk).
+
+**Problem po drodze:** ziemia z nowym shaderem wyszła prawie czarna. Przyczyna: przy terenie rysowanym w ten sposób Unity nie podaje shaderowi pełnych danych o słońcu. Shader liczy teraz światło sam, tak jak trawa.
+
+**Sprawdzone:**
+- 11 testów przechodzi.
+- Zrzuty z gry z kilku odległości: trawa z bliska, łąki i las z góry, skała i śnieg w górach.
+- Pomiar z bliska nad łąką: ok. 8 ms na klatkę (wcześniej ok. 20 ms), ok. 500 wywołań rysowania (wcześniej ponad 3000).
+
+**Do przemyślenia później:** generowanie mapy nadal trwa kilka sekund; można je przyspieszyć, gdy zacznie przeszkadzać.

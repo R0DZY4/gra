@@ -1,37 +1,52 @@
-// Rysuje drzewa iglaste i liściaste (decyzja gracza).
-// Na razie to „greybox” z prostych, kanciastych brył (decyzja gracza: proste bryły):
+// Rysuje roślinność: drzewa iglaste i liściaste (decyzja gracza) oraz krzaki.
+// Na razie to proste, kanciaste bryły (decyzja gracza: proste bryły):
 //   - iglaste (świerk): krótki pień i trzy stożki jeden nad drugim, ciemna zieleń,
 //   - liściaste (dąb, buk, olcha): wyższy pień i nieregularna, kulista korona, jaśniejsza zieleń,
-// Gdzie rośnie jaki rodzaj drzewa, decyduje symulacja (TreeData.Kind).
-// Wszystko rysujemy hurtowo (po 1023 kopie naraz), bez osobnego obiektu na każde drzewo.
+//   - krzaki: dwa rodzaje (jaśniejsze liściaste i ciemniejsze, jak jałowiec), kilka brył przy ziemi.
+// Gdzie rośnie jaki rodzaj drzewa, decyduje symulacja (TreeData.Kind). Krzaki to na razie tylko ozdoba widoku.
+//
+// Wydajność (decyzja gracza: „zoptymalizuj wszystko”) [propozycja Claude: sposób]:
+//   - rośliny są podzielone na kwadraty 64 × 64 m; co klatkę rysujemy tylko kwadraty widoczne w kadrze,
+//   - każda bryła ma trzy wersje: dokładną blisko kamery, prostszą dalej i bardzo prostą daleko
+//     (z daleka i tak nie widać szczegółów); krzaki daleko w ogóle nie są rysowane,
+//   - cienie rzucają tylko rośliny w zasięgu cieni (dalej cień i tak nie jest liczony),
+//   - widoczne kopie zbieramy do wspólnych tablic i rysujemy hurtowo (po 1023 naraz).
 using System.Collections.Generic;
 using Osada.Simulation.Map;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Osada.View
 {
     public sealed class VegetationView
     {
-        const int PerBatch = 1023; // limit jednego wywołania rysowania wielu kopii
+        const int PerBatch = 1023;  // limit jednego wywołania rysowania wielu kopii
+        const float CellSize = 64f; // m, bok kwadratu roślin
 
-        static readonly Color TrunkColor = new Color32(92, 70, 52, 255);
-        static readonly Color ConiferColor = new Color32(46, 86, 58, 255);
-        static readonly Color DeciduousColor = new Color32(92, 134, 56, 255);
+        static readonly Color TrunkColor = new Color32(82, 64, 50, 255);
+        static readonly Color ConiferColor = new Color32(40, 70, 46, 255);
+        static readonly Color DeciduousColor = new Color32(76, 108, 48, 255);
+        static readonly Color BushColor = new Color32(96, 126, 58, 255);
+        static readonly Color JuniperColor = new Color32(66, 96, 62, 255);
+
+        // Odległości (m), do których rysujemy wersję 0, 1 i 2 bryły. Dalej rośliny nie ma.
+        static readonly float[] TreeLods = { 160f, 650f, 100000f };
+        static readonly float[] BushLods = { 70f, 260f };
 
         readonly Material template;
-        readonly Bounds bounds;
         readonly List<Object> owned;
-        readonly Mesh coniferMesh, deciduousMesh;
-        readonly List<Batches> all = new List<Batches>();
+        readonly Mesh[] coniferLods, deciduousLods, bushLods;
+        readonly List<Layer> layers = new List<Layer>();
+        readonly Plane[] planes = new Plane[6];
 
-        public VegetationView(Material treeMaterial, Bounds worldBounds, List<Object> ownedAssets)
+        public VegetationView(Material treeMaterial, List<Object> ownedAssets)
         {
             template = treeMaterial;
-            bounds = worldBounds;
             owned = ownedAssets;
-            coniferMesh = Own(BuildConifer());
-            deciduousMesh = Own(BuildDeciduous());
+            coniferLods = new[] { Own(BuildConifer(0)), Own(BuildConifer(1)), Own(BuildConifer(2)) };
+            deciduousLods = new[] { Own(BuildDeciduous(0)), Own(BuildDeciduous(1)), Own(BuildDeciduous(2)) };
+            bushLods = new[] { Own(BuildBush(0)), Own(BuildBush(1)) };
         }
 
         T Own<T>(T asset) where T : Object
@@ -52,10 +67,8 @@ namespace Osada.View
         public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness)
         {
             var trunk = NewMaterial("Trunk", TrunkColor, brightness);
-            var conifers = new Batches(coniferMesh,
-                new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness) }, bounds, true);
-            var deciduous = new Batches(deciduousMesh,
-                new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness) }, bounds, true);
+            var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness) }, TreeLods);
+            var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness) }, TreeLods);
 
             var random = new System.Random(seed);
             foreach (var tree in trees)
@@ -65,76 +78,225 @@ namespace Osada.View
                 float stretch = 0.9f + (float)random.NextDouble() * 0.2f;
                 var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
                 if (tree.Kind == TreeKind.Conifer)
-                    conifers.Add(Matrix4x4.TRS(position, rotation, new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size));
+                    conifers.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size), 12f * tree.Size);
                 else
-                    deciduous.Add(Matrix4x4.TRS(position, rotation, new Vector3(7f * stretch, 10f, 7f) * tree.Size));
+                    deciduous.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(7f * stretch, 10f, 7f) * tree.Size), 10f * tree.Size);
             }
-            all.Add(conifers);
-            all.Add(deciduous);
+            Finish(conifers);
+            Finish(deciduous);
         }
 
-        public void Draw()
+        // [propozycja Claude] Krzaki: gęsto na skraju lasu, rzadziej w podszyciu i w kępach na łąkach,
+        // pojedynczo w dolnych partiach gór. Nie rosną w wodzie, na stromych zboczach ani na szczytach.
+        public void AddBushes(MapData map)
         {
-            foreach (var b in all)
-                b.Draw();
-        }
-
-        // Zestaw kopii jednej bryły; każda część bryły (pień, korona) ma swój materiał.
-        sealed class Batches
-        {
-            readonly Mesh mesh;
-            readonly RenderParams[] parts;
-            readonly List<Matrix4x4[]> batches = new List<Matrix4x4[]>();
-            int lastCount;
-
-            public Batches(Mesh mesh, Material[] materials, Bounds bounds, bool castShadows)
+            var leafy = new Layer(bushLods, new[] { null, NewMaterial("Bush", BushColor, 1f) }, BushLods);
+            var juniper = new Layer(bushLods, new[] { null, NewMaterial("Juniper", JuniperColor, 1f) }, BushLods);
+            var random = new System.Random(map.Seed + 99);
+            const float block = 3f;
+            int n = MapData.Resolution;
+            for (float bz = 0; bz < MapData.SizeMeters; bz += block)
+            for (float bx = 0; bx < MapData.SizeMeters; bx += block)
             {
-                this.mesh = mesh;
-                parts = new RenderParams[materials.Length];
-                for (int k = 0; k < materials.Length; k++)
+                float x = bx + (float)random.NextDouble() * block, z = bz + (float)random.NextDouble() * block;
+                float chance = (float)random.NextDouble();
+                float size = 0.7f + (float)random.NextDouble() * 0.8f, angle = (float)random.NextDouble() * 360f;
+                int cx = Mathf.Min((int)x, n - 1), cz = Mathf.Min((int)z, n - 1);
+                int i = MapData.Index(cx, cz);
+                var t = map.Types[i];
+                if (t == TerrainType.Peak || t == TerrainType.DeepWater || t == TerrainType.ShallowWater)
+                    continue;
+                float slope = Slope(map, cx, cz);
+                if (slope > 0.8f)
+                    continue;
+                float probability;
+                if (t == TerrainType.Mountain)
+                    probability = map.Heights[i] < 70f ? 0.03f : 0f;
+                else if (map.Forest[i] == 1)
+                    probability = 0.4f;                  // skraj lasu
+                else if (map.Forest[i] == 2)
+                    probability = 0.1f;                  // podszycie
+                else
                 {
-                    parts[k] = new RenderParams(materials[k])
+                    // Kępy krzaków na łąkach i przy skraju lasu.
+                    float patch = Noise.Fbm(x / 60f, z / 60f, 77, 3);
+                    probability = patch > 0.62f ? 0.22f : 0.008f;
+                }
+                if (chance > probability)
+                    continue;
+                // Jałowce częściej wyżej i na zboczach, liściaste krzaki w dolinach.
+                bool dark = Noise.Fbm(x / 150f, z / 150f, 78, 2) + map.Heights[i] / 120f > 0.85f;
+                var position = new Vector3(x, map.HeightAt(x, z) - 0.15f, z);
+                var scale = new Vector3(2.2f, 1.6f, 2.2f) * size;
+                (dark ? juniper : leafy).Add(position, Matrix4x4.TRS(position, Quaternion.Euler(0, angle, 0), scale), scale.y);
+            }
+            Finish(leafy);
+            Finish(juniper);
+        }
+
+        static float Slope(MapData map, int x, int z)
+        {
+            int n = MapData.Resolution;
+            float H(int px, int pz) => map.Heights[MapData.Index(Mathf.Clamp(px, 0, n - 1), Mathf.Clamp(pz, 0, n - 1))];
+            float dx = (H(x + 1, z) - H(x - 1, z)) / 2f, dz = (H(x, z + 1) - H(x, z - 1)) / 2f;
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        void Finish(Layer layer)
+        {
+            layer.Finish();
+            if (layer.Count > 0)
+                layers.Add(layer);
+        }
+
+        // Wołane co klatkę.
+        public void Draw(Camera camera)
+        {
+            if (camera == null)
+                return;
+            GeometryUtility.CalculateFrustumPlanes(camera, planes);
+            var pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            float shadowDistance = pipeline != null ? pipeline.shadowDistance : QualitySettings.shadowDistance;
+            var eye = camera.transform.position;
+            foreach (var layer in layers)
+                layer.Draw(planes, eye, shadowDistance);
+        }
+
+        // Jeden rodzaj rośliny (bryła w kilku wersjach i jej materiały) rozłożony na kwadraty.
+        sealed class Layer
+        {
+            readonly Mesh[] lods;
+            readonly float[] lodDistance;
+            readonly RenderParams[,] parts; // [część bryły, 0: bez cienia / 1: z cieniem]
+            readonly Dictionary<long, Cell> building = new Dictionary<long, Cell>();
+            Cell[] cells;
+            readonly Matrix4x4[][] store;      // [wersja * 2 + cień] → kopie zebrane w tej klatce
+            readonly int[,] counts;
+
+            public int Count { get; private set; }
+
+            public Layer(Mesh[] lods, Material[] materials, float[] lodDistance)
+            {
+                this.lods = lods;
+                this.lodDistance = lodDistance;
+                parts = new RenderParams[materials.Length, 2];
+                var everywhere = new Bounds(Vector3.zero, Vector3.one * 100000f); // odrzucamy sami, kwadratami
+                for (int k = 0; k < materials.Length; k++)
+                for (int s = 0; s < 2; s++)
+                {
+                    if (materials[k] == null)
+                        continue;
+                    parts[k, s] = new RenderParams(materials[k])
                     {
-                        shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                        shadowCastingMode = s == 1 ? ShadowCastingMode.On : ShadowCastingMode.Off,
                         receiveShadows = true,
-                        worldBounds = bounds
+                        worldBounds = everywhere
                     };
                 }
+                store = new Matrix4x4[lods.Length * 2][];
+                for (int k = 0; k < store.Length; k++)
+                    store[k] = new Matrix4x4[1024];
+                counts = new int[lods.Length, 2];
             }
 
-            public void Add(Matrix4x4 m)
+            public void Add(Vector3 position, Matrix4x4 m, float height)
             {
-                if (batches.Count == 0 || lastCount == PerBatch)
+                long key = ((long)Mathf.FloorToInt(position.x / CellSize) << 32) ^ (uint)Mathf.FloorToInt(position.z / CellSize);
+                if (!building.TryGetValue(key, out var cell))
                 {
-                    batches.Add(new Matrix4x4[PerBatch]);
-                    lastCount = 0;
+                    cell = new Cell();
+                    building.Add(key, cell);
                 }
-                batches[batches.Count - 1][lastCount++] = m;
+                cell.List.Add(m);
+                var top = position + Vector3.up * height;
+                if (cell.List.Count == 1)
+                    cell.Bounds = new Bounds(position, Vector3.zero);
+                // Zapas na szerokość korony.
+                cell.Bounds.Encapsulate(new Bounds(top - Vector3.up * height / 2, new Vector3(height, height, height)));
+                Count++;
             }
 
-            public void Draw()
+            public void Finish()
             {
-                for (int b = 0; b < batches.Count; b++)
+                cells = new Cell[building.Count];
+                int k = 0;
+                foreach (var cell in building.Values)
                 {
-                    int count = b == batches.Count - 1 ? lastCount : PerBatch;
-                    for (int k = 0; k < parts.Length; k++)
-                        Graphics.RenderMeshInstanced(parts[k], mesh, k, batches[b], count);
+                    cell.Items = cell.List.ToArray();
+                    cell.List = null;
+                    cells[k++] = cell;
+                }
+                building.Clear();
+            }
+
+            public void Draw(Plane[] planes, Vector3 eye, float shadowDistance)
+            {
+                for (int l = 0; l < lods.Length; l++)
+                    counts[l, 0] = counts[l, 1] = 0;
+
+                foreach (var cell in cells)
+                {
+                    if (!GeometryUtility.TestPlanesAABB(planes, cell.Bounds))
+                        continue;
+                    float d = Mathf.Sqrt(cell.Bounds.SqrDistance(eye));
+                    int lod = 0;
+                    while (lod < lods.Length && d > lodDistance[lod])
+                        lod++;
+                    if (lod == lods.Length)
+                        continue; // za daleko: nie rysujemy
+                    int s = d < shadowDistance ? 1 : 0;
+                    Append(lod * 2 + s, ref counts[lod, s], cell.Items);
+                }
+
+                for (int l = 0; l < lods.Length; l++)
+                for (int s = 0; s < 2; s++)
+                {
+                    int count = counts[l, s];
+                    if (count == 0)
+                        continue;
+                    var mesh = lods[l];
+                    var data = store[l * 2 + s];
+                    for (int k = 0; k < mesh.subMeshCount && k < parts.GetLength(0); k++)
+                    {
+                        if (parts[k, s].material == null || mesh.GetIndexCount(k) == 0)
+                            continue;
+                        for (int start = 0; start < count; start += PerBatch)
+                            Graphics.RenderMeshInstanced(parts[k, s], mesh, k, data, Mathf.Min(PerBatch, count - start), start);
+                    }
                 }
             }
+
+            void Append(int slot, ref int count, Matrix4x4[] items)
+            {
+                var data = store[slot];
+                if (count + items.Length > data.Length)
+                {
+                    System.Array.Resize(ref data, Mathf.NextPowerOfTwo(count + items.Length));
+                    store[slot] = data;
+                }
+                System.Array.Copy(items, 0, data, count, items.Length);
+                count += items.Length;
+            }
+        }
+
+        sealed class Cell
+        {
+            public List<Matrix4x4> List = new List<Matrix4x4>();
+            public Matrix4x4[] Items;
+            public Bounds Bounds;
         }
 
         // --- Bryły (wysokość 1, podstawa w 0) ---------------------------------------------------
 
         // Kanciaste bryły: każdy trójkąt ma własne wierzchołki, więc ściany są płaskie (low-poly).
+        // Część 0 to pień, część 1 to korona (albo cały krzak).
         sealed class MeshBuilder
         {
             readonly List<Vector3> vertices = new List<Vector3>();
-            readonly List<List<int>> submeshes = new List<List<int>>();
+            readonly List<int>[] submeshes = { new List<int>(), new List<int>() };
 
             public void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c)
             {
-                while (submeshes.Count <= submesh)
-                    submeshes.Add(new List<int>());
                 var t = submeshes[submesh];
                 t.Add(vertices.Count); vertices.Add(a);
                 t.Add(vertices.Count); vertices.Add(b);
@@ -142,7 +304,8 @@ namespace Osada.View
             }
 
             // Stożek (albo ścięty stożek, gdy topRadius > 0) o osi pionowej.
-            public void Cone(int submesh, int sides, float bottom, float top, float radius, float topRadius = 0, float twist = 0)
+            public void Cone(int submesh, int sides, float bottom, float top, float radius, float topRadius = 0, float twist = 0,
+                             bool cap = true)
             {
                 for (int s = 0; s < sides; s++)
                 {
@@ -160,12 +323,14 @@ namespace Osada.View
                         Triangle(submesh, b0, t1, b1);
                         Triangle(submesh, b0, t0, t1);
                     }
-                    Triangle(submesh, new Vector3(0, bottom, 0), b0, b1); // spód
+                    if (cap)
+                        Triangle(submesh, new Vector3(0, bottom, 0), b0, b1); // spód
                 }
             }
 
-            // Nieregularna, kanciasta kula (dwudziestościan podzielony raz, z lekko przesuniętymi wierzchołkami).
-            public void Blob(int submesh, Vector3 center, Vector3 radius, int seed)
+            // Nieregularna, kanciasta kula: dwudziestościan (20 ścian), a gdy subdivide, podzielony raz (80 ścian),
+            // z lekko przesuniętymi wierzchołkami.
+            public void Blob(int submesh, Vector3 center, Vector3 radius, int seed, bool subdivide = true)
             {
                 float p = (1 + Mathf.Sqrt(5)) / 2;
                 var v = new List<Vector3>
@@ -179,22 +344,26 @@ namespace Osada.View
                     0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
                     3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1
                 };
-                var mid = new Dictionary<long, int>();
-                int Mid(int a, int b)
+                var faces = new List<int>(f);
+                if (subdivide)
                 {
-                    long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
-                    if (mid.TryGetValue(key, out int m))
-                        return m;
-                    v.Add((v[a] + v[b]) * 0.5f);
-                    mid[key] = v.Count - 1;
-                    return v.Count - 1;
-                }
-                var faces = new List<int>();
-                for (int k = 0; k < f.Length; k += 3)
-                {
-                    int a = f[k], b = f[k + 1], c = f[k + 2];
-                    int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
-                    faces.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                    var mid = new Dictionary<long, int>();
+                    int Mid(int a, int b)
+                    {
+                        long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                        if (mid.TryGetValue(key, out int m))
+                            return m;
+                        v.Add((v[a] + v[b]) * 0.5f);
+                        mid[key] = v.Count - 1;
+                        return v.Count - 1;
+                    }
+                    faces.Clear();
+                    for (int k = 0; k < f.Length; k += 3)
+                    {
+                        int a = f[k], b = f[k + 1], c = f[k + 2];
+                        int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                        faces.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                    }
                 }
                 var random = new System.Random(seed);
                 var pts = new Vector3[v.Count];
@@ -212,8 +381,8 @@ namespace Osada.View
             {
                 var mesh = new Mesh { name = name };
                 mesh.SetVertices(vertices);
-                mesh.subMeshCount = submeshes.Count;
-                for (int k = 0; k < submeshes.Count; k++)
+                mesh.subMeshCount = submeshes.Length;
+                for (int k = 0; k < submeshes.Length; k++)
                     mesh.SetTriangles(submeshes[k], k);
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
@@ -221,27 +390,60 @@ namespace Osada.View
             }
         }
 
-        // Świerk: pień i trzy coraz mniejsze stożki igliwia.
-        static Mesh BuildConifer()
+        // Świerk: pień i trzy coraz mniejsze stożki igliwia. Dalej: dwa stożki, a daleko jeden, bez pnia.
+        static Mesh BuildConifer(int lod)
         {
             var b = new MeshBuilder();
-            b.Cone(0, 5, 0f, 0.3f, 0.05f, 0.03f);
-            b.Cone(1, 7, 0.12f, 0.56f, 0.5f, 0, 0.00f);
-            b.Cone(1, 7, 0.36f, 0.8f, 0.38f, 0, 0.07f);
-            b.Cone(1, 7, 0.6f, 1.0f, 0.25f, 0, 0.03f);
-            return b.Build("Conifer");
+            if (lod == 0)
+            {
+                b.Cone(0, 5, 0f, 0.3f, 0.05f, 0.03f);
+                b.Cone(1, 7, 0.12f, 0.56f, 0.5f, 0, 0.00f);
+                b.Cone(1, 7, 0.36f, 0.8f, 0.38f, 0, 0.07f);
+                b.Cone(1, 7, 0.6f, 1.0f, 0.25f, 0, 0.03f);
+            }
+            else if (lod == 1)
+            {
+                b.Cone(0, 4, 0f, 0.2f, 0.05f, 0.03f, 0, false);
+                b.Cone(1, 6, 0.12f, 0.7f, 0.48f, 0, 0, false);
+                b.Cone(1, 6, 0.45f, 1.0f, 0.32f, 0, 0.08f, false);
+            }
+            else
+                b.Cone(1, 5, 0.1f, 1.0f, 0.45f, 0, 0, false);
+            return b.Build("Conifer" + lod);
         }
 
-        // Drzewo liściaste: pień z dwiema grubszymi gałęziami i korona z kilku nieregularnych brył.
-        static Mesh BuildDeciduous()
+        // Drzewo liściaste: pień i korona z kilku nieregularnych brył. Dalej prostsze bryły.
+        static Mesh BuildDeciduous(int lod)
         {
             var b = new MeshBuilder();
-            b.Cone(0, 6, 0f, 0.55f, 0.06f, 0.035f);
-            b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.36f, 0.3f, 0.36f), 11);
-            b.Blob(1, new Vector3(0.16f, 0.78f, 0.06f), new Vector3(0.22f, 0.2f, 0.22f), 12);
-            b.Blob(1, new Vector3(-0.14f, 0.74f, -0.1f), new Vector3(0.22f, 0.21f, 0.22f), 13);
-            return b.Build("Deciduous");
+            if (lod == 0)
+            {
+                b.Cone(0, 6, 0f, 0.55f, 0.06f, 0.035f);
+                b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.36f, 0.3f, 0.36f), 11);
+                b.Blob(1, new Vector3(0.16f, 0.78f, 0.06f), new Vector3(0.22f, 0.2f, 0.22f), 12);
+                b.Blob(1, new Vector3(-0.14f, 0.74f, -0.1f), new Vector3(0.22f, 0.21f, 0.22f), 13);
+            }
+            else if (lod == 1)
+            {
+                b.Cone(0, 4, 0f, 0.5f, 0.06f, 0.035f, 0, false);
+                b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.37f, 0.31f, 0.37f), 11, false);
+                b.Blob(1, new Vector3(0.05f, 0.8f, 0), new Vector3(0.24f, 0.2f, 0.24f), 12, false);
+            }
+            else
+                b.Blob(1, new Vector3(0, 0.68f, 0), new Vector3(0.38f, 0.33f, 0.38f), 11, false);
+            return b.Build("Deciduous" + lod);
         }
 
+        // Krzak: kilka niskich brył przy ziemi.
+        static Mesh BuildBush(int lod)
+        {
+            var b = new MeshBuilder();
+            bool fine = lod == 0;
+            b.Blob(1, new Vector3(0, 0.42f, 0), new Vector3(0.42f, 0.42f, 0.42f), 21, fine);
+            b.Blob(1, new Vector3(0.28f, 0.3f, 0.12f), new Vector3(0.3f, 0.3f, 0.3f), 22, fine);
+            if (fine)
+                b.Blob(1, new Vector3(-0.25f, 0.28f, -0.15f), new Vector3(0.28f, 0.28f, 0.28f), 23, false);
+            return b.Build("Bush" + lod);
+        }
     }
 }

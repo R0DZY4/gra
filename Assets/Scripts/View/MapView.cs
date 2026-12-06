@@ -1,8 +1,9 @@
 // Wyświetla mapę z symulacji: teren Unity (Terrain), okolicę za brzegiem, wodę (WaterView), drzewa i znacznik startu.
 // To tylko obraz. Mapa „naprawdę” istnieje w MapData (symulacja), a ten kod ją odrysowuje.
 //
-// Teren na razie jest „greybox”: zamiast tekstur każda komórka ma kolor według rodzaju terenu
-// (łąka, wzgórze, las, góry...), jak w szkicu krajobraz-v6.html.
+// Teren rysuje shader Osada/Ground: kolor dużych płatów (łąka, las, skała, śnieg…) z mapy kolorów,
+// a z bliska drobne tekstury trawy, ziemi, skały, śniegu i żwiru (GroundTextures). Do tego trawa (GrassView),
+// drzewa i krzaki (VegetationView).
 // Klawisz M przełącza na podgląd kosztów ruchu: zielony to szybko, czerwony wolno, czarny nie da się przejść.
 //
 // Okolica (decyzja gracza: teren ciągnie się dalej, granica delikatnie przyciemniona) ma dwie warstwy:
@@ -26,28 +27,31 @@ namespace Osada.View
 
         readonly MapData map;
         readonly GameObject root;
-        readonly TerrainLayer terrainLayer;
+        readonly Material groundTemplate;
+        readonly Material mapGround;
         readonly Texture2D groundTexture;
         readonly Texture2D costTexture;
         readonly List<Object> ownedAssets = new List<Object>();
         readonly VegetationView vegetation;
+        readonly GrassView grass;
 
-        public MapView(MapData map, Transform parent, Material treeMaterial, Material waterMaterial)
+        public MapView(MapData map, Transform parent, Material treeMaterial, Material waterMaterial, Material groundMaterial,
+                       Material grassMaterial)
         {
             this.map = map;
+            groundTemplate = groundMaterial;
             root = new GameObject("Map");
             root.transform.SetParent(parent, false);
 
-            groundTexture = Own(BuildGroundTexture(map));
+            BuildGroundMaps(map, out groundTexture, out var materialMap, out var grassMap);
+            Own(groundTexture);
+            Own(materialMap);
+            Own(grassMap);
+            SetGrassMaps(map, grassMap);
             costTexture = Own(BuildCostTexture(map));
-            terrainLayer = Own(new TerrainLayer
-            {
-                diffuseTexture = groundTexture,
-                tileSize = new Vector2(MapData.SizeMeters, MapData.SizeMeters)
-            });
             float top = map.MaxHeight + 1f;
-            BuildTerrain("Terrain", Vector3.zero, MapData.SizeMeters, MapData.Resolution + 1, top, terrainLayer,
-                (x, z) => map.HeightAt(x, z), 3f);
+            mapGround = BuildTerrain("Terrain", Vector3.zero, MapData.SizeMeters, MapData.Resolution + 1, top,
+                groundTexture, materialMap, (x, z) => map.HeightAt(x, z), 3f);
 
             // Okolica: najpierw bliższa, potem dalsza, która chowa się pod bliższą.
             var world = Surroundings.Create(map);
@@ -63,12 +67,11 @@ namespace Osada.View
             water.AddBackdrop("BackdropFarWater", far, world);
             BuildStartMarker();
 
-            float boundsTop = Mathf.Max(map.MaxHeight, near.MaxHeight) + 40f;
-            var bounds = new Bounds(new Vector3(MapData.SizeMeters / 2, boundsTop / 2, MapData.SizeMeters / 2),
-                                    new Vector3(FarBackdropSize, boundsTop, FarBackdropSize));
-            vegetation = new VegetationView(treeMaterial, bounds, ownedAssets);
+            vegetation = new VegetationView(treeMaterial, ownedAssets);
             vegetation.AddTrees(map.Trees, map.HeightAt, map.Seed, 1f);
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
+            vegetation.AddBushes(map);
+            grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
         }
 
         public bool ShowingCostOverlay { get; private set; }
@@ -76,11 +79,33 @@ namespace Osada.View
         public void SetCostOverlay(bool show)
         {
             ShowingCostOverlay = show;
-            terrainLayer.diffuseTexture = show ? costTexture : groundTexture;
+            // Podgląd kosztów: sam kolor, bez drobnych tekstur.
+            mapGround.SetTexture(ColorMapId, show ? costTexture : groundTexture);
+            mapGround.SetFloat(DetailStrengthId, show ? 0f : 1f);
         }
 
-        // Wołane co klatkę: drzewa rysujemy hurtowo, bez osobnego obiektu na każde drzewo.
-        public void DrawTrees() => vegetation.Draw();
+        // Wołane co klatkę: rośliny rysujemy hurtowo, bez osobnego obiektu na każdą roślinę.
+        public void DrawVegetation(Camera camera)
+        {
+            vegetation.Draw(camera);
+            grass.Draw(camera);
+        }
+
+        // Trawa bierze z kart graficznej wysokość ziemi, gęstość trawy i kolor ziemi.
+        void SetGrassMaps(MapData map, Texture2D grassMap)
+        {
+            int n = MapData.Resolution;
+            var heights = Own(new Texture2D(n, n, TextureFormat.RFloat, false, true)
+            {
+                name = "GrassHeights", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+            });
+            heights.SetPixelData(map.Heights, 0);
+            heights.Apply(false, true);
+            Shader.SetGlobalTexture("_GrassHeightMap", heights);
+            Shader.SetGlobalTexture("_GrassMap", grassMap);
+            Shader.SetGlobalTexture("_GrassColorMap", groundTexture);
+            Shader.SetGlobalFloat("_GrassMapSize", MapData.SizeMeters);
+        }
 
         public void Destroy()
         {
@@ -97,8 +122,15 @@ namespace Osada.View
 
         // --- Teren -----------------------------------------------------------------------------
 
-        void BuildTerrain(string name, Vector3 position, float size, int resolution, float top, TerrainLayer layer,
-                          System.Func<float, float, float> heightAt, float pixelError)
+        static readonly int ColorMapId = Shader.PropertyToID("_ColorMap");
+        static readonly int MaterialMapId = Shader.PropertyToID("_MaterialMap");
+        static readonly int DetailAlbedoId = Shader.PropertyToID("_DetailAlbedo");
+        static readonly int DetailNormalsId = Shader.PropertyToID("_DetailNormals");
+        static readonly int DetailStrengthId = Shader.PropertyToID("_DetailStrength");
+
+        // Teren rysowany shaderem ziemi (Osada/Ground): mapa kolorów, mapa „z czego jest ziemia” i drobne tekstury.
+        Material BuildTerrain(string name, Vector3 position, float size, int resolution, float top, Texture2D colorMap,
+                              Texture2D materialMap, System.Func<float, float, float> heightAt, float pixelError)
         {
             var data = Own(new TerrainData { heightmapResolution = resolution });
             data.size = new Vector3(size, top, size);
@@ -108,30 +140,35 @@ namespace Osada.View
             for (int x = 0; x < resolution; x++)
                 heights[z, x] = Mathf.Max(0, heightAt(position.x + x * step, position.z + z * step)) / top;
             data.SetHeights(0, 0, heights);
-            data.terrainLayers = new[] { layer };
+
+            var material = Own(new Material(groundTemplate) { name = name + "Ground" });
+            material.SetTexture(ColorMapId, colorMap);
+            material.SetTexture(MaterialMapId, materialMap);
+            material.SetTexture(DetailAlbedoId, GroundTextures.Albedo);
+            material.SetTexture(DetailNormalsId, GroundTextures.Normals);
+            var tile = GroundTextures.TileMeters;
+            material.SetVector("_TileA", new Vector4(tile[0], tile[1], tile[2], tile[3]));
+            material.SetVector("_TileB", new Vector4(tile[4], 0, 0, 0));
 
             var go = Terrain.CreateTerrainGameObject(data);
             go.name = name;
             go.transform.SetParent(root.transform, false);
             go.transform.localPosition = position;
             var terrain = go.GetComponent<Terrain>();
-            terrain.basemapDistance = 20000f; // kolory pełnej jakości także z daleka
+            terrain.materialTemplate = material;
+            terrain.drawInstanced = false;     // shader ziemi bierze położenie na terenie z UV
+            terrain.basemapDistance = 20000f;
             terrain.heightmapPixelError = pixelError;
             terrain.drawTreesAndFoliage = false;
             terrain.allowAutoConnect = false;
+            return material;
         }
 
         void BuildBackdropTerrain(string name, MapBackdrop backdrop, float pixelError)
         {
-            var texture = Own(BuildBackdropTexture(backdrop));
-            var layer = Own(new TerrainLayer
-            {
-                diffuseTexture = texture,
-                tileSize = new Vector2(backdrop.Extent, backdrop.Extent),
-                tileOffset = Vector2.zero
-            });
+            BuildBackdropMaps(backdrop, out var color, out var material);
             BuildTerrain(name, new Vector3(backdrop.Origin, 0, backdrop.Origin), backdrop.Extent, backdrop.Samples,
-                backdrop.MaxHeight + 1f, layer, backdrop.HeightAt, pixelError);
+                backdrop.MaxHeight + 1f, Own(color), Own(material), backdrop.HeightAt, pixelError);
         }
 
         void BuildStartMarker()
@@ -148,9 +185,9 @@ namespace Osada.View
 
         // --- Kolory terenu ---------------------------------------------------------------------
 
-        static Texture2D NewTexture(string name, int size)
+        static Texture2D NewTexture(string name, int size, bool linear = false)
         {
-            return new Texture2D(size, size, TextureFormat.RGBA32, true)
+            return new Texture2D(size, size, TextureFormat.RGBA32, true, linear)
             {
                 name = name,
                 wrapMode = TextureWrapMode.Clamp,
@@ -159,37 +196,62 @@ namespace Osada.View
             };
         }
 
-        // Teren w URP traktuje kanał przezroczystości tekstury jako połysk. Ziemia ma być matowa.
-        static Color32 Matte(Color32 c)
-        {
-            c.a = 10;
-            return c;
-        }
 
-        static Texture2D BuildGroundTexture(MapData map)
+        // Mapa kolorów i mapa „z czego jest ziemia” dla terenu mapy (1 piksel = 1 m).
+        // Do tego mapa trawy: R gęstość, G wysokość (shader Osada/Grass).
+        static void BuildGroundMaps(MapData map, out Texture2D color, out Texture2D material, out Texture2D grass)
         {
             int n = MapData.Resolution;
-            var tex = NewTexture("Ground", n);
-            var pixels = new Color32[n * n];
+            color = NewTexture("Ground", n);
+            material = NewTexture("GroundMaterial", n, true);
+            grass = NewTexture("Grass", n, true);
+            var colors = new Color32[n * n];
+            var materials = new Color32[n * n];
+            var grasses = new Color32[n * n];
             System.Threading.Tasks.Parallel.For(0, n, z =>
             {
                 for (int x = 0; x < n; x++)
                 {
                     int i = MapData.Index(x, z);
                     float slope = Slope(map.Heights, n, x, z, 1f);
-                    pixels[i] = Matte(GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z, slope));
+                    colors[i] = GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z, slope, out materials[i]);
+                    grasses[i] = Grass(map.Types[i], map.Forest[i], materials[i], x, z);
                 }
             });
-            tex.SetPixels32(pixels);
-            tex.Apply(true);
-            return tex;
+            color.SetPixels32(colors);
+            color.Apply(true, true);
+            material.SetPixels32(materials);
+            material.Apply(true, true);
+            grass.SetPixels32(grasses);
+            grass.Apply(false, true);
         }
 
-        static Texture2D BuildBackdropTexture(MapBackdrop backdrop)
+        // Ile trawy rośnie w punkcie i jak wysokiej: gęsto na łąkach, rzadziej i niżej w lesie i na halach,
+        // z gołymi plamami i kępami wyższej trawy; nic w wodzie, na skale, na ziemi i w śniegu.
+        static Color32 Grass(TerrainType type, byte forestDensity, Color32 material, float x, float z)
+        {
+            if (type == TerrainType.DeepWater || type == TerrainType.ShallowWater)
+                return new Color32(0, 0, 0, 0);
+            float cover = Mathf.Clamp01(1f - (material.r + material.g + material.b + material.a) / 255f);
+            cover = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.9f, cover));
+            cover *= forestDensity == 2 ? 0.3f : forestDensity == 1 ? 0.65f : 1f;
+            bool mountain = type == TerrainType.Mountain || type == TerrainType.Peak;
+            if (mountain)
+                cover *= 0.7f;
+            cover *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.22f, 0.45f, Noise.Fbm(x / 14f, z / 14f, 36, 2)));
+            float tall = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.75f, Noise.Fbm(x / 30f, z / 30f, 37, 2)));
+            if (mountain || forestDensity > 0)
+                tall *= 0.4f;
+            return new Color32((byte)(cover * 255), (byte)(tall * 255), 0, 0);
+        }
+
+        static void BuildBackdropMaps(MapBackdrop backdrop, out Texture2D color, out Texture2D material)
         {
             int size = backdrop.Samples - 1;
-            var tex = NewTexture("Backdrop", size);
-            var pixels = new Color32[size * size];
+            color = NewTexture("Backdrop", size);
+            material = NewTexture("BackdropMaterial", size, true);
+            var colors = new Color32[size * size];
+            var materials = new Color32[size * size];
             System.Threading.Tasks.Parallel.For(0, size, iz =>
             {
                 for (int ix = 0; ix < size; ix++)
@@ -198,13 +260,15 @@ namespace Osada.View
                     float x = backdrop.Origin + (ix + 0.5f) * backdrop.Spacing;
                     float z = backdrop.Origin + (iz + 0.5f) * backdrop.Spacing;
                     float slope = Slope(backdrop.Heights, backdrop.Samples, ix, iz, backdrop.Spacing);
-                    var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope);
-                    pixels[iz * size + ix] = Matte(Darken(c, DistanceOutsideMap(x, z)));
+                    var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope,
+                        out materials[iz * size + ix]);
+                    colors[iz * size + ix] = Darken(c, DistanceOutsideMap(x, z));
                 }
             });
-            tex.SetPixels32(pixels);
-            tex.Apply(true);
-            return tex;
+            color.SetPixels32(colors);
+            color.Apply(true, true);
+            material.SetPixels32(materials);
+            material.Apply(true, true);
         }
 
         // Nachylenie terenu (m na m) w punkcie siatki wysokości o boku n i odstępie spacing.
@@ -241,54 +305,56 @@ namespace Osada.View
             return Color.Lerp(color, faded, k);
         }
 
-        // Kolor ziemi w punkcie (greybox, ale z naturalnymi przejściami):
-        //   - łąki i wzgórza: plamy świeższej i suchszej trawy, na stromiznach prześwituje ziemia,
+        // Kolor ziemi w punkcie i to, z czego jest ziemia (material: R ziemia, G skała, B śnieg, A żwir, reszta to trawa).
+        // Kolory są stonowane, jak w prawdziwym krajobrazie widzianym z góry (decyzja gracza):
+        //   - łąki i wzgórza: plamy świeższej i suchszej trawy, w lesie ściółka, na stromiznach ziemia, a dalej skała,
         //   - góry: skała w warstwach, ciemniejsza na urwiskach; na łagodnych zboczach hale (trawa),
-        //     na umiarkowanych piargi; wysoko śnieg, który nie trzyma się stromych ścian,
-        //   - pod wodą dno: piasek i żwir na płyciznach, muł w nurcie.
-        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, float x, float z, float slope)
+        //     na umiarkowanych piargi (żwir); wysoko śnieg, który nie trzyma się stromych ścian,
+        //   - pod wodą dno: żwir i piasek na płyciznach, muł w nurcie.
+        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, float x, float z, float slope, out Color32 material)
         {
-            bool forest = forestDensity > 0;
             float patches = Noise.Fbm(x / 70f, z / 70f, 31, 3);   // duże plamy
             float fine = Noise.Value(x / 5f, z / 5f, 32);           // drobne zróżnicowanie
             switch (type)
             {
                 case TerrainType.Meadow:
-                {
-                    var grass = Color.Lerp(new Color32(146, 192, 98, 255), new Color32(176, 192, 108, 255), patches);
-                    grass = Color.Lerp(grass, grass * 0.92f, fine);
-                    if (forest)
-                        grass = Color.Lerp(grass, new Color32(92, 124, 66, 255), 0.65f);
-                    return Steepness(grass, slope, h, x, z);
-                }
                 case TerrainType.Hill:
                 {
                     // Wyżej trawa jest ciemniejsza i bardziej oliwkowa.
-                    float k = Mathf.InverseLerp(36f, 70f, h);
-                    var grass = Color.Lerp(new Color32(146, 182, 96, 255), new Color32(136, 150, 86, 255), k);
-                    grass = Color.Lerp(grass, new Color32(168, 176, 100, 255), patches * 0.5f);
-                    grass = Color.Lerp(grass, grass * 0.92f, fine);
-                    if (forest)
-                        grass = Color.Lerp(grass, new Color32(80, 112, 62, 255), 0.6f);
-                    return Steepness(grass, slope, h, x, z);
+                    float k = type == TerrainType.Hill ? Mathf.InverseLerp(30f, 75f, h) : 0f;
+                    var lush = Color.Lerp(new Color32(104, 134, 64, 255), new Color32(96, 112, 60, 255), k);
+                    var dry = Color.Lerp(new Color32(140, 142, 80, 255), new Color32(124, 122, 74, 255), k);
+                    var grass = Color.Lerp(lush, dry, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.7f, patches)));
+                    grass = Color.Lerp(grass, grass * 0.9f, fine);
+                    float litter = forestDensity == 2 ? 0.75f : forestDensity == 1 ? 0.35f : 0f;
+                    grass = Color.Lerp(grass, new Color32(74, 80, 50, 255), litter);    // ściółka i cień lasu
+                    return Steepness(grass, slope, h, x, z, litter, out material);
                 }
                 case TerrainType.Mountain:
                 case TerrainType.Peak:
-                    return MountainColor(type, h, x, z, slope, patches, fine, forest);
+                    return MountainColor(type, h, x, z, slope, patches, fine, forestDensity > 0, out material);
                 // Pod wodą widać dno; kolor wody dodaje shader.
                 case TerrainType.DeepWater:
-                    return Color.Lerp(new Color32(92, 96, 72, 255), new Color32(120, 116, 88, 255), fine);
-                default: // płycizna: piasek i żwir
-                    return Color.Lerp(new Color32(196, 184, 138, 255), new Color32(168, 160, 124, 255), fine);
+                    material = Weights(0.7f, 0, 0, 0.3f);
+                    return Color.Lerp(new Color32(84, 84, 68, 255), new Color32(110, 104, 84, 255), fine);
+                default: // płycizna: żwir i piasek
+                    material = Weights(0, 0, 0, 1);
+                    return Color.Lerp(new Color32(170, 160, 126, 255), new Color32(146, 138, 112, 255), fine);
             }
         }
 
-        static Color Steepness(Color grass, float slope, float h, float x, float z)
+        static Color32 Weights(float soil, float rock, float snow, float gravel) =>
+            new Color32((byte)(Mathf.Clamp01(soil) * 255), (byte)(Mathf.Clamp01(rock) * 255),
+                        (byte)(Mathf.Clamp01(snow) * 255), (byte)(Mathf.Clamp01(gravel) * 255));
+
+        static Color Steepness(Color grass, float slope, float h, float x, float z, float litter, out Color32 material)
         {
             // Na stromych zboczach trawa się przerzedza i prześwituje ziemia, a dalej skała.
             float earth = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 0.95f, slope));
             float rock = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.95f, 1.4f, slope));
-            var c = Color.Lerp(grass, new Color32(128, 112, 82, 255), earth * 0.7f);
+            var c = Color.Lerp(grass, new Color32(112, 96, 72, 255), earth * 0.7f);
+            float soil = Mathf.Max(litter, earth * 0.85f) * (1 - rock);
+            material = Weights(soil, rock, 0, 0);
             return Color.Lerp(c, Rock(h, x, z, slope), rock);
         }
 
@@ -298,31 +364,39 @@ namespace Osada.View
             float warp = Noise.Fbm(x / 40f, z / 40f, 33, 2) * 6f;
             float strata = 0.5f + 0.5f * Mathf.Sin((h + warp) * 0.9f);
             float tone = Noise.Value(x / 25f, z / 25f, 34);
-            var c = Color.Lerp(new Color32(108, 102, 94, 255), new Color32(146, 140, 128, 255), strata * 0.6f + tone * 0.4f);
-            c = Color.Lerp(c, new Color32(126, 112, 92, 255), Mathf.Clamp01(tone - 0.6f) * 1.5f); // rdzawe plamy
-            return c * Mathf.Lerp(1f, 0.78f, Mathf.InverseLerp(1.2f, 2.2f, slope));
+            var c = Color.Lerp(new Color32(104, 100, 94, 255), new Color32(140, 136, 126, 255), strata * 0.5f + tone * 0.5f);
+            c = Color.Lerp(c, new Color32(122, 108, 90, 255), Mathf.Clamp01(tone - 0.6f) * 1.5f); // rdzawe plamy
+            return c * Mathf.Lerp(1f, 0.8f, Mathf.InverseLerp(1.2f, 2.2f, slope));
         }
 
-        static Color MountainColor(TerrainType type, float h, float x, float z, float slope, float patches, float fine, bool forest)
+        static Color MountainColor(TerrainType type, float h, float x, float z, float slope, float patches, float fine, bool forest,
+                                   out Color32 material)
         {
             var rock = Rock(h, x, z, slope);
             // Hale: trawa na łagodnych zboczach niżej w górach.
             float alpine = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 0.45f, slope))
                            * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(100f, 75f, h + patches * 12f));
-            var meadow = Color.Lerp(new Color32(128, 146, 84, 255), new Color32(150, 152, 96, 255), patches);
+            var meadow = Color.Lerp(new Color32(98, 114, 66, 255), new Color32(124, 124, 78, 255), patches);
             if (forest)
-                meadow = Color.Lerp(meadow, new Color32(80, 106, 62, 255), 0.6f);
+                meadow = Color.Lerp(meadow, new Color32(72, 80, 50, 255), 0.6f);
             // Piargi: jasny, drobny gruz na umiarkowanych zboczach pod ścianami.
             float scree = Mathf.InverseLerp(0.6f, 0.9f, slope) * Mathf.InverseLerp(1.3f, 1.0f, slope) * Mathf.Clamp01(fine * 1.4f);
-            var c = Color.Lerp(rock, new Color32(160, 154, 142, 255), scree * 0.6f);
+            var c = Color.Lerp(rock, new Color32(150, 146, 136, 255), scree * 0.6f);
             c = Color.Lerp(c, meadow, alpine);
             // Śnieg: od ok. 90 m, a na szczytach wszędzie poza stromymi ścianami.
             float snowLine = type == TerrainType.Peak ? 80f : 92f;
             float snow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(snowLine - 6f, snowLine + 6f, h + (patches - 0.5f) * 14f))
                          * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 0.8f, slope + (fine - 0.5f) * 0.3f));
             // Śnieg nie jest jednolity: w zagłębieniach i na zawietrznej lekko niebieskawy, a skała miejscami prześwituje.
-            var snowColor = Color.Lerp(new Color32(238, 241, 245, 255), new Color32(204, 212, 226, 255), fine * 0.7f + patches * 0.3f);
+            var snowColor = Color.Lerp(new Color32(236, 239, 244, 255), new Color32(204, 212, 226, 255), fine * 0.7f + patches * 0.3f);
             snow *= Mathf.Lerp(1f, 0.75f, Mathf.Clamp01((Noise.Value(x / 9f, z / 9f, 35) - 0.7f) * 4f));
+
+            float snowW = snow;
+            float grassW = alpine * (1 - snow) * (forest ? 0.5f : 1f);
+            float soilW = alpine * (1 - snow) * (forest ? 0.5f : 0f);
+            float gravelW = scree * 0.7f * (1 - alpine) * (1 - snow);
+            float rockW = Mathf.Max(0, 1 - snowW - grassW - soilW - gravelW);
+            material = Weights(soilW, rockW, snowW, gravelW);
             return Color.Lerp(c, snowColor, snow);
         }
 
@@ -336,9 +410,9 @@ namespace Osada.View
             for (int x = 0; x < MapData.Resolution; x++)
             {
                 byte cost = map.Costs.CostAt(x, z);
-                pixels[MapData.Index(x, z)] = Matte(cost == MovementCostGrid.Impassable
+                pixels[MapData.Index(x, z)] = cost == MovementCostGrid.Impassable
                     ? new Color32(25, 25, 25, 255)
-                    : Color32.Lerp(fast, slow, Mathf.InverseLerp(10f, 50f, cost)));
+                    : Color32.Lerp(fast, slow, Mathf.InverseLerp(10f, 50f, cost));
             }
             tex.SetPixels32(pixels);
             tex.Apply(true);

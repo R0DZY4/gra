@@ -5,9 +5,13 @@ using Osada.Simulation.Core;
 using Osada.Simulation.Map;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Osada.View
 {
+    // Po kamerze (która rusza się w LateUpdate), żeby rośliny były wybierane do rysowania z jej aktualnego położenia.
+    [DefaultExecutionOrder(100)]
     public sealed class GameBootstrap : MonoBehaviour
     {
         [Tooltip("Losuj nową mapę przy każdym starcie. Wyłącz, żeby zagrać na mapie z pola Seed.")]
@@ -16,6 +20,8 @@ namespace Osada.View
         [SerializeField] int seed = 12345;
         [SerializeField] Material treeMaterial;
         [SerializeField] Material waterMaterial;
+        [SerializeField] Material groundMaterial;
+        [SerializeField] Material grassMaterial;
         [SerializeField] CameraController cameraController;
 
         GameSimulation simulation;
@@ -36,6 +42,43 @@ namespace Osada.View
             RenderSettings.fogEndDistance = 7500f;
             var cam = cameraController.GetComponent<Camera>();
             cam.farClipPlane = 9000f;
+            SetupPostProcessing(cam);
+        }
+
+        // Obróbka obrazu jak w aparacie (decyzja gracza: teren ma wyglądać jak z prawdziwego świata):
+        // filmowe odwzorowanie tonów (jasne niebo i śnieg nie są płaskie i przepalone), trochę kontrastu,
+        // lekka poświata jasnych miejsc i delikatne przyciemnienie rogów. Wygładzanie krawędzi SMAA.
+        void SetupPostProcessing(Camera cam)
+        {
+            var data = cam.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            data.antialiasingQuality = AntialiasingQuality.High;
+
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            profile.name = "Atmosphere";
+            var tone = profile.Add<Tonemapping>();
+            tone.mode.Override(TonemappingMode.ACES);
+            var color = profile.Add<ColorAdjustments>();
+            color.postExposure.Override(0.35f);
+            color.contrast.Override(6f);
+            color.saturation.Override(-6f);
+            var white = profile.Add<WhiteBalance>();
+            white.temperature.Override(4f);
+            var bloom = profile.Add<Bloom>();
+            bloom.threshold.Override(1.1f);
+            bloom.intensity.Override(0.25f);
+            bloom.scatter.Override(0.6f);
+            var vignette = profile.Add<Vignette>();
+            vignette.intensity.Override(0.18f);
+            vignette.smoothness.Override(0.5f);
+
+            var go = new GameObject("PostProcessing");
+            go.transform.SetParent(transform, false);
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 10;
+            volume.sharedProfile = profile;
         }
 
         void Start()
@@ -55,7 +98,7 @@ namespace Osada.View
             seed = mapSeed;
 
             mapView?.Destroy();
-            mapView = new MapView(map, transform, treeMaterial, waterMaterial);
+            mapView = new MapView(map, transform, treeMaterial, waterMaterial, groundMaterial, grassMaterial);
 
             var start = map.StartPosition;
             cameraController.Setup(MapData.SizeMeters, map.HeightAt,
@@ -66,7 +109,11 @@ namespace Osada.View
         {
             HandleKeys();
             simulation.Advance(Time.unscaledDeltaTime);
-            mapView.DrawTrees();
+        }
+
+        void LateUpdate()
+        {
+            mapView.DrawVegetation(cameraController.Camera);
         }
 
         void HandleKeys()

@@ -338,7 +338,7 @@ namespace Osada.View
             int period = 8;
             for (int o = 0; o < 4; o++)
             {
-                float n = PeriodicValue(u * period, v * period, period, 77 + o);
+                float n = TileNoise.Value(u * period, v * period, period, 77 + o);
                 sum += amp * (1 - Mathf.Abs(n * 2 - 1));
                 norm += amp;
                 amp *= 0.5f;
@@ -346,18 +346,6 @@ namespace Osada.View
             }
             float f = sum / norm;
             return Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.9f, f));
-        }
-
-        static float PeriodicValue(float x, float y, int period, int seed)
-        {
-            int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y);
-            float fx = x - ix, fy = y - iy;
-            fx = fx * fx * (3 - 2 * fx);
-            fy = fy * fy * (3 - 2 * fy);
-            float H(int a, int b) =>
-                (Noise.Hash(((a % period) + period) % period, ((b % period) + period) % period, seed) & 0xFFFF) / 65535f;
-            float a00 = H(ix, iy), a10 = H(ix + 1, iy), a01 = H(ix, iy + 1), a11 = H(ix + 1, iy + 1);
-            return Mathf.Lerp(Mathf.Lerp(a00, a10, fx), Mathf.Lerp(a01, a11, fx), fy);
         }
     }
 }
