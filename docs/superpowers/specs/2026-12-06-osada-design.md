@@ -1,0 +1,191 @@
+# Osada: dokument projektu gry
+
+*Data: 2026-12-06 · Status: szkic do akceptacji*
+
+Oznaczenia:
+- **[decyzja gracza]** to rzecz ustalona przez autora gry w rozmowie.
+- **[propozycja Claude]** to wybór Claude, który autor może zmienić.
+
+---
+
+## 1. O co chodzi i po co
+
+Gra o budowaniu średniowiecznej osady w czasie rzeczywistym, z widokiem z góry, w 3D. Gracz zaczyna od garstki osadników na pustym terenie i od zera rozbudowuje wioskę. **[decyzja gracza]**
+
+Łączy dwie rzeczy, które autor najbardziej lubi w innych grach:
+
+1. **Swobodne budowanie bez siatki** (jak w Manor Lords). Gracz rysuje drogi dowolnie, mogą się wyginać, a budynki stawia gdzie i jak chce, także pod dowolnym kątem. Wioska ma wyglądać naturalnie, nie jak szachownica. **[decyzja gracza]**
+2. **Pory roku i łańcuchy produkcji** (jak w Farthest Frontier). Rok ma swój rytm, a towary powstają w kilku krokach i są fizycznie noszone przez osadników między budynkami. **[decyzja gracza]**
+
+**Cel końcowy:** gra wydana na **Steam**. **[decyzja gracza]**
+
+**Sposób pracy:** Claude buduje grę, a autor nią kieruje, czyli decyduje, co i w jakiej kolejności jest dodawane. Autor musi przez cały czas rozumieć, co się dzieje w projekcie. **[decyzja gracza]**
+
+## 2. Cele, czego nie robimy, czego unikamy
+
+### Cele
+- Wciągający rdzeń: budowanie bez siatki, pory roku i produkcja, które razem dają napięcie przetrwania („czy starczy jedzenia i opału na zimę?”).
+- Kod gotowy na długie życie gry na Steam: zapis i wczytanie, przyspieszanie czasu, wydajność przy kilkuset osadnikach.
+- Rozwój małymi etapami. Każdy etap da się uruchomić i sprawdzić w Unity.
+
+### Na razie nie robimy (może później)
+- Walki, napadów, armii. **[propozycja Claude]** Pory roku i produkcja mają wystarczyć do napięcia.
+- Chorób, handlu, religii, rozbudowanego zadowolenia mieszkańców.
+- Trybu wieloosobowego.
+- Kampanii i fabuły.
+- Ładnej grafiki. Do późnego etapu są tylko proste bryły (greybox). **[decyzja gracza]**
+
+### Czego unikamy (porażka, nawet jeśli „działa”)
+- Gra wygląda lub zachowuje się jak budowanie na siatce.
+- Kod, którego autor nie jest w stanie śledzić ani kierować jego rozwojem.
+- Konieczność przepisywania gry od zera, żeby dodać zapis gry, przyspieszanie czasu albo więcej osadników.
+- Dopieszczanie grafiki, zanim rozgrywka jest ciekawa.
+
+## 3. Ograniczenia
+
+- **Silnik:** Unity 6000.3.29f1, URP, nowy Input System. Projekt już istnieje w `G:\gra`.
+- **Platforma:** PC Windows (Steam). **[propozycja Claude]** Mac i Linux nie są w planie, ale niczego nie blokujemy.
+- **Zespół:** autor i Claude. Nie ma grafika ani muzyka.
+- **Licencje:** każdy model, tekstura, dźwięk czy czcionka w wersji na Steam musi mieć licencję komercyjną.
+- **Wydajność:** **[propozycja Claude]** około 300 osadników i 200 budynków przy 60 klatkach na sekundę na średnim komputerze do gier.
+- **Kod źródłowy:** git, z repozytorium na GitHubie `R0DZY4/gra`.
+- **Język gry:** na start **angielski**. **[decyzja gracza]** **[propozycja Claude]** Wszystkie teksty interfejsu trzymamy w jednym miejscu, w tabeli tekstów, a nie wpisane w kod. Dzięki temu dodanie polskiego lub innego języka później to tylko tłumaczenie tabeli.
+
+## 4. Sposoby budowy (rozważone)
+
+| | Sposób | Zalety | Wady |
+|---|---|---|---|
+| A | Klasycznie: każdy osadnik i budynek to obiekt Unity, który sam sobą zarządza | najprościej, wszystko widać w edytorze | zwalnia przy kilkuset osadnikach; zapis gry kłopotliwy, bo stan jest rozrzucony po scenie |
+| **B** | **Logika osobno, wygląd osobno**: symulacja to zwykły C#, Unity tylko wyświetla | prosty zapis i wczytanie, łatwe przyspieszanie czasu, łańcuchy produkcji można testować bez uruchamiania gry | trochę więcej porządku na starcie |
+| C | Unity DOTS/ECS | wydajność na tysiące jednostek | trudny do czytania kod, gorsze narzędzia, przesada dla kilkuset osadników |
+
+**Wybrano B. [decyzja gracza]** Uzasadnienie: gra na Steam potrzebuje zapisu i przyspieszania czasu, a pory roku i produkcja to czysta logika, którą najlepiej trzymać z dala od grafiki.
+
+## 5. Jak gra działa
+
+### 5.1 Architektura (sposób B)
+
+Projekt dzieli się na dwie warstwy:
+
+- **Symulacja** (`Assets/Scripts/Simulation`, osobny assembly `Osada.Simulation`). Zwykły C#, który **nie korzysta z obiektów sceny Unity**. Dozwolone są tylko typy matematyczne, czyli `Unity.Mathematics` albo własne. Przechowuje **cały stan gry**: czas, pogodę, zasoby, budynki, drogi, osadników i zadania. **[propozycja Claude]**
+- **Widok** (`Assets/Scripts/View`, assembly `Osada.View`). Unity: kamera, rysowanie budynków i osadników, interfejs, sterowanie. Czyta stan symulacji i go wyświetla. Zmienia go wyłącznie przez **polecenia** (np. „postaw budynek X tu”, „zbuduj drogę po tych punktach”, „zmień prędkość”). **[propozycja Claude]**
+
+Dzięki temu:
+- **Zapis gry** to zapisanie stanu symulacji do pliku.
+- **Przyspieszanie** to wykonywanie większej liczby kroków symulacji na klatkę.
+- **Testy** (Unity Test Framework, tryb EditMode) sprawdzają produkcję, pory roku i potrzeby osadników bez uruchamiania gry.
+
+**Krok symulacji:** stały, **[propozycja Claude]** 10 kroków na sekundę czasu gry. Prędkości: pauza, ×1, ×2, ×4. Widok płynnie interpoluje ruch między krokami.
+
+### 5.2 Teren i mapa
+
+- **Na start: jedna przygotowana mapa** na Unity Terrain, około 1×1 km, z lasem, łąkami, kamieniem, rzeką i polami o różnej żyzności. **[propozycja Claude]** Claude generuje ją skryptem w edytorze (wzgórza, rzeka, rozmieszczenie drzew i złóż). Autor może potem ręcznie ją rzeźbić w edytorze terenu. Mapy losowe w samej grze będą później.
+- Symulacja wewnętrznie dzieli mapę na **niewidoczną siatkę kosztów ruchu** do wyszukiwania ścieżek (komórka około 1 m). Gracz jej **nie widzi** i nie wpływa ona na stawianie budynków. Służy tylko do tego, żeby osadnicy znaleźli drogę. **[propozycja Claude]**
+- Zasoby na mapie, czyli drzewa, złoża kamienia i zwierzęta, są obiektami symulacji z pozycją. Drzewa odrastają powoli.
+
+### 5.3 Budowanie bez siatki (rdzeń 1)
+
+**Drogi:**
+- Gracz klika punkty, a droga układa się w gładką krzywą (Unity Splines). **[propozycja Claude]**
+- Drogi mogą się łączyć i krzyżować. Koniec nowej drogi „przyciąga się” do istniejącej, tworząc skrzyżowanie.
+- W symulacji droga to fragment **grafu dróg** (węzły i krzywe). Ruch po drodze jest szybszy, np. ×1,5. Osadnicy mogą też chodzić poza drogami, tylko wolniej.
+- Budowa drogi kosztuje pracę (budowniczowie), ale w pierwszym etapie może być darmowa i natychmiastowa.
+
+**Budynki:**
+- Budynek stawia się w dowolnym miejscu i pod dowolnym kątem (obrót kółkiem myszy).
+- Każdy budynek ma **obrys**, czyli prostokąt albo wielokąt. Nie może nachodzić na inne budynki ani drogi.
+- **Nachylenie terenu [propozycja Claude]:** na łagodnym zboczu teren pod budynkiem **sam się wyrównuje** przy stawianiu, jak w Manor Lords. Na zbyt stromym miejsca nie da się użyć, a obrys świeci na czerwono. Zmiany terenu trafiają do zapisu gry i do siatki kosztów ruchu.
+- **[propozycja Claude]** Budynek blisko drogi przy kładzeniu **sam obraca się frontem do niej**. To da efekt naturalnej wioski bez wysiłku gracza. Przytrzymanie klawisza wyłącza tę pomoc.
+- Budowa przebiega w etapach: plac budowy → przyniesienie materiałów → praca budowniczych → gotowy budynek.
+
+**Pola uprawne: rysowane dowolnie. [decyzja gracza]**
+- Gracz klika kolejne punkty na mapie i zamyka kształt (wielokąt), jak w Manor Lords. Pole nie może nachodzić na budynki ani drogi.
+- Plon zależy od **powierzchni pola** i **średniej żyzności ziemi** pod nim. Żyzność jest odczytywana z mapy, więc podgląd pokazuje ją już podczas rysowania.
+- Narzędzie do rysowania kształtów jest wspólne i później posłuży też do działek mieszkalnych.
+
+**Działki mieszkalne (później):** rysowanie działek domów wzdłuż drogi, jak w Manor Lords, to rozszerzenie w późniejszym etapie. Na start domy stawia się jak inne budynki. **[propozycja Claude]**
+
+### 5.4 Pory roku (rdzeń 2)
+
+- Rok = 4 pory: wiosna, lato, jesień, zima. **[propozycja Claude]** Pora roku trwa około 6 minut przy prędkości ×1, czyli rok to około 24 minut. Wartość można łatwo zmienić.
+- Kalendarz: dzień i noc oraz numer dnia w porze roku. Noc oznacza krótszą pracę.
+- Co zmieniają pory roku:
+  - **Wiosna:** siew na polach.
+  - **Lato:** wzrost upraw, zbieranie jagód.
+  - **Jesień:** żniwa. Plony niezebrane przed zimą przepadają.
+  - **Zima:** brak upraw i jagód, a domy zużywają **opał**. Bez opału ludzie marzną, a bez jedzenia głodują. Osadnicy chodzą wolniej przez śnieg.
+- Widok pokazuje porę roku prostymi środkami: kolor terenu, śnieg i światło.
+
+### 5.5 Osadnicy
+
+- Każdy osadnik to jednostka symulacji. Ma pozycję, dom, miejsce pracy, potrzeby i to, co aktualnie niesie.
+- **Potrzeby (start):** jedzenie i ciepło (opał w domu zimą). Niezaspokojone potrzeby prowadzą do choroby, a ostatecznie do śmierci albo odejścia z osady. **[propozycja Claude]**
+- **Praca:** gracz przydziela liczbę pracowników do budynku. Wolni osadnicy są tragarzami i budowniczymi.
+- **Kto co nosi [propozycja Claude]:** pracownik budynku sam przynosi potrzebne surowce z najbliższego magazynu i sam odnosi gotowe towary. Na przykład drwal niesie kłody do składu, a piekarz przynosi mąkę. Dzięki temu każdy łańcuch widać „na żywo”. Wolni osadnicy zajmują się budowami, rozwożeniem opału i jedzenia do domów zimą oraz przenoszeniem towarów między magazynami. Ogłoszenia pracy to jedna wspólna kolejka z priorytetami.
+- **Wzrost populacji:** gdy są wolne domy i zapas jedzenia, przybywają nowi osadnicy. **[propozycja Claude]** Rodziny i dzieci będą później.
+- **Zadania:** prosty system ogłoszeń pracy. Budynki zgłaszają potrzebę (np. „przynieś 5 kłód”), a wolni osadnicy biorą zadania. Wszystko w symulacji, nic w scenie.
+
+### 5.6 Produkcja i magazyny (rdzeń 3)
+
+- Towary są **fizyczne**: każda sztuka leży w konkretnym miejscu (magazyn, budynek, plecy osadnika).
+- Budynki produkcyjne mają wejścia, wyjścia i czas pracy, opisane **w plikach danych** (ScriptableObject), a nie w kodzie. Dzięki temu nowy łańcuch dodaje się bez programowania. **[propozycja Claude]**
+- Magazyny: **skład** (materiały) i **spichlerz** (jedzenie). **[propozycja Claude]**
+
+**Pierwsze łańcuchy [propozycja Claude]:**
+
+| Łańcuch | Kroki |
+|---|---|
+| Drewno | drwal (ścina drzewa) → kłody → skład |
+| Opał | kłody → rąbalnia → opał → do domów zimą |
+| Kamień | kamieniołom → kamień → skład |
+| Jedzenie szybkie | zbieracz → jagody (wiosna–jesień); myśliwy → mięso |
+| Zboże | pole (siew wiosną, żniwa jesienią) → zboże → młyn → mąka → piekarnia → chleb |
+| Materiały | kłody → tartak → deski (do lepszych budynków) |
+
+### 5.7 Interfejs i sterowanie
+
+- **Kamera:** klasyczna kamera strategiczna. WASD lub krawędzie ekranu przesuwają widok, kółko przybliża, obrót trzymanym środkowym przyciskiem lub Q/E. **[propozycja Claude]**
+- **Interfejs:** UI Toolkit (zalecany w Unity 6). Pasek zasobów, data i pora roku, przyciski prędkości, menu budowy, panel wybranego budynku z przydziałem pracowników. **[propozycja Claude]**
+- **Sterowanie:** przez Input System z istniejącego pliku akcji.
+
+### 5.8 Zapis i wczytanie
+
+- Cały stan symulacji zapisywany do pliku JSON, z **numerem wersji formatu**, żeby stare zapisy dało się wczytać po aktualizacjach. **[propozycja Claude]**
+- Autozapis na początku każdej pory roku.
+
+### 5.9 Wygrana i przegrana
+
+- Gra jest **otwarta (sandbox)**. Przegrana następuje, gdy osada wymrze lub opustoszeje. **[propozycja Claude]**
+- Postęp mierzą **kamienie milowe**, np. „przetrwaj pierwszą zimę”, „10 domów”, „50 mieszkańców”, „pierwszy chleb”. Mogą później stać się osiągnięciami Steam.
+
+## 6. Plan etapów
+
+Każdy etap kończy się wersją, którą autor uruchamia i sprawdza przed kolejnym. **[propozycja Claude]**
+
+| Etap | Co powstaje | Co da się sprawdzić |
+|---|---|---|
+| **0. Fundament** | struktura folderów, dwa assembly (Symulacja / Widok), pętla czasu z prędkościami, kamera, dziennik projektu | latanie kamerą nad płaskim terenem, zegar i pora roku w rogu ekranu, pauza i przyspieszanie |
+| **1. Mapa gry** **[decyzja gracza: mapa jako pierwszy duży element]** | teren 1×1 km generowany skryptem: wzgórza, rzeka, lasy, łąki, złoża kamienia, zwierzyna, mapa żyzności ziemi; zasoby zapisane w symulacji; widok żyzności i zasobów po wciśnięciu klawisza; niewidoczna siatka kosztów ruchu | przelot nad mapą, podgląd żyzności, liczba drzew i złóż, możliwość wygenerowania mapy na nowo z innym ziarnem i ręcznej poprawki w edytorze |
+| **2. Budowanie bez siatki** | rysowanie dróg krzywymi, stawianie i obracanie budynków (szare bryły), sprawdzanie kolizji, wyrównywanie terenu, przyciąganie do dróg, rysowanie pól | narysowanie krętej wioski z kilkoma budynkami i polem |
+| **3. Osadnicy i pierwszy łańcuch** | osadnicy, szukanie ścieżek, zadania, drwal → skład, budowa z materiałów | osadnicy ścinają drzewa, noszą kłody i stawiają budynki |
+| **4. Jedzenie i zima** | potrzeby, jagody i myśliwy, opał, zima ze śniegiem, głód i zimno, przybywanie osadników | czy osada przetrwa pierwszą zimę |
+| **5. Dłuższe łańcuchy** | zboże z pól, młyn, piekarnia, tartak, kamieniołom, spichlerz | pełny cykl roku z chlebem |
+| **6. Gra jako produkt** | menu główne, zapis i wczytanie, ustawienia, kamienie milowe, przegrana | zapis w środku zimy i wczytanie |
+| **7. Balans i testy** | strojenie liczb, wydajność przy 300 osadnikach | długa sesja bez spadków płynności |
+| **Później** | działki mieszkalne, choroby, handel, napady, mapy losowe, **grafika**, dźwięk, integracja ze Steam (osiągnięcia, strona sklepu) | według decyzji autora |
+
+## 7. Jak autor śledzi pracę [decyzja gracza + propozycja Claude]
+
+- **Język kodu [propozycja Claude]:** nazwy klas i zmiennych są po angielsku, zgodnie ze zwyczajem Unity i C#, bo tak wyglądają wszystkie poradniki i dokumentacja. **Komentarze w kodzie i dziennik są po polsku.** Kod ma być prosty i bez zbędnych warstw. Każdy ważny plik zaczyna się komentarzem, który mówi, za co odpowiada.
+
+- **`docs/DZIENNIK.md`**: po każdym etapie wpis po polsku. Co dodano, jak to działa prostymi słowami, gdzie to jest w projekcie i co można zmienić.
+- **Git**: każdy krok to osobny zapis w historii z opisem po polsku. Wysyłany na GitHub, gdy autor się zgodzi.
+- Po każdym etapie Claude mówi, jak to sprawdzić w Unity, i pyta o kierunek dalej.
+
+## 8. Zostawione wykonawcy
+
+- Dokładne nazwy klas i plików, podział kodu na pliki.
+- Konkretne liczby balansu (czasy produkcji, zużycie jedzenia i opału). Ustawiane w danych, strojone w etapie 7.
+- Wybór algorytmu szukania ścieżek (A* na siatce kosztów, ewentualnie z grafem dróg) i sposób jego przyspieszenia.
+- Sposób rysowania wielu osadników naraz (np. GPU instancing), gdy będzie potrzebny.
+- Pakiety Unity do dodania (np. Splines, Cinemachine), instalowane przez menedżer pakietów, a nie ręczną edycję `manifest.json`.
