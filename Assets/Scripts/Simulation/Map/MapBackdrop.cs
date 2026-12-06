@@ -107,7 +107,8 @@ namespace Osada.Simulation.Map
                 var t = Types[i];
                 if (t == TerrainType.Peak || t == TerrainType.DeepWater || t == TerrainType.ShallowWater)
                     continue;
-                Trees.Add(new TreeData { X = x, Z = z, Size = size });
+                var kind = MapGenerator.ChooseTreeKind(map.NoiseSeed, x, z, HeightAt(x, z), t);
+                Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }
 

@@ -126,13 +126,25 @@ namespace Osada.Simulation.Map
                 edgeMask = MathF.Max(edgeMask, mask);
             }
             float ridges = Noise.Ridged(u * 3.2f * F, v * 3.2f * F, s + 90);
-            hgt += edgeMask * p.EdgeStrength * (0.55f + 0.6f * ridges);
+            if (edgeMask > 0)
+                hgt += edgeMask * p.EdgeStrength * (0.65f + 0.7f * ridges) * MountainDetail(s, u, v);
 
             // Pojedyncze grzbiety wśród wzgórz.
             hgt += p.InnerRidges * Noise.SmoothStep(0.55f, 0.85f, ridges)
                    * Noise.SmoothStep(0.45f, 0.7f, Noise.Fbm(u * 2 * F, v * 2 * F, s + 33)) * 2.2f;
 
             return hgt + MountainsHeight(p.Ranges, p.Massifs, s, u, v);
+        }
+
+        // Rzeźba gór: ostre granie, żebra i żleby między nimi (szum wieloskalowych grzbietów
+        // z lekko wykrzywionymi współrzędnymi). Mnożnik ok. 0,45–1,4 (średnio 0,83): granie wyżej, żleby niżej.
+        internal static float MountainDetail(int s, float u, float v)
+        {
+            const float F = FeatureScale;
+            float wu = (Noise.Fbm(u * 6 * F, v * 6 * F, s + 141, 3) - 0.5f) * 0.03f / F;
+            float wv = (Noise.Fbm(u * 6 * F + 4.1f, v * 6 * F, s + 142, 3) - 0.5f) * 0.03f / F;
+            float rm = Noise.RidgedMulti((u + wu) * 9 * F, (v + wv) * 9 * F, s + 140);
+            return 0.45f + 1.0f * rm;
         }
 
         // Wysokość, którą dokładają pasma górskie i masywy. Używane dla mapy i dla gór w okolicy.
@@ -145,7 +157,7 @@ namespace Osada.Simulation.Map
             if (ranges.Count > 0)
             {
                 float jag = (Noise.Fbm(u * 7 * F, v * 7 * F, s + 60) - 0.5f) * 0.07f / F;
-                float crest = 0.5f + 0.7f * Noise.Ridged(u * 5 * F, v * 5 * F, s + 95);
+                const float crest = 1;
                 foreach (var range in ranges)
                 {
                     float vx = range.B.X - range.A.X, vy = range.B.Y - range.A.Y;
@@ -164,7 +176,7 @@ namespace Osada.Simulation.Map
             if (massifs.Count > 0)
             {
                 float jag = (Noise.Fbm(u * 8 * F, v * 8 * F, s + 65) - 0.5f) * 0.05f / F;
-                float crest = 0.55f + 0.6f * Noise.Ridged(u * 6 * F, v * 6 * F, s + 97);
+                const float crest = 1;
                 foreach (var m in massifs)
                 {
                     float dx = u - m.Center.X, dy = v - m.Center.Y;
@@ -176,7 +188,7 @@ namespace Osada.Simulation.Map
                             + Noise.SmoothStep(radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest;
                 }
             }
-            return hgt;
+            return hgt > 0 ? hgt * MountainDetail(s, u, v) : 0;
         }
 
         // --- 3. Rzeki --------------------------------------------------------------------------
@@ -521,8 +533,22 @@ namespace Osada.Simulation.Map
                 var t = map.Types[i];
                 if (t == TerrainType.Peak || IsWater(t) || map.WaterDepth[i] > 0) // także nie w oczkach bagna
                     continue;
-                map.Trees.Add(new TreeData { X = x, Z = z, Size = size });
+                var kind = ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t);
+                map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
+        }
+
+        // Rodzaj drzewa: w dolinach i przy wodzie przeważają liściaste, wyżej iglaste. Drzewostany tworzą
+        // płaty po kilkaset metrów (szum), więc lasy są mieszane, ale nie „pstrokate”. Na bagnach tylko liściaste.
+        internal static TreeKind ChooseTreeKind(int s, float x, float z, float heightMeters, TerrainType t)
+        {
+            if (t == TerrainType.Swamp)
+                return TreeKind.Deciduous;
+            float stands = Noise.Fbm(x / 260f, z / 260f, s + 150, 3);
+            float k = stands + (heightMeters - 30f) / 70f;
+            if (t == TerrainType.Mountain)
+                k += 0.3f;
+            return k > 0.62f ? TreeKind.Conifer : TreeKind.Deciduous;
         }
 
         // --- Wysokość w metrach ----------------------------------------------------------------
@@ -570,11 +596,14 @@ namespace Osada.Simulation.Map
         // Głębokość wody w metrach ze względnej głębokości koryta (0..1). Przy brzegu ok. 0,2 m.
         internal static float RiverDepthMeters(float relativeDepth) => 0.2f + relativeDepth * 3.5f;
 
-        // Oczko wody na bagnie w komórce (x, z): 0 to brak wody, 1 to środek oczka. Oczka mają po kilka metrów.
+        // Oczko wody na bagnie w komórce (x, z): 0 to brak wody, 1 to środek oczka.
+        // Nieregularne kształty: większe rozlewiska (kilkanaście–kilkadziesiąt metrów) i drobne kałuże.
         internal static float SwampPond(int x, int z)
         {
-            float w = Noise.Value(x * 0.15f, z * 0.15f, 9);
-            return w > 0.6f ? Clamp01((w - 0.6f) / 0.25f) : 0;
+            float big = Noise.WarpedFbm(x / 40f, z / 40f, 9);
+            float small = Noise.Fbm(x / 9f, z / 9f, 19, 3);
+            float w = MathF.Max(big - 0.52f, (small - 0.66f) * 0.8f);
+            return w > 0 ? Clamp01(w / 0.1f) : 0;
         }
 
         static float Clamp01(float t) => t < 0 ? 0 : t > 1 ? 1 : t;

@@ -17,7 +17,6 @@ namespace Osada.View
 {
     public sealed class MapView
     {
-        const int TreesPerBatch = 1023;      // limit jednego wywołania rysowania wielu kopii
         const float NearBackdropSize = 4096f;
         const float FarBackdropSize = 16384f;
         const int BackdropSamples = 513;
@@ -30,10 +29,8 @@ namespace Osada.View
         readonly TerrainLayer terrainLayer;
         readonly Texture2D groundTexture;
         readonly Texture2D costTexture;
-        readonly Mesh treeMesh;
         readonly List<Object> ownedAssets = new List<Object>();
-        readonly TreeBatches mapTrees;
-        readonly TreeBatches backdropTrees;
+        readonly VegetationView vegetation;
 
         public MapView(MapData map, Transform parent, Material treeMaterial, Material waterMaterial)
         {
@@ -66,13 +63,13 @@ namespace Osada.View
             water.AddBackdrop("BackdropFarWater", far, world);
             BuildStartMarker();
 
-            treeMesh = Own(BuildTreeMesh());
-            var mapTreeMaterial = treeMaterial;
-            var backdropTreeMaterial = Own(new Material(treeMaterial) { name = "BackdropTree" });
-            backdropTreeMaterial.SetColor("_BaseColor", treeMaterial.GetColor("_BaseColor") * OutsideDarkening);
             float boundsTop = Mathf.Max(map.MaxHeight, near.MaxHeight) + 40f;
-            mapTrees = new TreeBatches(map.Trees, map.HeightAt, map.Seed, mapTreeMaterial, boundsTop);
-            backdropTrees = new TreeBatches(near.Trees, near.HeightAt, map.Seed + 1, backdropTreeMaterial, boundsTop);
+            var bounds = new Bounds(new Vector3(MapData.SizeMeters / 2, boundsTop / 2, MapData.SizeMeters / 2),
+                                    new Vector3(FarBackdropSize, boundsTop, FarBackdropSize));
+            vegetation = new VegetationView(treeMaterial, bounds, ownedAssets);
+            vegetation.AddTrees(map.Trees, map.HeightAt, map.Seed, 1f);
+            vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
+            vegetation.AddReeds(map);
         }
 
         public bool ShowingCostOverlay { get; private set; }
@@ -83,12 +80,8 @@ namespace Osada.View
             terrainLayer.diffuseTexture = show ? costTexture : groundTexture;
         }
 
-        // Wołane co klatkę: drzewa rysujemy hurtowo, bez osobnego obiektu na każde drzewo.
-        public void DrawTrees()
-        {
-            mapTrees.Draw(treeMesh);
-            backdropTrees.Draw(treeMesh);
-        }
+        // Wołane co klatkę: drzewa i trzcinę rysujemy hurtowo, bez osobnego obiektu na każdą roślinę.
+        public void DrawTrees() => vegetation.Draw();
 
         public void Destroy()
         {
@@ -176,14 +169,19 @@ namespace Osada.View
 
         static Texture2D BuildGroundTexture(MapData map)
         {
-            var tex = NewTexture("Ground", MapData.Resolution);
-            var pixels = new Color32[MapData.Resolution * MapData.Resolution];
-            for (int z = 0; z < MapData.Resolution; z++)
-            for (int x = 0; x < MapData.Resolution; x++)
+            int n = MapData.Resolution;
+            var tex = NewTexture("Ground", n);
+            var pixels = new Color32[n * n];
+            System.Threading.Tasks.Parallel.For(0, n, z =>
             {
-                int i = MapData.Index(x, z);
-                pixels[i] = Matte(GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z));
-            }
+                for (int x = 0; x < n; x++)
+                {
+                    int i = MapData.Index(x, z);
+                    float slope = Slope(map.Heights, n, x, z, 1f);
+                    pixels[i] = Matte(GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z, slope,
+                        map.WaterDepth[i] > 0));
+                }
+            });
             tex.SetPixels32(pixels);
             tex.Apply(true);
             return tex;
@@ -194,18 +192,31 @@ namespace Osada.View
             int size = backdrop.Samples - 1;
             var tex = NewTexture("Backdrop", size);
             var pixels = new Color32[size * size];
-            for (int iz = 0; iz < size; iz++)
-            for (int ix = 0; ix < size; ix++)
+            System.Threading.Tasks.Parallel.For(0, size, iz =>
             {
-                int i = iz * backdrop.Samples + ix;
-                float x = backdrop.Origin + (ix + 0.5f) * backdrop.Spacing;
-                float z = backdrop.Origin + (iz + 0.5f) * backdrop.Spacing;
-                var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], (int)x, (int)z);
-                pixels[iz * size + ix] = Matte(Darken(c, DistanceOutsideMap(x, z)));
-            }
+                for (int ix = 0; ix < size; ix++)
+                {
+                    int i = iz * backdrop.Samples + ix;
+                    float x = backdrop.Origin + (ix + 0.5f) * backdrop.Spacing;
+                    float z = backdrop.Origin + (iz + 0.5f) * backdrop.Spacing;
+                    float slope = Slope(backdrop.Heights, backdrop.Samples, ix, iz, backdrop.Spacing);
+                    var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope, false);
+                    pixels[iz * size + ix] = Matte(Darken(c, DistanceOutsideMap(x, z)));
+                }
+            });
             tex.SetPixels32(pixels);
             tex.Apply(true);
             return tex;
+        }
+
+        // Nachylenie terenu (m na m) w punkcie siatki wysokości o boku n i odstępie spacing.
+        static float Slope(float[] heights, int n, int x, int z, float spacing)
+        {
+            int x0 = Mathf.Max(0, x - 1), x1 = Mathf.Min(n - 1, x + 1);
+            int z0 = Mathf.Max(0, z - 1), z1 = Mathf.Min(n - 1, z + 1);
+            float dx = (heights[z * n + x1] - heights[z * n + x0]) / ((x1 - x0) * spacing);
+            float dz = (heights[z1 * n + x] - heights[z0 * n + x]) / ((z1 - z0) * spacing);
+            return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
         static float DistanceOutsideMap(float x, float z)
@@ -232,38 +243,107 @@ namespace Osada.View
             return Color.Lerp(color, faded, k);
         }
 
-        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, int x, int z)
+        // Kolor ziemi w punkcie (greybox, ale z naturalnymi przejściami):
+        //   - łąki i wzgórza: plamy świeższej i suchszej trawy, na stromiznach prześwituje ziemia,
+        //   - góry: skała w warstwach, ciemniejsza na urwiskach; na łagodnych zboczach hale (trawa),
+        //     na umiarkowanych piargi; wysoko śnieg, który nie trzyma się stromych ścian,
+        //   - bagna: mozaika mchu, trzciny i ciemnego torfu; w oczkach mulisty spód,
+        //   - pod wodą dno: piasek i żwir na płyciznach, muł w nurcie.
+        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, float x, float z, float slope, bool underWater)
         {
             bool forest = forestDensity > 0;
+            float patches = Noise.Fbm(x / 70f, z / 70f, 31, 3);   // duże plamy
+            float fine = Noise.Value(x / 5f, z / 5f, 32);           // drobne zróżnicowanie
             switch (type)
             {
                 case TerrainType.Meadow:
-                    return forest ? new Color32(104, 140, 76, 255) : new Color32(159, 196, 110, 255);
+                {
+                    var grass = Color.Lerp(new Color32(146, 192, 98, 255), new Color32(176, 192, 108, 255), patches);
+                    grass = Color.Lerp(grass, grass * 0.92f, fine);
+                    if (forest)
+                        grass = Color.Lerp(grass, new Color32(92, 124, 66, 255), 0.65f);
+                    return Steepness(grass, slope, h, x, z);
+                }
                 case TerrainType.Hill:
                 {
                     // Wyżej trawa jest ciemniejsza i bardziej oliwkowa.
                     float k = Mathf.InverseLerp(36f, 70f, h);
-                    var c = Color32.Lerp(new Color32(150, 180, 100, 255), new Color32(140, 150, 88, 255), k);
-                    return forest ? Color32.Lerp(c, new Color32(80, 112, 62, 255), 0.6f) : c;
+                    var grass = Color.Lerp(new Color32(146, 182, 96, 255), new Color32(136, 150, 86, 255), k);
+                    grass = Color.Lerp(grass, new Color32(168, 176, 100, 255), patches * 0.5f);
+                    grass = Color.Lerp(grass, grass * 0.92f, fine);
+                    if (forest)
+                        grass = Color.Lerp(grass, new Color32(80, 112, 62, 255), 0.6f);
+                    return Steepness(grass, slope, h, x, z);
                 }
                 case TerrainType.Mountain:
-                {
-                    float k = Mathf.InverseLerp(70f, 110f, h);
-                    return Color32.Lerp(new Color32(125, 120, 108, 255), new Color32(155, 150, 142, 255), k);
-                }
                 case TerrainType.Peak:
-                    return new Color32(238, 240, 242, 255);
+                    return MountainColor(type, h, x, z, slope, patches, fine, forest);
                 // Pod wodą widać dno; kolor wody dodaje shader.
                 case TerrainType.DeepWater:
-                    return new Color32(74, 76, 58, 255);    // dno nurtu: muł i kamienie
+                    return Color.Lerp(new Color32(92, 96, 72, 255), new Color32(120, 116, 88, 255), fine);
                 case TerrainType.ShallowWater:
-                    return new Color32(150, 146, 112, 255); // płycizna i bród: piasek i żwir
+                    return Color.Lerp(new Color32(196, 184, 138, 255), new Color32(168, 160, 124, 255), fine); // piasek i żwir
                 case TerrainType.Stream:
-                    return new Color32(112, 108, 86, 255);  // dno potoku: żwir
-                default: // bagno, w oczkach wody mulisty spód
-                    float w = Noise.Value(x * 0.15f, z * 0.15f, 9);
-                    return w > 0.6f ? new Color32(78, 80, 56, 255) : new Color32(118, 122, 70, 255);
+                    return Color.Lerp(new Color32(150, 142, 112, 255), new Color32(120, 116, 96, 255), fine);  // żwir
+                default:
+                    return SwampColor(x, z, fine, underWater);
             }
+        }
+
+        static Color Steepness(Color grass, float slope, float h, float x, float z)
+        {
+            // Na stromych zboczach trawa się przerzedza i prześwituje ziemia, a dalej skała.
+            float earth = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 0.95f, slope));
+            float rock = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.95f, 1.4f, slope));
+            var c = Color.Lerp(grass, new Color32(128, 112, 82, 255), earth * 0.7f);
+            return Color.Lerp(c, Rock(h, x, z, slope), rock);
+        }
+
+        // Skała w poziomych warstwach o różnych odcieniach, ciemniejsza na urwiskach.
+        static Color Rock(float h, float x, float z, float slope)
+        {
+            float warp = Noise.Fbm(x / 40f, z / 40f, 33, 2) * 6f;
+            float strata = 0.5f + 0.5f * Mathf.Sin((h + warp) * 0.9f);
+            float tone = Noise.Value(x / 25f, z / 25f, 34);
+            var c = Color.Lerp(new Color32(108, 102, 94, 255), new Color32(146, 140, 128, 255), strata * 0.6f + tone * 0.4f);
+            c = Color.Lerp(c, new Color32(126, 112, 92, 255), Mathf.Clamp01(tone - 0.6f) * 1.5f); // rdzawe plamy
+            return c * Mathf.Lerp(1f, 0.78f, Mathf.InverseLerp(1.2f, 2.2f, slope));
+        }
+
+        static Color MountainColor(TerrainType type, float h, float x, float z, float slope, float patches, float fine, bool forest)
+        {
+            var rock = Rock(h, x, z, slope);
+            // Hale: trawa na łagodnych zboczach niżej w górach.
+            float alpine = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 0.45f, slope))
+                           * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(100f, 75f, h + patches * 12f));
+            var meadow = Color.Lerp(new Color32(128, 146, 84, 255), new Color32(150, 152, 96, 255), patches);
+            if (forest)
+                meadow = Color.Lerp(meadow, new Color32(80, 106, 62, 255), 0.6f);
+            // Piargi: jasny, drobny gruz na umiarkowanych zboczach pod ścianami.
+            float scree = Mathf.InverseLerp(0.6f, 0.9f, slope) * Mathf.InverseLerp(1.3f, 1.0f, slope) * Mathf.Clamp01(fine * 1.4f);
+            var c = Color.Lerp(rock, new Color32(160, 154, 142, 255), scree * 0.6f);
+            c = Color.Lerp(c, meadow, alpine);
+            // Śnieg: od ok. 90 m, a na szczytach wszędzie poza stromymi ścianami.
+            float snowLine = type == TerrainType.Peak ? 80f : 92f;
+            float snow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(snowLine - 6f, snowLine + 6f, h + (patches - 0.5f) * 14f))
+                         * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 0.8f, slope + (fine - 0.5f) * 0.3f));
+            // Śnieg nie jest jednolity: w zagłębieniach i na zawietrznej lekko niebieskawy, a skała miejscami prześwituje.
+            var snowColor = Color.Lerp(new Color32(238, 241, 245, 255), new Color32(204, 212, 226, 255), fine * 0.7f + patches * 0.3f);
+            snow *= Mathf.Lerp(1f, 0.75f, Mathf.Clamp01((Noise.Value(x / 9f, z / 9f, 35) - 0.7f) * 4f));
+            return Color.Lerp(c, snowColor, snow);
+        }
+
+        static Color SwampColor(float x, float z, float fine, bool underWater)
+        {
+            if (underWater)
+                return Color.Lerp(new Color32(70, 70, 50, 255), new Color32(88, 86, 60, 255), fine); // muł
+            float m = Noise.Fbm(x / 14f, z / 14f, 41, 3);
+            var peat = new Color32(82, 80, 56, 255);
+            var moss = new Color32(96, 122, 66, 255);
+            var reeds = new Color32(156, 150, 86, 255);
+            var c = m < 0.5f ? Color.Lerp(peat, moss, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.38f, 0.5f, m)))
+                             : Color.Lerp(moss, reeds, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.52f, 0.64f, m)));
+            return Color.Lerp(c, c * 0.88f, fine);
         }
 
         static Texture2D BuildCostTexture(MapData map)
@@ -283,91 +363,6 @@ namespace Osada.View
             tex.SetPixels32(pixels);
             tex.Apply(true);
             return tex;
-        }
-
-        // --- Drzewa ----------------------------------------------------------------------------
-
-        // Zestaw drzew rysowany hurtowo, po 1023 naraz.
-        sealed class TreeBatches
-        {
-            readonly List<Matrix4x4[]> batches = new List<Matrix4x4[]>();
-            readonly List<int> counts = new List<int>();
-            readonly RenderParams renderParams;
-
-            public TreeBatches(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed,
-                               Material material, float boundsTop)
-            {
-                renderParams = new RenderParams(material)
-                {
-                    shadowCastingMode = ShadowCastingMode.On,
-                    receiveShadows = true,
-                    worldBounds = new Bounds(new Vector3(MapData.SizeMeters / 2, boundsTop / 2, MapData.SizeMeters / 2),
-                                             new Vector3(FarBackdropSize, boundsTop, FarBackdropSize))
-                };
-
-                var random = new System.Random(seed);
-                Matrix4x4[] batch = null;
-                int count = 0;
-                foreach (var tree in trees)
-                {
-                    if (batch == null || count == TreesPerBatch)
-                    {
-                        if (batch != null)
-                            counts.Add(count);
-                        batch = new Matrix4x4[TreesPerBatch];
-                        batches.Add(batch);
-                        count = 0;
-                    }
-                    var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
-                    var rotation = Quaternion.Euler(0, (float)random.NextDouble() * 360f, 0);
-                    var scale = new Vector3(4.5f, 11f, 4.5f) * tree.Size;
-                    batch[count++] = Matrix4x4.TRS(position, rotation, scale);
-                }
-                if (batch != null)
-                    counts.Add(count);
-            }
-
-            public void Draw(Mesh mesh)
-            {
-                for (int b = 0; b < batches.Count; b++)
-                    Graphics.RenderMeshInstanced(renderParams, mesh, 0, batches[b], counts[b]);
-            }
-        }
-
-        // Drzewo z prostych brył (greybox): stożek korony na krótkim pniu. Wysokość 1, podstawa w 0.
-        static Mesh BuildTreeMesh()
-        {
-            const int sides = 7;
-            var vertices = new List<Vector3>();
-            var triangles = new List<int>();
-
-            void AddCone(float bottom, float top, float radius)
-            {
-                int start = vertices.Count;
-                vertices.Add(new Vector3(0, top, 0));
-                for (int s = 0; s < sides; s++)
-                {
-                    float a = s / (float)sides * Mathf.PI * 2;
-                    vertices.Add(new Vector3(Mathf.Cos(a) * radius, bottom, Mathf.Sin(a) * radius));
-                }
-                for (int s = 0; s < sides; s++)
-                {
-                    int a = start + 1 + s, b = start + 1 + (s + 1) % sides;
-                    triangles.Add(start);
-                    triangles.Add(b);
-                    triangles.Add(a);
-                }
-            }
-
-            AddCone(0f, 0.35f, 0.08f);   // pień
-            AddCone(0.2f, 1f, 0.5f);     // korona
-
-            var mesh = new Mesh { name = "GreyboxTree" };
-            mesh.SetVertices(vertices);
-            mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
         }
     }
 }

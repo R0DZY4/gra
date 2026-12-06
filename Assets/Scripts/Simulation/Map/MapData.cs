@@ -20,10 +20,17 @@ namespace Osada.Simulation.Map
         Swamp          // bagno
     }
 
+    public enum TreeKind : byte
+    {
+        Deciduous, // liściaste (dąb, buk, olcha): niżej, w dolinach i na bagnach
+        Conifer    // iglaste (świerk, sosna): wyżej, na zboczach
+    }
+
     // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).
     public struct TreeData
     {
         public float X, Z, Size;
+        public TreeKind Kind;
     }
 
     // Przebieg rzeki jako łamana, w metrach. Przyda się później do stawiania mostów.

@@ -78,6 +78,24 @@ namespace Osada.Simulation.Map
             return sum / norm;
         }
 
+        // Szum „wieloskalowych grzbietów”: każda kolejna warstwa jest silniejsza tam, gdzie poprzednia dała grzbiet.
+        // Szczegóły skupiają się na graniach, a doliny między nimi są gładsze, jak w terenie rzeźbionym przez erozję.
+        public static float RidgedMulti(float x, float y, int s, int octaves = 5)
+        {
+            float sum = 0, amp = 0.5f, f = 1, weight = 1, norm = 0;
+            for (int o = 0; o < octaves; o++)
+            {
+                float n = 1 - MathF.Abs(Value(x * f + o * 3.1f, y * f + o * 7.7f, s + o * 11) * 2 - 1);
+                n *= n * weight;
+                weight = n * 2 > 1 ? 1 : n * 2;
+                sum += amp * n;
+                norm += amp;
+                amp *= 0.5f;
+                f *= 2.1f;
+            }
+            return sum / norm;
+        }
+
         // Płynne przejście od 0 (dla x = edge0) do 1 (dla x = edge1). Działa też, gdy edge0 > edge1.
         public static float SmoothStep(float edge0, float edge1, float x)
         {

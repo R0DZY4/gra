@@ -151,3 +151,44 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 ### Do zrobienia później
 - Odbicie nieba, odblask słońca i piana przy brzegu, gdy gracz zdecyduje.
 - W okolicy nie ma potoków ani oczek na bagnach (z daleka tego nie widać).
+
+---
+
+## 2026-12-06 · Naturalna woda, góry, bagna i dwa rodzaje drzew
+
+### Co się zmieniło
+- **Woda: nowy wygląd** (decyzja gracza: jasna, nasycona, lekko stylizowana; piana, błyski i odbicie nieba już teraz):
+  - turkus na płyciźnie, ciemny błękit w nurcie,
+  - biała piana przy brzegu, która przesuwa się razem z falą,
+  - błyski słońca na falach i odbicie nieba, mocniejsze, gdy patrzy się pod małym kątem.
+- **Woda zachowuje się naturalnie** (decyzja gracza):
+  - rzeki płyną szybciej w wąskich miejscach i w głębokim nurcie, wolniej przy brzegu,
+  - potoki płyną tym szybciej, im stromiej, a na stromych odcinkach pienią się jak bystrza,
+  - przy brzegu woda rytmicznie podchodzi i się cofa (co ok. 4 s),
+  - oczka na bagnach stoją, marszczy je tylko wiatr.
+- **Góry są bardziej realistyczne** (decyzja gracza):
+  - kształt: nowy szum „wieloskalowych grzbietów” (`Noise.RidgedMulti`, `MapGenerator.MountainDetail`) daje ostre granie, żebra i żleby,
+  - kolory zależą od nachylenia i wysokości: skała w poziomych warstwach, ciemniejsze urwiska, jasne piargi pod ścianami, hale (trawa) na łagodnych zboczach i śnieg od ok. 90 m, który nie trzyma się stromych ścian.
+  Średnia wysokość gór się nie zmieniła; góry zajmują nadal ok. 10–14% mapy.
+- **Bagna są bardziej realistyczne** (decyzja gracza):
+  - oczka mają nieregularne kształty: większe rozlewiska i drobne kałuże,
+  - ziemia to mozaika mchu, trzciny i ciemnego torfu,
+  - przy wodzie i na trzcinowiskach rosną kępy trzciny,
+  - na bagnach rosną tylko rzadkie drzewa liściaste.
+- **Drzewa iglaste i liściaste** (decyzja gracza: proste bryły):
+  - iglaste (świerk): trzy stożki igliwia na pniu, ciemna zieleń,
+  - liściaste: wyższy pień i nieregularna, kanciasta korona, jaśniejsza zieleń.
+  W dolinach i przy wodzie przeważają liściaste, wyżej iglaste, a drzewostany tworzą płaty po kilkaset metrów. Rodzaj drzewa zapisuje symulacja (`TreeData.Kind`), bo przyda się później.
+- Łąki i wzgórza mają plamy świeższej i suchszej trawy, a na stromych zboczach prześwituje ziemia. Dno rzek to piasek i żwir na płyciźnie, muł w nurcie.
+
+### Gdzie i co można zmienić
+- Wygląd wody (kolory, piana, fale przy brzegu, błyski, odbicie nieba): materiał `Assets/Materials/Water.mat`.
+- Szybkość nurtu, od jakiej stromizny potok się pieni, ile piany przy brzegu: stałe na górze `View/WaterView.cs`.
+- Rzeźba gór: `MapGenerator.MountainDetail`.
+- Kolory skały, śniegu, hal, bagien: `MapView.GroundColor` i funkcje obok.
+- Gdzie rosną iglaste, a gdzie liściaste: `MapGenerator.ChooseTreeKind`.
+- Kształty i kolory drzew i trzciny: `View/VegetationView.cs`.
+
+### Liczby
+- Na mapie rośnie ok. 45–60 tys. drzew. W edytorze nadal ok. 50 klatek na sekundę.
+- 11 testów przechodzi.

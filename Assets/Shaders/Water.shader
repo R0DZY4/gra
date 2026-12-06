@@ -1,27 +1,41 @@
-// Woda (decyzja gracza: „żeby woda na mapie rzeczywiście była wodą”).
-// Na razie: fale płynące z nurtem i kolor zależny od głębokości. Bez odbicia nieba, odblasku słońca
-// i piany (decyzja gracza: „na razie nie dodawaj”).
+// Woda (decyzje gracza: „żeby woda rzeczywiście była wodą”, „naturalnie się zachowywała”,
+// jasny, nasycony, lekko stylizowany wygląd z pianą, błyskami słońca i odbiciem nieba).
 //
 // Jak to działa:
-//   - Siatka wody ma w UV0 kierunek i prędkość nurtu (m/s w osiach X i Z świata). Fale to tekstura normalnych
-//     przesuwana z nurtem w dwóch fazach, które się przenikają (tzw. flow map), żeby się nie rozciągała.
-//     Do tego wolna, druga warstwa fal od wiatru, żeby stojąca woda też żyła.
-//   - Głębokość: porównujemy odległość do dna (tekstura głębi kamery) z odległością do lustra wody.
-//     Płytko woda jest jasna i przejrzysta, głęboko ciemna i nieprzejrzysta.
+//   - Siatka wody ma w UV0 kierunek i prędkość nurtu (m/s, osie X i Z świata), w UV1.x siłę bystrza (0..1),
+//     a w kolorze wierzchołka: r = jasność (za granicą mapy ciemniej), g = ile piany przy brzegu,
+//     a = krycie (0 na brzegu siatki).
+//   - Fale to tekstura normalnych przesuwana z nurtem w dwóch fazach, które się przenikają (flow map),
+//     plus wolne fale od wiatru. Kanał alfa tej tekstury to szum piany, płynący razem z wodą.
+//   - Głębokość: z tekstury głębi kamery liczymy, ile wody jest pod lustrem w pionie (do piany i brzegu)
+//     i wzdłuż promienia widzenia (do koloru). Płytko woda jest jasna, turkusowa i przejrzysta, głęboko ciemniejsza.
+//   - Przy brzegu woda rytmicznie podchodzi i cofa się, a za nią przesuwa się pasek piany.
+//   - Światło: rozproszone z cieniami, błyski słońca (Blinn-Phong) i odbicie nieba zależne od kąta patrzenia.
 Shader "Osada/Water"
 {
     Properties
     {
-        _NormalMap ("Wave normals (tileable)", 2D) = "bump" {}
-        _ShallowColor ("Shallow color", Color) = (0.36, 0.55, 0.52, 1)
-        _DeepColor ("Deep color", Color) = (0.07, 0.20, 0.30, 1)
-        _Absorption ("Depth absorption (1/m)", Float) = 0.9
-        _ShallowAlpha ("Alpha at the shore", Range(0, 1)) = 0.35
-        _EdgeSoftness ("Shore edge softness (m)", Float) = 0.12
+        _NormalMap ("Wave normals + foam noise (A)", 2D) = "bump" {}
+        _ShallowColor ("Shallow color", Color) = (0.32, 0.80, 0.76, 1)
+        _DeepColor ("Deep color", Color) = (0.05, 0.34, 0.52, 1)
+        _Absorption ("Depth absorption (1/m)", Float) = 0.55
+        _ShallowAlpha ("Alpha at the shore", Range(0, 1)) = 0.45
+        _EdgeSoftness ("Shore edge softness (m)", Float) = 0.06
+
         _WaveScale ("Wave size (m)", Float) = 9
-        _WaveStrength ("Wave strength", Range(0, 2)) = 0.6
+        _WaveStrength ("Wave strength", Range(0, 2)) = 0.55
         _FlowCycle ("Flow cycle (s)", Float) = 2.5
         _WindSpeed ("Wind waves speed (m/s)", Float) = 0.25
+
+        _FoamColor ("Foam color", Color) = (0.95, 0.98, 1, 1)
+        _FoamDepth ("Shore foam depth (m)", Float) = 0.35
+        _FoamScale ("Foam noise size (m)", Float) = 3
+        _ShoreWavePeriod ("Shore wave period (s)", Float) = 4
+        _ShoreWaveReach ("Shore wave reach (m of depth)", Float) = 0.05
+
+        _SunGloss ("Sun highlight sharpness", Float) = 180
+        _SunStrength ("Sun highlight strength", Float) = 1.4
+        _SkyReflection ("Sky reflection", Range(0, 1)) = 0.5
     }
 
     SubShader
@@ -61,13 +75,22 @@ Shader "Osada/Water"
                 half _WaveStrength;
                 float _FlowCycle;
                 float _WindSpeed;
+                half4 _FoamColor;
+                float _FoamDepth;
+                float _FoamScale;
+                float _ShoreWavePeriod;
+                float _ShoreWaveReach;
+                float _SunGloss;
+                half _SunStrength;
+                half _SkyReflection;
             CBUFFER_END
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
-                float2 flow : TEXCOORD0; // nurt w m/s (X, Z świata)
-                half4 color : COLOR;     // r: jasność (za granicą mapy przyciemniona), a: 0 na brzegu siatki, 1 w wodzie
+                float2 flow : TEXCOORD0;   // nurt w m/s (X, Z świata)
+                float2 extra : TEXCOORD1;  // x: bystrze 0..1
+                half4 color : COLOR;       // r: jasność, g: piana przy brzegu, a: krycie przy brzegu siatki
             };
 
             struct Varyings
@@ -77,7 +100,8 @@ Shader "Osada/Water"
                 float2 flow : TEXCOORD1;
                 float4 screenPos : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
-                half2 shade : TEXCOORD4; // x: jasność, y: krycie przy brzegu siatki
+                half4 color : TEXCOORD4;
+                half rapids : TEXCOORD5;
             };
 
             Varyings Vert(Attributes input)
@@ -89,56 +113,98 @@ Shader "Osada/Water"
                 o.flow = input.flow;
                 o.screenPos = ComputeScreenPos(p.positionCS);
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
-                o.shade = input.color.ra;
+                o.color = input.color;
+                o.rapids = input.extra.x;
                 return o;
             }
 
-            // Normalna z tekstury: zapisana jako (n * 0.5 + 0.5) w RGB, oś Z w górę tekstury.
+            // Próbka tekstury fal: xy normalnej (z = 1 dopisujemy później) i szum piany w alfie.
             half3 SampleWave(float2 uv)
             {
-                half3 n = SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, uv).rgb * 2 - 1;
-                return n;
+                half4 t = SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, uv);
+                return half3(t.rg * 2 - 1, t.a);
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 xz = input.positionWS.xz;
+                float2 flow = input.flow;
 
-                // Dwie fazy fal płynących z nurtem; każda „przeskakuje” wtedy, gdy jej waga jest zerowa.
+                // --- Fale płynące z nurtem: dwie fazy, każda przeskakuje, gdy jej waga jest zerowa.
                 float t = _Time.y / _FlowCycle;
                 float phaseA = frac(t), phaseB = frac(t + 0.5);
-                float2 shift = input.flow * _FlowCycle / _WaveScale;
-                float2 uv = xz / _WaveScale;
-                half3 nA = SampleWave(uv - shift * phaseA);
-                half3 nB = SampleWave(uv - shift * phaseB + float2(0.37, 0.71));
                 half wA = 1 - abs(1 - 2 * phaseA);
-                half3 nFlow = nA * wA + nB * (1 - wA);
+                float2 shiftA = flow * _FlowCycle * phaseA, shiftB = flow * _FlowCycle * phaseB;
+                half3 wa = SampleWave((xz - shiftA) / _WaveScale);
+                half3 wb = SampleWave((xz - shiftB) / _WaveScale + float2(0.37, 0.71));
+                half2 nFlow = wa.xy * wA + wb.xy * (1 - wA);
 
-                // Wolne fale od wiatru (także na stojącej wodzie), w innej skali, żeby nie było widać powtórzeń.
+                // Wolne fale od wiatru, także na stojącej wodzie.
                 float2 wind = float2(0.8, 0.6) * _WindSpeed * _Time.y;
-                half3 nWind = SampleWave(xz / (_WaveScale * 2.7) + wind / (_WaveScale * 2.7) + float2(0.5, 0.2));
+                half3 ww = SampleWave((xz + wind) / (_WaveScale * 2.7) + float2(0.5, 0.2));
+                half speed = length(flow);
+                half2 nxy = (nFlow * (1 + speed * 0.5) + ww.xy * 0.6) * _WaveStrength;
+                half3 normalWS = normalize(half3(nxy.x, 1, nxy.y));
 
-                half3 n = half3(nFlow.xy + nWind.xy * 0.6, 1);
-                n.xy *= _WaveStrength;
-                half3 normalWS = normalize(half3(n.x, n.z, n.y));
+                // Szum piany płynie z wodą (osobna skala, żeby nie pokrywał się z falami).
+                half fa = SampleWave((xz - shiftA) / _FoamScale + float2(0.13, 0.29)).z;
+                half fb = SampleWave((xz - shiftB) / _FoamScale + float2(0.61, 0.07)).z;
+                half foamNoise = fa * wA + fb * (1 - wA);
 
-                // Grubość wody wzdłuż promienia widzenia.
+                // --- Ile wody jest pod lustrem.
+                float3 toSurface = input.positionWS - _WorldSpaceCameraPos;
+                float3 rayDir = normalize(toSurface);
                 float2 screenUV = input.screenPos.xy / input.screenPos.w;
-                float sceneDepth = LinearEyeDepth(SampleSceneDepth(screenUV), _ZBufferParams);
-                float thickness = max(0, sceneDepth - input.screenPos.w);
+                float sceneEye = LinearEyeDepth(SampleSceneDepth(screenUV), _ZBufferParams);
+                float eyeDiff = max(0, sceneEye - input.screenPos.w);
+                float camForward = max(0.05, dot(rayDir, -UNITY_MATRIX_V[2].xyz));
+                float rayDepth = eyeDiff / camForward;           // wzdłuż promienia
+                float depth = rayDepth * abs(rayDir.y);           // w pionie
 
-                half deep = 1 - exp(-thickness * _Absorption);
+                // --- Fale przy brzegu: woda podchodzi i się cofa, z lekkim przesunięciem wzdłuż brzegu.
+                half surge = 0.5 + 0.5 * sin(_Time.y * 6.2832 / _ShoreWavePeriod + foamNoise * 2.5);
+                float shoreDepth = depth - _ShoreWaveReach * (1 - surge);
+
+                // --- Kolor wody: od turkusu przy brzegu do ciemnego błękitu w nurcie.
+                half deep = 1 - exp(-rayDepth * _Absorption);
                 half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, deep);
-                half alpha = lerp(_ShallowAlpha, 1, deep);
-                alpha *= saturate(thickness / _EdgeSoftness); // miękki brzeg zamiast ostrej krawędzi
-                alpha *= saturate(input.shade.y * 2);         // brzeg siatki gaśnie, bez kanciastych schodków
+                half alpha = lerp(_ShallowAlpha, 0.96, deep);
 
-                // Oświetlenie: tylko rozproszone (bez połysku), z cieniami.
+                // --- Światło: rozproszone z cieniami.
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 Light light = GetMainLight(shadowCoord);
+                half shadow = light.shadowAttenuation;
                 half ndotl = saturate(dot(normalWS, light.direction));
-                half3 lit = SampleSH(normalWS) + light.color * ndotl * light.shadowAttenuation;
-                color *= lit * input.shade.x;
+                color *= SampleSH(half3(0, 1, 0)) * 0.6 + light.color * (0.45 + 0.55 * ndotl * shadow);
+
+                // --- Odbicie nieba: mocniejsze, gdy patrzymy pod małym kątem.
+                half3 viewWS = -rayDir;
+                half fresnel = pow(1 - saturate(dot(normalWS, viewWS)), 4);
+                half3 sky = GlossyEnvironmentReflection(reflect(rayDir, normalWS), 0.08h, 1.0h);
+                color = lerp(color, sky, fresnel * _SkyReflection);
+                alpha = max(alpha, fresnel * _SkyReflection);
+
+                // --- Piana: pasek przy brzegu (idzie za falą) i spieniona woda na bystrzach.
+                half shore = 1 - saturate(shoreDepth / _FoamDepth);
+                half shoreFoam = saturate((shore * shore * 1.4 * input.color.g - foamNoise) * 7);
+                half rapidsFoam = saturate((input.rapids * 1.05 - foamNoise) * 5);
+                half foam = max(shoreFoam, rapidsFoam);
+                half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.5 + light.color * (0.5 + 0.5 * shadow));
+                color = lerp(color, foamLit, foam);
+                alpha = lerp(alpha, 1, foam);
+
+                // --- Błyski słońca na falach (nie na pianie i nie w cieniu).
+                half3 h = normalize(light.direction + viewWS);
+                half nh = saturate(dot(normalWS, h));
+                half spec = pow(nh, _SunGloss) * _SunStrength;
+                spec += pow(nh, _SunGloss * 6) * _SunStrength * 2; // drobne iskry
+                color += light.color * spec * shadow * (1 - foam);
+                alpha = saturate(alpha + spec * shadow);
+
+                // Jasność (za granicą mapy ciemniej) i miękki, ruchomy brzeg.
+                color *= input.color.r;
+                alpha *= saturate(shoreDepth / _EdgeSoftness);
+                alpha *= saturate(input.color.a * 2);
 
                 color = MixFog(color, input.fogFactor);
                 return half4(color, alpha);
