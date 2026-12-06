@@ -1,0 +1,145 @@
+// Przepis na jedną mapę: wylosowany układ gór, rzek, lasów i bagien.
+// Najpierw losujemy przepis (gdzie co ma być), a potem MapGenerator buduje z niego teren.
+// Pozycje gór i rzek są względne: 0..1 to od jednego brzegu mapy do drugiego.
+using System;
+using System.Collections.Generic;
+using Osada.Simulation.Core;
+
+namespace Osada.Simulation.Map
+{
+    // Pasmo górskie w środku mapy: odcinek od A do B z pogórzem dookoła.
+    public sealed class MountainRange
+    {
+        public Vec2 A, B;
+        public float Width;     // względna szerokość rdzenia pasma
+        public float Strength;  // jak wysokie są góry
+    }
+
+    // Pojedynczy masyw górski: okrągła grupa gór.
+    public sealed class Massif
+    {
+        public Vec2 Center;
+        public float Radius;
+        public float Strength;
+    }
+
+    public sealed class RiverRecipe
+    {
+        public Vec2 From;
+        public Vec2 To;
+        public bool JoinsMainRiver;  // dopływ: kończy się w pierwszej (głównej) rzece
+        public float HalfWidthMeters;
+        public float Meander;        // jak bardzo rzeka się wije
+        public int Fords;            // liczba brodów
+    }
+
+    public sealed class MapRecipe
+    {
+        // Góry na brzegach: [0] północ, [1] wschód, [2] południe, [3] zachód.
+        public readonly bool[] EdgeMountains = new bool[4];
+        public float EdgeWidth, EdgeStrength;
+
+        public readonly List<MountainRange> Ranges = new List<MountainRange>();
+        public readonly List<Massif> Massifs = new List<Massif>();
+        public readonly List<RiverRecipe> Rivers = new List<RiverRecipe>();
+
+        public float InnerRidges;     // pojedyncze grzbiety wśród wzgórz
+        public float HillAmplitude;   // jak bardzo pofałdowany jest teren
+        public float HillFrequency;   // jak gęsto są wzgórza
+        public int Streams;           // ile potoków
+        public float SwampThreshold;  // im niżej, tym więcej bagien
+        public float SwampNearRiverMeters;
+        public float ForestThreshold; // im niżej, tym więcej lasu
+        public float ForestFrequency; // jak duże są skupiska lasu
+
+        public static MapRecipe CreateRandom(MapRandom r)
+        {
+            var p = new MapRecipe();
+
+            // Góry na brzegach w około 2 na 3 gry: na jednym (ok. 52%) albo dwóch (ok. 13%) brzegach.
+            int edgeCount = r.NextFloat() < 0.35f ? 0 : r.NextFloat() < 0.8f ? 1 : 2;
+            for (int k = 0; k < edgeCount; k++)
+                p.EdgeMountains[r.Next(4)] = true;
+
+            // Rzeki: 1 (30%), 2 (56%) albo 3 (14%). Pierwsza płynie przez całą mapę.
+            int riverCount = r.NextFloat() < 0.3f ? 1 : r.NextFloat() < 0.8f ? 2 : 3;
+            int side0 = r.Next(4);
+            int side1 = r.NextFloat() < 0.7f ? (side0 + 2) % 4 : (side0 + 1 + 2 * r.Next(2)) % 4;
+            p.Rivers.Add(new RiverRecipe
+            {
+                From = SidePoint(side0, r),
+                To = SidePoint(side1, r),
+                HalfWidthMeters = r.Range(7f, 12f),
+                Meander = r.Range(0.05f, 0.13f),
+                Fords = 2 + r.Next(3)
+            });
+            for (int k = 1; k < riverCount; k++)
+            {
+                int side = r.Next(4);
+                bool joins = r.NextFloat() < 0.7f;
+                p.Rivers.Add(new RiverRecipe
+                {
+                    From = SidePoint(side, r),
+                    To = joins ? default : SidePoint((side + 2) % 4, r),
+                    JoinsMainRiver = joins,
+                    HalfWidthMeters = r.Range(5f, 8f),
+                    Meander = r.Range(0.04f, 0.12f),
+                    Fords = 1 + r.Next(3)
+                });
+            }
+
+            // Pasma górskie w środku: 1–3, losowe miejsce, kierunek i długość.
+            int rangeCount = 1 + r.Next(3);
+            for (int k = 0; k < rangeCount; k++)
+            {
+                float cx = r.Range(0.2f, 0.8f), cy = r.Range(0.2f, 0.8f);
+                float angle = r.NextFloat() * MathF.PI, length = r.Range(0.15f, 0.45f);
+                var half = new Vec2(MathF.Cos(angle) * length / 2, MathF.Sin(angle) * length / 2);
+                p.Ranges.Add(new MountainRange
+                {
+                    A = new Vec2(cx, cy) - half,
+                    B = new Vec2(cx, cy) + half,
+                    Width = r.Range(0.08f, 0.15f),
+                    Strength = r.Range(0.6f, 0.9f)
+                });
+            }
+
+            // Pojedyncze masywy: 0–2.
+            int massifCount = r.Next(3);
+            for (int k = 0; k < massifCount; k++)
+            {
+                p.Massifs.Add(new Massif
+                {
+                    Center = new Vec2(r.Range(0.15f, 0.85f), r.Range(0.15f, 0.85f)),
+                    Radius = r.Range(0.06f, 0.13f),
+                    Strength = r.Range(0.55f, 0.85f)
+                });
+            }
+
+            p.EdgeWidth = r.Range(0.12f, 0.2f);
+            p.EdgeStrength = r.Range(0.6f, 0.85f);
+            p.InnerRidges = r.Range(0.18f, 0.43f);
+            p.HillAmplitude = r.Range(0.6f, 0.85f);
+            p.HillFrequency = r.Range(3.8f, 5.3f);
+            p.Streams = 14 + r.Next(14);
+            p.SwampThreshold = r.Range(0.6f, 0.75f);
+            p.SwampNearRiverMeters = r.Range(25f, 75f);
+            p.ForestThreshold = r.Range(0.5f, 0.57f);
+            p.ForestFrequency = r.Range(5f, 7f);
+            return p;
+        }
+
+        // Losowy punkt na danym brzegu mapy, z dala od narożników.
+        static Vec2 SidePoint(int side, MapRandom r)
+        {
+            float a = r.Range(0.2f, 0.8f);
+            switch (side)
+            {
+                case 0: return new Vec2(a, 1);  // północ
+                case 1: return new Vec2(1, a);  // wschód
+                case 2: return new Vec2(a, 0);  // południe
+                default: return new Vec2(0, a); // zachód
+            }
+        }
+    }
+}

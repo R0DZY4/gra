@@ -1,0 +1,94 @@
+// Gotowa mapa: wszystko, co generator ustalił o terenie.
+// Mapa to siatka 1024×1024 komórek po 1 m (razem około 1×1 km). Komórka (x, z) leży na pozycji
+// od x do x+1 metra na osi X i od z do z+1 metra na osi Z (w Unity: X to wschód, Z to północ).
+// Ta siatka służy tylko do opisu terenu i szukania ścieżek. Budynki i drogi nie będą do niej przyciągane.
+using System;
+using System.Collections.Generic;
+using Osada.Simulation.Core;
+
+namespace Osada.Simulation.Map
+{
+    public enum TerrainType : byte
+    {
+        Meadow,        // łąka
+        Hill,          // wzgórze
+        Mountain,      // góry, nie do przejścia
+        Peak,          // śnieżny szczyt, nie do przejścia
+        DeepWater,     // głęboka woda w rzece, potrzebny most
+        ShallowWater,  // płycizna lub bród, przejście ze spowolnieniem
+        Stream,        // potok
+        Swamp          // bagno
+    }
+
+    // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).
+    public struct TreeData
+    {
+        public float X, Z, Size;
+    }
+
+    // Przebieg rzeki jako łamana, w metrach. Przyda się później do stawiania mostów.
+    public sealed class RiverPath
+    {
+        public readonly List<Vec2> Points = new List<Vec2>();
+        public readonly List<float> FordPositions = new List<float>(); // 0..1 wzdłuż rzeki
+        public bool JoinsMainRiver;
+    }
+
+    public sealed class MapData
+    {
+        public const int Resolution = 1024;
+        public const float CellSize = 1f;
+        public const float SizeMeters = Resolution * CellSize;
+
+        public MapData(int seed, int attempt, MapRecipe recipe)
+        {
+            Seed = seed;
+            Attempt = attempt;
+            Recipe = recipe;
+        }
+
+        // Ziarno podane przy nowej grze i numer próby, w której mapa przeszła sprawdzenie grywalności.
+        public int Seed { get; }
+        public int Attempt { get; }
+        public MapRecipe Recipe { get; }
+
+        public readonly float[] Heights = new float[Resolution * Resolution];      // wysokość w metrach
+        public readonly TerrainType[] Types = new TerrainType[Resolution * Resolution];
+        public readonly float[] WaterDepth = new float[Resolution * Resolution];   // głębokość wody w metrach
+        public readonly byte[] Forest = new byte[Resolution * Resolution];         // 0 brak, 1 skraj lasu, 2 gęsty las
+        public readonly List<TreeData> Trees = new List<TreeData>();
+        public readonly List<RiverPath> Rivers = new List<RiverPath>();
+
+        // Poziom wody w rzekach, w metrach. Wszystkie rzeki płyną w dolinach na tej samej wysokości.
+        public float WaterLevel { get; internal set; }
+        public float MaxHeight { get; internal set; }
+
+        // Miejsce startu osadników (środek łąki przy lesie i wodzie).
+        public Vec2 StartPosition { get; internal set; }
+
+        public MovementCostGrid Costs { get; internal set; }
+        public MapValidation Validation { get; internal set; }
+
+        public static int Index(int x, int z) => z * Resolution + x;
+        public static bool InBounds(int x, int z) => x >= 0 && z >= 0 && x < Resolution && z < Resolution;
+
+        public TerrainType TypeAt(float x, float z) => Types[Index(ClampCell(x), ClampCell(z))];
+
+        // Wysokość terenu w dowolnym punkcie (w metrach), płynnie między środkami komórek.
+        public float HeightAt(float x, float z)
+        {
+            float fx = x / CellSize - 0.5f, fz = z / CellSize - 0.5f;
+            int x0 = (int)MathF.Floor(fx), z0 = (int)MathF.Floor(fz);
+            float tx = fx - x0, tz = fz - z0;
+            float h00 = Heights[Index(Clamp(x0), Clamp(z0))];
+            float h10 = Heights[Index(Clamp(x0 + 1), Clamp(z0))];
+            float h01 = Heights[Index(Clamp(x0), Clamp(z0 + 1))];
+            float h11 = Heights[Index(Clamp(x0 + 1), Clamp(z0 + 1))];
+            float a = h00 + (h10 - h00) * tx, b = h01 + (h11 - h01) * tx;
+            return a + (b - a) * tz;
+        }
+
+        static int Clamp(int c) => c < 0 ? 0 : c >= Resolution ? Resolution - 1 : c;
+        static int ClampCell(float meters) => Clamp((int)MathF.Floor(meters / CellSize));
+    }
+}

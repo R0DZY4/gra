@@ -1,0 +1,72 @@
+# Dziennik projektu „Osada”
+
+Po każdym etapie: co dodano, jak to działa prostymi słowami, gdzie to jest i co można zmienić.
+
+---
+
+## 2026-12-06 · Etap 0 (fundament) i etap 1 (mapa gry)
+
+### Co dodano
+- **Podział na dwie warstwy** (sekcja 5.1 dokumentu projektu):
+  - `Assets/Scripts/Simulation` (assembly `Osada.Simulation`): czysty C#, bez obiektów Unity. Tu żyje stan gry.
+  - `Assets/Scripts/View` (assembly `Osada.View`): Unity, czyli kamera, teren, drzewa i pasek informacji.
+- **Zegar gry ze stałym krokiem**: 10 kroków na sekundę czasu gry, prędkości pauza/×1/×2/×4. Doba trwa 2 minuty, pora roku 6 dni.
+- **Generator losowej mapy-pogórza** 1024×1024 m według sekcji 5.2: wzgórza, góry (pasma w środku, masywy, czasem brzegi), rzeki z głęboką wodą i brodami, potoki, bagna, łąki, las z pojedynczych drzew.
+- **Sprawdzenie grywalności**: start na łące przy lesie i wodzie, z dostępem do większości mapy, rzeki z dala od brzegów, góry najwyżej na 1/4 mapy.
+- **Niewidoczna siatka kosztów ruchu** (1 komórka = 1 m) z podglądem pod klawiszem M.
+- **Scena `Assets/Scenes/Game.unity`** z kamerą strategiczną i tymczasowym paskiem informacji.
+- **12 testów** (Window → General → Test Runner → EditMode), wszystkie przechodzą.
+
+### Jak to działa
+1. Przy starcie gra losuje **ziarno** (liczbę od 1 do 999 999). Z ziarna powstaje cała mapa. To samo ziarno zawsze daje tę samą mapę.
+2. Najpierw losuje się **przepis**: ile rzek i skąd płyną, gdzie są pasma i masywy, czy są góry na brzegach (`MapRecipe.cs`).
+3. Z przepisu powstaje **wysokość terenu**. Pofałdowane wzgórza to szum, a do nich dochodzą góry (`MapGenerator.cs`).
+4. **Rzeki** to wijące się krzywe, które żłobią w terenie doliny. W nurcie woda jest głęboka, a przy brzegach i w brodach płytka. Szersze odcinki są płytsze.
+5. **Potoki** startują na zboczach i spływają w dół, aż trafią na rzekę. Jeśli utkną w dołku, powstaje tam małe bagienko.
+6. **Bagna** powstają w nizinach przy rzekach, a **las** w skupiskach. Las jest gęsty w środku i rzadszy na skraju.
+7. **Sprawdzenie** (`MapValidator.cs`): jeśli mapa nie spełnia zasad, generator bierze kolejną próbę z tego samego ziarna. W testach na 30 ziarnach żadne nie zawiodło, średnio 1,5 s na mapę.
+8. Widok rysuje z tego teren Unity w kolorach rodzajów terenu („greybox”), półprzezroczystą wodę i drzewa jako proste stożki, rysowane hurtowo (`MapView.cs`).
+
+### Jak sprawdzić w Unity
+Otwórz scenę `Assets/Scenes/Game.unity` i naciśnij Play.
+
+| Klawisz | Działanie |
+|---|---|
+| WASD / strzałki | przesuwanie kamery (Shift: szybciej) |
+| Q / E, środkowy przycisk myszy | obrót kamery |
+| kółko myszy | przybliżanie i oddalanie |
+| Spacja | pauza |
+| 1 / 2 / 3 | prędkość ×1 / ×2 / ×4 |
+| M | podgląd kosztów ruchu (zielony: szybko, czerwony: wolno, czarny: nie da się przejść) |
+| N | nowa losowa mapa |
+
+Na środku łąki stoi szary słup. To miejsce startu osadników, tymczasowe do etapu 3.
+Żeby zagrać na konkretnej mapie: w obiekcie `Game` wyłącz `Use Random Seed` i wpisz `Seed`.
+
+### Gdzie co jest
+| Plik | Za co odpowiada |
+|---|---|
+| `Simulation/Core/GameClock.cs` | zegar i kalendarz |
+| `Simulation/Core/GameSimulation.cs` | cała symulacja, prędkości, stały krok |
+| `Simulation/Map/MapRecipe.cs` | losowanie układu mapy |
+| `Simulation/Map/MapGenerator.cs` | budowa terenu krok po kroku |
+| `Simulation/Map/MapValidator.cs` | zasady grywalności, wybór startu |
+| `Simulation/Map/MovementCostGrid.cs` | koszty ruchu po terenie |
+| `Simulation/Map/Noise.cs`, `MapRandom.cs` | szum i liczby losowe z ziarna |
+| `View/GameBootstrap.cs` | start gry, klawisze, pasek informacji |
+| `View/MapView.cs` | rysowanie terenu, wody i drzew |
+| `View/CameraController.cs` | kamera |
+| `View/UiText.cs` | wszystkie teksty interfejsu (po angielsku) |
+
+### Co można łatwo zmienić
+- Liczbę rzek, gór, potoków i gęstość lasu: `MapRecipe.CreateRandom`.
+- Wysokość gór (120 m na jednostkę) i progi rodzajów terenu: stałe na górze `MapGenerator.cs`.
+- Zasady grywalności (np. udział gór, odległość lasu i wody od startu): stałe na górze `MapValidator.cs`.
+- Szybkość chodzenia po terenach: `MovementCostGrid.CostFor`.
+- Długość doby i pory roku: `GameClock.cs`.
+
+### Znane braki i otwarte pytania
+- **Brzeg mapy** jest po prostu ucięty. Z boku widać „przekrój” gór i lustro wody pod spodem. Trzeba zdecydować, co ma być za brzegiem.
+- Pasek informacji to tymczasowy greybox (IMGUI). Prawdziwy interfejs powstanie później.
+- Pory roku jeszcze nie zmieniają mapy (śnieg, zamarzanie rzek). To etap 4.
+- Krawędzie rzek na kolorach terenu są lekko „schodkowe”, bo kolor jest co 1 m. To zniknie przy prawdziwej grafice.

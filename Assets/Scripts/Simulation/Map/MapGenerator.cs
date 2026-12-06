@@ -1,0 +1,476 @@
+// Generator losowej mapy-pogórza (sekcja 5.2 dokumentu, przepis ze szkicu krajobraz-v6.html).
+//
+// Kolejność budowy jednej mapy:
+//   1. losujemy przepis (gdzie góry, skąd i dokąd rzeki, ile potoków itd.),
+//   2. wysokość terenu: pofałdowane wzgórza + góry na brzegach + pasma + masywy,
+//   3. rzeki: wijące się krzywe, które żłobią doliny; głębokość decyduje o głębokiej wodzie i brodach,
+//   4. rodzaj terenu z wysokości: łąka, wzgórze, góry, szczyt,
+//   5. potoki spływają w dół do rzek, a jeśli utkną w dołku, tworzą tam bagienko,
+//   6. bagna przy rzekach i w nizinach,
+//   7. las w skupiskach, potem pojedyncze drzewa,
+//   8. sprawdzenie grywalności (MapValidator). Jeśli mapa nie przejdzie, losujemy kolejną próbę.
+//
+// Wszystko zależy tylko od ziarna, więc to samo ziarno zawsze daje tę samą mapę.
+// Wewnątrz generatora wysokość jest „względna” (0 to dno doliny, ok. 1 to szczyty).
+// Na końcu zamieniamy ją na metry.
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Osada.Simulation.Core;
+
+namespace Osada.Simulation.Map
+{
+    public static class MapGenerator
+    {
+        const int MaxAttempts = 20;
+        const int N = MapData.Resolution;
+
+        // [propozycja Claude] Skala wysokości: wysokość względna 1.0 to 120 m.
+        public const float HeightScale = 120f;
+
+        // Wysokości względne (z przepisu w szkicu).
+        const float WaterLevelN = 0.08f;   // poziom wody w rzekach
+        const float LandMinN = 0.09f;      // ląd zawsze trochę nad wodą
+        const float HillN = 0.3f;          // od tej wysokości: wzgórze
+        const float MountainN = 0.58f;     // od tej: góry (nie do przejścia)
+        const float PeakN = 0.92f;         // od tej: śnieżny szczyt
+
+        const float ValleyFalloffMeters = 60f;  // jak szeroko rzeka obniża teren wokół siebie
+        const float StreamRadiusMeters = 1.6f;  // potok ma ok. 3 m szerokości
+        const float SinkSwampRadiusMeters = 20f;
+        const int StreamCell = 4;               // potoki szukają drogi w dół na siatce co 4 m
+
+        // Buduje mapę z ziarna. Próbuje kolejnych wariantów, aż któryś przejdzie sprawdzenie grywalności.
+        public static MapData Generate(int seed)
+        {
+            MapData map = null;
+            for (int attempt = 0; attempt < MaxAttempts; attempt++)
+            {
+                map = GenerateAttempt(seed, attempt);
+                if (map.Validation.Passed)
+                    return map;
+            }
+            return map; // żadna próba nie przeszła: zwracamy ostatnią, widok pokaże ostrzeżenie
+        }
+
+        public static MapData GenerateAttempt(int seed, int attempt)
+        {
+            var r = new MapRandom(Noise.Hash(seed, attempt, 7919));
+            int s = (int)(r.NextUInt() % 100000); // ziarno szumu
+            var recipe = MapRecipe.CreateRandom(r);
+            var map = new MapData(seed, attempt, recipe);
+
+            var h = new float[N * N];          // wysokość względna
+            var riverDepth = new float[N * N]; // względna głębokość rzeki (0..1)
+            var isRiver = new bool[N * N];
+            var riverDist = new float[N * N];  // odległość do najbliższej rzeki w metrach
+            Array.Fill(riverDist, float.MaxValue);
+
+            BuildHeights(recipe, s, h);
+            BuildRivers(map, recipe, r, s, h, riverDepth, isRiver, riverDist);
+            ClassifyTerrain(map.Types, h, riverDepth, isRiver);
+            BuildStreams(map.Types, h, recipe, r);
+            BuildSwamps(map.Types, h, riverDist, recipe, s);
+            BuildForest(map.Forest, map.Types, h, recipe, s);
+            ConvertToMeters(map, h, riverDepth, isRiver);
+            PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
+
+            map.Costs = new MovementCostGrid(map);
+            map.Validation = MapValidator.Validate(map, new MapRandom(Noise.Hash(seed, attempt, 31337)));
+            return map;
+        }
+
+        // --- 2. Wysokość terenu ---------------------------------------------------------------
+
+        static void BuildHeights(MapRecipe p, int s, float[] h)
+        {
+            Parallel.For(0, N, z =>
+            {
+                for (int x = 0; x < N; x++)
+                {
+                    float u = (x + 0.5f) / N, v = (z + 0.5f) / N;
+
+                    // Pofałdowane wzgórza.
+                    float hgt = 0.18f + p.HillAmplitude * (Noise.WarpedFbm(u * p.HillFrequency, v * p.HillFrequency, s) - 0.35f);
+
+                    // Góry na brzegach. Odległości od brzegów: północ, wschód, południe, zachód.
+                    float edgeMask = 0;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        if (!p.EdgeMountains[k])
+                            continue;
+                        float d = k == 0 ? 1 - v : k == 1 ? 1 - u : k == 2 ? v : u;
+                        float jag = (Noise.Fbm(u * 6 + k * 3, v * 6, s + 50) - 0.5f) * 0.12f;
+                        edgeMask = MathF.Max(edgeMask, Noise.SmoothStep(p.EdgeWidth + jag, 0, d));
+                    }
+                    float ridges = Noise.Ridged(u * 3.2f, v * 3.2f, s + 90);
+                    hgt += edgeMask * p.EdgeStrength * (0.55f + 0.6f * ridges);
+
+                    // Pojedyncze grzbiety wśród wzgórz.
+                    hgt += p.InnerRidges * Noise.SmoothStep(0.55f, 0.85f, ridges)
+                           * Noise.SmoothStep(0.45f, 0.7f, Noise.Fbm(u * 2, v * 2, s + 33)) * 2.2f;
+
+                    // Pasma górskie w środku mapy.
+                    if (p.Ranges.Count > 0)
+                    {
+                        float jag = (Noise.Fbm(u * 7, v * 7, s + 60) - 0.5f) * 0.07f;
+                        float crest = 0.5f + 0.7f * Noise.Ridged(u * 5, v * 5, s + 95);
+                        foreach (var range in p.Ranges)
+                        {
+                            float vx = range.B.X - range.A.X, vy = range.B.Y - range.A.Y;
+                            float t = ((u - range.A.X) * vx + (v - range.A.Y) * vy) / (vx * vx + vy * vy);
+                            t = Clamp01(t);
+                            float dx = u - (range.A.X + vx * t), dy = v - (range.A.Y + vy * t);
+                            float d = MathF.Sqrt(dx * dx + dy * dy);
+                            float taper = 0.55f + 0.45f * MathF.Sin(MathF.PI * t); // pasmo niższe na końcach
+                            float core = Noise.SmoothStep(range.Width * taper + jag, 0, d);
+                            float foot = Noise.SmoothStep(range.Width * taper * 2.2f + jag, 0, d); // pogórze dookoła
+                            hgt += (core * 0.75f + foot * 0.25f) * range.Strength * crest;
+                        }
+                    }
+
+                    // Pojedyncze masywy.
+                    if (p.Massifs.Count > 0)
+                    {
+                        float jag = (Noise.Fbm(u * 8, v * 8, s + 65) - 0.5f) * 0.05f;
+                        float crest = 0.55f + 0.6f * Noise.Ridged(u * 6, v * 6, s + 97);
+                        foreach (var m in p.Massifs)
+                        {
+                            float dx = u - m.Center.X, dy = v - m.Center.Y;
+                            float d = MathF.Sqrt(dx * dx + dy * dy);
+                            hgt += (Noise.SmoothStep(m.Radius + jag, 0, d) * 0.75f
+                                    + Noise.SmoothStep(m.Radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest;
+                        }
+                    }
+
+                    h[MapData.Index(x, z)] = hgt;
+                }
+            });
+        }
+
+        // --- 3. Rzeki --------------------------------------------------------------------------
+
+        static void BuildRivers(MapData map, MapRecipe p, MapRandom r, int s,
+                                float[] h, float[] riverDepth, bool[] isRiver, float[] riverDist)
+        {
+            foreach (var rr in p.Rivers)
+            {
+                Vec2 to = rr.To;
+                if (rr.JoinsMainRiver)
+                {
+                    // Dopływ kończy się w głównej rzece, mniej więcej w połowie jej biegu.
+                    var main = map.Rivers[0].Points;
+                    to = main[(int)(main.Count * 0.55f)] * (1f / MapData.SizeMeters);
+                }
+
+                var path = BuildRiverPath(rr, rr.From, to, r, s + map.Rivers.Count * 17);
+                for (int f = 0; f < rr.Fords; f++)
+                    path.FordPositions.Add(r.Range(0.15f, 0.85f));
+                map.Rivers.Add(path);
+
+                CarveRiver(path, rr, s, h, riverDepth, isRiver, riverDist);
+            }
+        }
+
+        // Krzywa rzeki: prosta od źródła do ujścia, wygięta falą i szumem (meandry).
+        static RiverPath BuildRiverPath(RiverRecipe rr, Vec2 from, Vec2 to, MapRandom r, int s)
+        {
+            const int n = 60;
+            var path = new RiverPath { JoinsMainRiver = rr.JoinsMainRiver };
+            var dir = to - from;
+            float len = dir.Length;
+            var normal = new Vec2(-dir.Y / len, dir.X / len);
+            float phase = r.NextFloat() * 10, waves = 2 + r.NextFloat() * 2.5f;
+            for (int i = 0; i <= n; i++)
+            {
+                float t = i / (float)n;
+                float envelope = MathF.Sin(MathF.PI * t); // na brzegach mapy rzeka się nie wygina
+                float off = rr.Meander * envelope *
+                            (MathF.Sin(t * waves * MathF.PI + phase) * 0.6f + (Noise.Fbm(t * 4, 0.5f, s) * 2 - 1) * 0.9f);
+                var point = from + dir * t + normal * off;
+                path.Points.Add(point * MapData.SizeMeters);
+            }
+            return path;
+        }
+
+        static void CarveRiver(RiverPath path, RiverRecipe rr, int s,
+                               float[] h, float[] riverDepth, bool[] isRiver, float[] riverDist)
+        {
+            // Najpierw dla każdej komórki w pobliżu: odległość od rzeki i miejsce wzdłuż rzeki (0..1).
+            var dist = new float[N * N];
+            var along = new float[N * N];
+            Array.Fill(dist, float.MaxValue);
+            float reach = rr.HalfWidthMeters * 1.5f + ValleyFalloffMeters + 4;
+            int segments = path.Points.Count - 1;
+            for (int i = 0; i < segments; i++)
+            {
+                Vec2 a = path.Points[i], b = path.Points[i + 1];
+                int x0 = ClampCell(MathF.Min(a.X, b.X) - reach), x1 = ClampCell(MathF.Max(a.X, b.X) + reach);
+                int z0 = ClampCell(MathF.Min(a.Y, b.Y) - reach), z1 = ClampCell(MathF.Max(a.Y, b.Y) + reach);
+                float vx = b.X - a.X, vy = b.Y - a.Y, vv = vx * vx + vy * vy;
+                for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float px = x + 0.5f, pz = z + 0.5f;
+                    float t = Clamp01(((px - a.X) * vx + (pz - a.Y) * vy) / vv);
+                    float dx = px - (a.X + vx * t), dz = pz - (a.Y + vy * t);
+                    float d = MathF.Sqrt(dx * dx + dz * dz);
+                    int idx = MapData.Index(x, z);
+                    if (d < dist[idx])
+                    {
+                        dist[idx] = d;
+                        along[idx] = (i + t) / segments;
+                    }
+                }
+            }
+
+            // Potem żłobimy dolinę i ustalamy głębokość wody.
+            Parallel.For(0, N, z =>
+            {
+                for (int x = 0; x < N; x++)
+                {
+                    int i = MapData.Index(x, z);
+                    float d = dist[i];
+                    if (d == float.MaxValue)
+                        continue;
+                    float bt = along[i];
+                    float halfWidth = rr.HalfWidthMeters * (0.65f + 0.8f * Noise.Fbm(bt * 5, 1.7f, s + 7));
+
+                    float valley = Noise.SmoothStep(halfWidth, halfWidth + ValleyFalloffMeters, d);
+                    h[i] = MathF.Min(h[i], WaterLevelN + (h[i] - 0.06f) * valley);
+                    if (d < riverDist[i])
+                        riverDist[i] = d;
+
+                    if (d < halfWidth)
+                    {
+                        float depth = 0.55f + 0.5f * Noise.Fbm(bt * 7, 3.1f, s + 11);
+                        depth *= MathF.Min(1, rr.HalfWidthMeters * 0.9f / halfWidth); // szersze odcinki są płytsze
+                        foreach (float ford in path.FordPositions)
+                        {
+                            float k = (bt - ford) / 0.025f;
+                            depth *= 1 - 0.8f * MathF.Exp(-k * k); // bród: tu rzeka jest płytka
+                        }
+                        depth *= 1 - d / halfWidth; // najgłębiej w nurcie, płycej przy brzegach
+                        if (depth > riverDepth[i])
+                            riverDepth[i] = depth;
+                        isRiver[i] = true;
+                    }
+                }
+            });
+        }
+
+        // --- 4. Rodzaj terenu ------------------------------------------------------------------
+
+        // Głęboka woda zaczyna się od tej względnej głębokości. Płytsza woda to płycizna lub bród.
+        const float DeepWaterThreshold = 0.3f;
+
+        static void ClassifyTerrain(TerrainType[] types, float[] h, float[] riverDepth, bool[] isRiver)
+        {
+            for (int i = 0; i < types.Length; i++)
+            {
+                if (isRiver[i])
+                    types[i] = riverDepth[i] > DeepWaterThreshold ? TerrainType.DeepWater : TerrainType.ShallowWater;
+                else
+                    types[i] = h[i] > PeakN ? TerrainType.Peak
+                             : h[i] > MountainN ? TerrainType.Mountain
+                             : h[i] > HillN ? TerrainType.Hill
+                             : TerrainType.Meadow;
+            }
+        }
+
+        // --- 5. Potoki -------------------------------------------------------------------------
+
+        static void BuildStreams(TerrainType[] types, float[] h, MapRecipe p, MapRandom r)
+        {
+            const int cn = N / StreamCell;
+            float CoarseHeight(int cx, int cz) => h[MapData.Index(cx * StreamCell + 2, cz * StreamCell + 2)];
+            var points = new List<Vec2>();
+
+            for (int k = 0; k < p.Streams; k++)
+            {
+                // Źródło: na wzgórzu lub zboczu góry.
+                int sx = 0, sz = 0;
+                for (int tries = 0; tries < 200; tries++)
+                {
+                    sx = r.Next(N);
+                    sz = r.Next(N);
+                    float sh = h[MapData.Index(sx, sz)];
+                    if (sh > 0.5f && sh < 0.85f)
+                        break;
+                }
+
+                int cx = sx / StreamCell, cz = sz / StreamCell;
+                bool endsInHollow = false;
+                points.Clear();
+                for (int step = 0; step < 2000; step++)
+                {
+                    var here = types[MapData.Index(cx * StreamCell + 2, cz * StreamCell + 2)];
+                    if (step > 2 && IsWater(here))
+                        break; // dopłynął do rzeki lub innego potoku
+                    points.Add(new Vec2(cx * StreamCell + 2.5f, cz * StreamCell + 2.5f));
+
+                    // Idziemy do najniższego sąsiada (z odrobiną losowości, żeby potok się wił).
+                    int bx = -1, bz = -1;
+                    float best = CoarseHeight(cx, cz);
+                    for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        if (dx == 0 && dz == 0)
+                            continue;
+                        int nx = cx + dx, nz = cz + dz;
+                        if (nx < 0 || nz < 0 || nx >= cn || nz >= cn)
+                            continue;
+                        float nh = CoarseHeight(nx, nz) + (r.NextFloat() - 0.5f) * 0.0015f;
+                        if (nh < best)
+                        {
+                            best = nh;
+                            bx = nx;
+                            bz = nz;
+                        }
+                    }
+                    if (bx < 0)
+                    {
+                        // Dołek bez odpływu. Na brzegu mapy potok po prostu wypływa poza mapę.
+                        endsInHollow = cx > 0 && cz > 0 && cx < cn - 1 && cz < cn - 1;
+                        break;
+                    }
+                    cx = bx;
+                    cz = bz;
+                }
+
+                for (int i = 0; i + 1 < points.Count; i++)
+                    StampSegment(points[i], points[i + 1], StreamRadiusMeters, types, t =>
+                        t != TerrainType.Peak && t != TerrainType.DeepWater && t != TerrainType.ShallowWater,
+                        TerrainType.Stream);
+
+                if (endsInHollow && points.Count > 0)
+                {
+                    var end = points[points.Count - 1];
+                    StampSegment(end, end, SinkSwampRadiusMeters, types, t =>
+                        t == TerrainType.Meadow || t == TerrainType.Hill, TerrainType.Swamp);
+                }
+            }
+        }
+
+        // Ustawia rodzaj terenu w pasie wokół odcinka a–b, tam gdzie pozwala warunek.
+        static void StampSegment(Vec2 a, Vec2 b, float radius, TerrainType[] types,
+                                 Func<TerrainType, bool> canReplace, TerrainType newType)
+        {
+            int x0 = ClampCell(MathF.Min(a.X, b.X) - radius), x1 = ClampCell(MathF.Max(a.X, b.X) + radius);
+            int z0 = ClampCell(MathF.Min(a.Y, b.Y) - radius), z1 = ClampCell(MathF.Max(a.Y, b.Y) + radius);
+            float vx = b.X - a.X, vy = b.Y - a.Y, vv = vx * vx + vy * vy;
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                float px = x + 0.5f, pz = z + 0.5f;
+                float t = vv > 0 ? Clamp01(((px - a.X) * vx + (pz - a.Y) * vy) / vv) : 0;
+                float dx = px - (a.X + vx * t), dz = pz - (a.Y + vy * t);
+                if (dx * dx + dz * dz > radius * radius)
+                    continue;
+                int i = MapData.Index(x, z);
+                if (canReplace(types[i]))
+                    types[i] = newType;
+            }
+        }
+
+        static bool IsWater(TerrainType t) =>
+            t == TerrainType.DeepWater || t == TerrainType.ShallowWater || t == TerrainType.Stream;
+
+        // --- 6. Bagna przy rzekach i w nizinach ------------------------------------------------
+
+        static void BuildSwamps(TerrainType[] types, float[] h, float[] riverDist, MapRecipe p, int s)
+        {
+            Parallel.For(0, N, z =>
+            {
+                for (int x = 0; x < N; x++)
+                {
+                    int i = MapData.Index(x, z);
+                    if (types[i] != TerrainType.Meadow && types[i] != TerrainType.Hill)
+                        continue;
+                    float m = Noise.Fbm((x + 0.5f) / N * 5, (z + 0.5f) / N * 5, s + 70);
+                    bool nearRiver = riverDist[i] < p.SwampNearRiverMeters + 60 * m;
+                    if (nearRiver && h[i] < 0.24f && m > p.SwampThreshold)
+                        types[i] = TerrainType.Swamp;
+                }
+            });
+        }
+
+        // --- 7. Las ----------------------------------------------------------------------------
+
+        static void BuildForest(byte[] forest, TerrainType[] types, float[] h, MapRecipe p, int s)
+        {
+            Parallel.For(0, N, z =>
+            {
+                for (int x = 0; x < N; x++)
+                {
+                    int i = MapData.Index(x, z);
+                    float f = Noise.WarpedFbm((x + 0.5f) / N * p.ForestFrequency, (z + 0.5f) / N * p.ForestFrequency, s + 120);
+                    var t = types[i];
+                    if ((t == TerrainType.Meadow || t == TerrainType.Hill) && f > p.ForestThreshold)
+                        forest[i] = f > p.ForestThreshold + 0.06f ? (byte)2 : (byte)1;
+                    else if (t == TerrainType.Mountain && f > p.ForestThreshold + 0.04f && h[i] < 0.66f)
+                        forest[i] = 1; // rzadkie drzewa u stóp gór
+                    else if (t == TerrainType.Swamp && f > p.ForestThreshold - 0.05f)
+                        forest[i] = 1; // rzadkie drzewa na bagnach
+                }
+            });
+        }
+
+        static void PlaceTrees(MapData map, MapRandom r)
+        {
+            // Las dzielimy na kwadraty 4×4 m. W każdym może stać jedno drzewo w losowym miejscu.
+            const int block = 4;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block;
+                float z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat();
+                float size = r.Range(0.8f, 1.3f);
+
+                int i = MapData.Index((int)x, (int)z);
+                byte f = map.Forest[i];
+                if (f == 0 || chance > (f == 2 ? 0.8f : 0.3f))
+                    continue;
+                var t = map.Types[i];
+                if (t == TerrainType.Peak || IsWater(t))
+                    continue;
+                map.Trees.Add(new TreeData { X = x, Z = z, Size = size });
+            }
+        }
+
+        // --- Wysokość w metrach ----------------------------------------------------------------
+
+        static void ConvertToMeters(MapData map, float[] h, float[] riverDepth, bool[] isRiver)
+        {
+            map.WaterLevel = WaterLevelN * HeightScale;
+            float maxHeight = 0;
+            for (int i = 0; i < h.Length; i++)
+            {
+                float meters;
+                if (isRiver[i])
+                {
+                    float depth = 0.3f + riverDepth[i] * 3.5f;
+                    map.WaterDepth[i] = depth;
+                    meters = map.WaterLevel - depth;
+                }
+                else
+                {
+                    meters = MathF.Max(h[i], LandMinN) * HeightScale;
+                    if (map.Types[i] == TerrainType.Stream)
+                    {
+                        meters -= 0.6f; // koryto potoku
+                        map.WaterDepth[i] = 0.3f;
+                    }
+                }
+                map.Heights[i] = meters;
+                if (meters > maxHeight)
+                    maxHeight = meters;
+            }
+            map.MaxHeight = maxHeight;
+        }
+
+        static float Clamp01(float t) => t < 0 ? 0 : t > 1 ? 1 : t;
+        static int ClampCell(float meters) => Math.Clamp((int)MathF.Floor(meters), 0, N - 1);
+    }
+}
