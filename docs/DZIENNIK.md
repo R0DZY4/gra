@@ -287,3 +287,33 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Zrzuty z gry: meandrująca rzeka, góry, okolica z drzewami do 1 km.
 
 **Do przemyślenia później:** żleby w górach mogłyby być wyraźniejsze, jeśli gracz będzie chciał bardziej poszarpanych gór.
+
+## 2026-12-07 · Sześć rodzajów ziemi i łęg nadrzeczny
+
+**Prośba gracza** (ustalona w innym czacie na szkicu 2D i przekazana tutaj):
+- zamiast jednej „łąki” sześć rodzajów ziemi rozpoznawalnych po kolorze podłoża: żyzna łąka, mokra łąka, sucha murawa, wrzosowisko, hala górska i piarg;
+- w lasach nowy wygląd: łęg nadrzeczny (wierzby, olchy) wzdłuż rzek;
+- rośliny na terenach otwartych gracz opisze osobno, więc ich nie dodawałem.
+
+**Co zrobiłem:**
+- **Rodzaj ziemi w symulacji:** każda komórka mapy ma zapisany rodzaj ziemi. Wynika z wysokości, nachylenia i odległości od wody, plus łagodnej plamy szumu. Kolejność sprawdzania jest jak w szkicu: piarg, hala, mokra łąka, wrzosowisko, sucha murawa, a reszta to żyzna łąka. W górach dochodzą skała i śnieg, w rzece dno.
+- **Odległość od wody** liczę dla całej mapy na kratkach 4 m (szybka metoda dwóch przejść). W okolicy za granicą liczę ją od rzek okolicy, więc rodzaje ziemi zgadzają się na brzegu mapy.
+- **Kolory:** każdy rodzaj ma własny odcień, stonowany do obecnego oświetlenia, ale wyraźnie inny:
+  - wrzosowisko jest brązowo-oliwkowe z plamkami fioletu;
+  - sucha murawa jest słomkowa;
+  - piarg jest beżowoszary, cieplejszy niż skała.
+- Wrzosowisko nie zmienia koloru z porą roku. Granice między rodzajami są lekko rozmyte (ok. 2 m), żeby nie było ostrych linii.
+- **Las** rośnie tylko na żyznej łące, mokrej łące i suchej murawie, a na halach zostały rzadkie drzewa u stóp gór. Na piargu, wrzosowisku, skale i w śniegu lasu nie ma.
+- **Łęg nadrzeczny:** nowy rodzaj drzewa w symulacji. Na mokrej łące rosną pasy wierzb (niskie, szerokie, srebrzystozielone) i olch (smukłe, ciemne). Różnią się tylko wyglądem.
+- Dokument projektu: tabela rodzajów ziemi, wiersz „Las”, a przy drwalu odrastanie lasu i leśniczy (na etap drwali, na razie nic z tego nie zbudowane).
+
+**Problem po drodze:** w okolicy za granicą śnieg wyszedł w kanciastych blokach, bo kolor zmieniał się skokowo na rzadkiej siatce. W górach skałę i śnieg nakładam teraz płynnie według nachylenia i wysokości.
+
+**Sprawdzone:**
+- 12 testów przechodzi, w tym nowy test rodzajów ziemi: żyzna łąka jest najczęstsza z łąk, las nie rośnie na piargu ani wrzosowisku, a łęg rośnie tylko na mokrej łące.
+- Na 4 mapach:
+  - żyzna łąka 31–43%, mokra łąka 3–5%, sucha murawa 17–23%, wrzosowisko 21–26%, hala 6–11%, piarg 1–4%;
+  - generowanie nadal trwa ok. 3,5 s.
+- Zrzuty z gry z góry i z bliska.
+
+**Do przemyślenia później:** proporcje rodzajów ziemi można łatwo przestawić (progi w `Ground.cs`), gdy gracz obejrzy je w grze.

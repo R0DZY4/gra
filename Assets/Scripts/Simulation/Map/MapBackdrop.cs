@@ -23,6 +23,7 @@ namespace Osada.Simulation.Map
             Heights = new float[samples * samples];
             Types = new TerrainType[samples * samples];
             Forest = new byte[samples * samples];
+            Ground = new GroundKind[samples * samples];
             WaterSurface = new float[samples * samples];
         }
 
@@ -35,6 +36,7 @@ namespace Osada.Simulation.Map
         public readonly float[] Heights;
         public readonly TerrainType[] Types;
         public readonly byte[] Forest;
+        public readonly GroundKind[] Ground;
         public readonly float[] WaterSurface;   // m, lustro wody tam, gdzie jest rzeka
         public readonly List<TreeData> Trees = new List<TreeData>();
 
@@ -53,6 +55,7 @@ namespace Osada.Simulation.Map
 
             // Obszar zakryty przez dokładniejszy teren: sama mapa albo bliższa okolica.
             float innerMin = inner?.Origin ?? 0, innerMax = inner != null ? inner.Origin + inner.Extent : MapData.SizeMeters;
+            var water = new float[samples * samples];
 
             Parallel.For(0, samples, iz =>
             {
@@ -72,12 +75,30 @@ namespace Osada.Simulation.Map
                     else if (onBorder)
                     {
                         b.Heights[i] = inner != null ? inner.HeightAt(x, z) : map.HeightAt(x, z);
-                        world.Describe(x, z, out b.Types[i], out b.Forest[i], out b.WaterSurface[i]);
+                        world.Describe(x, z, out b.Types[i], out b.Forest[i], out b.WaterSurface[i], out water[i]);
                     }
                     else
                     {
-                        b.Heights[i] = world.Describe(x, z, out b.Types[i], out b.Forest[i], out b.WaterSurface[i]);
+                        b.Heights[i] = world.Describe(x, z, out b.Types[i], out b.Forest[i], out b.WaterSurface[i],
+                            out water[i]);
                     }
+                }
+            });
+
+            // Rodzaj ziemi (jak na mapie) i las przycięty do ziemi, na której rośnie.
+            int s = map.NoiseSeed;
+            Parallel.For(0, samples, iz =>
+            {
+                for (int ix = 0; ix < samples; ix++)
+                {
+                    int i = iz * samples + ix;
+                    if (b.hidden[i])
+                        continue;
+                    float x = b.Origin + ix * spacing, z = b.Origin + iz * spacing;
+                    float slope = b.Slope(ix, iz);
+                    var g = Osada.Simulation.Map.Ground.Classify(s, x, z, b.Types[i], b.Heights[i], slope, water[i]);
+                    b.Ground[i] = g;
+                    b.Forest[i] = Osada.Simulation.Map.Ground.LimitForest(g, b.Forest[i], s, x, z);
                 }
             });
 
@@ -109,7 +130,7 @@ namespace Osada.Simulation.Map
                 var t = Types[i];
                 if (t == TerrainType.Peak || t == TerrainType.DeepWater || t == TerrainType.ShallowWater)
                     continue;
-                var kind = MapGenerator.ChooseTreeKind(map.NoiseSeed, x, z, HeightAt(x, z), t);
+                var kind = MapGenerator.ChooseTreeKind(map.NoiseSeed, x, z, HeightAt(x, z), t, Ground[i]);
                 Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }
@@ -123,6 +144,16 @@ namespace Osada.Simulation.Map
             float h01 = Heights[(z0 + 1) * Samples + x0], h11 = Heights[(z0 + 1) * Samples + x0 + 1];
             float a = h00 + (h10 - h00) * tx, c = h01 + (h11 - h01) * tx;
             return a + (c - a) * tz;
+        }
+
+        // Nachylenie terenu (m na m) w punkcie siatki.
+        public float Slope(int ix, int iz)
+        {
+            int x0 = Math.Max(0, ix - 1), x1 = Math.Min(Samples - 1, ix + 1);
+            int z0 = Math.Max(0, iz - 1), z1 = Math.Min(Samples - 1, iz + 1);
+            float dx = (Heights[iz * Samples + x1] - Heights[iz * Samples + x0]) / ((x1 - x0) * Spacing);
+            float dz = (Heights[z1 * Samples + ix] - Heights[z0 * Samples + ix]) / ((z1 - z0) * Spacing);
+            return MathF.Sqrt(dx * dx + dz * dz);
         }
 
         int NearestIndex(float x, float z)

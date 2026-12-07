@@ -36,6 +36,32 @@ namespace Osada.Simulation.Tests
             Assert.AreEqual(a.StartPosition.Y, b.StartPosition.Y);
         }
 
+        // Rodzaje ziemi (decyzja gracza): żyzna łąka jest najczęstsza z otwartych, mokra łąka leży przy rzece,
+        // las nie rośnie na piargu ani wrzosowisku, a łęg (wierzby, olchy) tylko na mokrej łące.
+        [Test]
+        public void GroundKindsFollowTheLand()
+        {
+            var map = MapGenerator.Generate(777);
+            var counts = new int[System.Enum.GetValues(typeof(GroundKind)).Length];
+            for (int i = 0; i < map.Ground.Length; i++)
+            {
+                var g = map.Ground[i];
+                counts[(int)g]++;
+                if (g == GroundKind.Scree || g == GroundKind.Heath || g == GroundKind.Rock || g == GroundKind.Snow)
+                    Assert.AreEqual(0, map.Forest[i], $"las na {g}");
+                if (g == GroundKind.RiverBed)
+                    Assert.IsTrue(map.Types[i] == TerrainType.DeepWater || map.Types[i] == TerrainType.ShallowWater);
+            }
+            int fertile = counts[(int)GroundKind.FertileMeadow];
+            foreach (var open in new[] { GroundKind.WetMeadow, GroundKind.DryGrassland, GroundKind.Heath })
+            {
+                Assert.Greater(counts[(int)open], 0, $"brak: {open}");
+                Assert.Greater(fertile, counts[(int)open], $"więcej {open} niż żyznej łąki");
+            }
+            foreach (var tree in map.Trees)
+                Assert.AreEqual(tree.Kind == TreeKind.Riparian, map.GroundAt(tree.X, tree.Z) == GroundKind.WetMeadow);
+        }
+
         [Test]
         public void DifferentSeedsGiveDifferentMaps()
         {

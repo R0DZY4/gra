@@ -246,9 +246,10 @@ namespace Osada.Simulation.Map
             return Noise.SmoothStep(0, FadeWidth, MathF.Sqrt(du * du + dv * dv));
         }
 
-        // Teren w punkcie poza mapą: wysokość (m), rodzaj, las i lustro wody (m, gdy to rzeka).
-        // Liczony jak mapa, plus góry i rzeki okolicy.
-        public float Describe(float x, float z, out TerrainType type, out byte forest, out float waterSurface)
+        // Teren w punkcie poza mapą: wysokość (m), rodzaj, las, lustro wody (m, gdy to rzeka)
+        // i odległość od brzegu wody (m, najwyżej Ground.WaterReach). Liczony jak mapa, plus góry i rzeki okolicy.
+        public float Describe(float x, float z, out TerrainType type, out byte forest, out float waterSurface,
+                              out float waterDistance)
         {
             var map = Map;
             var p = map.Recipe;
@@ -263,12 +264,14 @@ namespace Osada.Simulation.Map
             float landFloor = MapGenerator.LandMinN, floorDist = float.MaxValue;
             bool inRiver = false;
             waterSurface = 0;
+            waterDistance = Ground.WaterReach;
             foreach (var river in Rivers)
             {
-                float reach = river.MaxHalfWidth + MapGenerator.MaxValleyReachMeters;
+                float reach = river.MaxHalfWidth + MathF.Max(MapGenerator.MaxValleyReachMeters, Ground.WaterReach);
                 float d = river.Sample(x, z, reach, out Vec2 nearest, out _, out float halfWidth, out float level);
                 if (d == float.MaxValue)
                     continue;
+                waterDistance = MathF.Min(waterDistance, MathF.Max(0, d - halfWidth));
                 float gentle = MapGenerator.BankGentleness(s, nearest.X, nearest.Y);
                 float floor = MapGenerator.ShapeValley(gentle, d, halfWidth, level / MapGenerator.HeightScale, ref h);
                 if (d < floorDist)

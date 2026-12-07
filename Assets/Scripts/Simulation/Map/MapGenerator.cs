@@ -78,6 +78,7 @@ namespace Osada.Simulation.Map
             ClassifyTerrain(map.Types, h, riverDepth, isRiver);
             BuildForest(map.Forest, map.Types, h, recipe, s);
             ConvertToMeters(map, h, rivers);
+            BuildGround(map, isRiver);
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
 
             map.Costs = new MovementCostGrid(map);
@@ -537,20 +538,115 @@ namespace Osada.Simulation.Map
                 var t = map.Types[i];
                 if (t == TerrainType.Peak || IsWater(t))
                     continue;
-                var kind = ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t);
+                var kind = ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t, map.Ground[i]);
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }
 
-        // Rodzaj drzewa: w dolinach i przy wodzie przeważają liściaste, wyżej iglaste. Drzewostany tworzą
-        // płaty po kilkaset metrów (szum), więc lasy są mieszane, ale nie „pstrokate”.
-        internal static TreeKind ChooseTreeKind(int s, float x, float z, float heightMeters, TerrainType t)
+        // Rodzaj drzewa: na mokrej łące łęg (wierzby, olchy), w dolinach przeważają liściaste, wyżej iglaste.
+        // Drzewostany tworzą płaty po kilkaset metrów (szum), więc lasy są mieszane, ale nie „pstrokate”.
+        internal static TreeKind ChooseTreeKind(int s, float x, float z, float heightMeters, TerrainType t, GroundKind ground)
         {
+            if (ground == GroundKind.WetMeadow)
+                return TreeKind.Riparian;
             float stands = Noise.Fbm(x / 260f, z / 260f, s + 150, 3);
             float k = stands + (heightMeters - 30f) / 70f;
             if (t == TerrainType.Mountain)
                 k += 0.3f;
             return k > 0.62f ? TreeKind.Conifer : TreeKind.Deciduous;
+        }
+
+        // --- 6. Rodzaj ziemi --------------------------------------------------------------------
+
+        // Rodzaj ziemi w każdej komórce (Ground.cs) i las przycięty do ziemi, na której rośnie.
+        static void BuildGround(MapData map, bool[] isRiver)
+        {
+            var water = WaterDistance(isRiver);
+            const int wc = WaterCell, wn = N / WaterCell;
+            int s = map.NoiseSeed;
+            Parallel.For(0, N, z =>
+            {
+                for (int x = 0; x < N; x++)
+                {
+                    int i = MapData.Index(x, z);
+                    float slope = SlopeAt(map.Heights, x, z);
+                    // Odległość od wody płynnie między środkami kratek.
+                    float fx = (x + 0.5f) / wc - 0.5f, fz = (z + 0.5f) / wc - 0.5f;
+                    int x0 = Math.Clamp((int)MathF.Floor(fx), 0, wn - 2), z0 = Math.Clamp((int)MathF.Floor(fz), 0, wn - 2);
+                    float tx = Clamp01(fx - x0), tz = Clamp01(fz - z0);
+                    float a = water[z0 * wn + x0] + (water[z0 * wn + x0 + 1] - water[z0 * wn + x0]) * tx;
+                    float b = water[(z0 + 1) * wn + x0] + (water[(z0 + 1) * wn + x0 + 1] - water[(z0 + 1) * wn + x0]) * tx;
+                    float distance = a + (b - a) * tz;
+                    var g = Ground.Classify(s, x + 0.5f, z + 0.5f, map.Types[i], map.Heights[i], slope, distance);
+                    map.Ground[i] = g;
+                    map.Forest[i] = Ground.LimitForest(g, map.Forest[i], s, x + 0.5f, z + 0.5f);
+                }
+            });
+        }
+
+        const int WaterCell = 4; // m, kratka liczenia odległości od wody
+
+        // Odległość od najbliższej wody (m) na kratkach 4×4 m, liczona dwoma przejściami (metoda „chamfer”),
+        // najwyżej Ground.WaterReach.
+        static float[] WaterDistance(bool[] isRiver)
+        {
+            const int wc = WaterCell, wn = N / WaterCell;
+            var d = new float[wn * wn];
+            Array.Fill(d, Ground.WaterReach);
+            Parallel.For(0, wn, cz =>
+            {
+                for (int cx = 0; cx < wn; cx++)
+                {
+                    for (int z = 0; z < wc; z++)
+                    for (int x = 0; x < wc; x++)
+                        if (isRiver[MapData.Index(cx * wc + x, cz * wc + z)])
+                        {
+                            d[cz * wn + cx] = 0;
+                            z = wc;
+                            break;
+                        }
+                }
+            });
+            const float straight = wc, diagonal = wc * 1.4142f;
+            for (int z = 0; z < wn; z++)
+            for (int x = 0; x < wn; x++)
+            {
+                int i = z * wn + x;
+                float v = d[i];
+                if (x > 0) v = MathF.Min(v, d[i - 1] + straight);
+                if (z > 0)
+                {
+                    v = MathF.Min(v, d[i - wn] + straight);
+                    if (x > 0) v = MathF.Min(v, d[i - wn - 1] + diagonal);
+                    if (x < wn - 1) v = MathF.Min(v, d[i - wn + 1] + diagonal);
+                }
+                d[i] = v;
+            }
+            for (int z = wn - 1; z >= 0; z--)
+            for (int x = wn - 1; x >= 0; x--)
+            {
+                int i = z * wn + x;
+                float v = d[i];
+                if (x < wn - 1) v = MathF.Min(v, d[i + 1] + straight);
+                if (z < wn - 1)
+                {
+                    v = MathF.Min(v, d[i + wn] + straight);
+                    if (x < wn - 1) v = MathF.Min(v, d[i + wn + 1] + diagonal);
+                    if (x > 0) v = MathF.Min(v, d[i + wn - 1] + diagonal);
+                }
+                d[i] = v;
+            }
+            return d;
+        }
+
+        // Nachylenie terenu (m na m) w komórce mapy.
+        internal static float SlopeAt(float[] heights, int x, int z)
+        {
+            int x0 = Math.Max(0, x - 1), x1 = Math.Min(N - 1, x + 1);
+            int z0 = Math.Max(0, z - 1), z1 = Math.Min(N - 1, z + 1);
+            float dx = (heights[MapData.Index(x1, z)] - heights[MapData.Index(x0, z)]) / (x1 - x0);
+            float dz = (heights[MapData.Index(x, z1)] - heights[MapData.Index(x, z0)]) / (z1 - z0);
+            return MathF.Sqrt(dx * dx + dz * dz);
         }
 
         // --- Wysokość w metrach ----------------------------------------------------------------

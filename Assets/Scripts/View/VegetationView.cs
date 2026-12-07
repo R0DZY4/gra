@@ -27,6 +27,8 @@ namespace Osada.View
         static readonly Color TrunkColor = new Color32(82, 64, 50, 255);
         static readonly Color ConiferColor = new Color32(40, 70, 46, 255);
         static readonly Color DeciduousColor = new Color32(76, 108, 48, 255);
+        static readonly Color WillowColor = new Color32(104, 124, 78, 255);   // wierzba: srebrzysta, szarawa zieleń
+        static readonly Color AlderColor = new Color32(54, 82, 42, 255);      // olcha: ciemna zieleń
         static readonly Color BushColor = new Color32(96, 126, 58, 255);
         static readonly Color JuniperColor = new Color32(66, 96, 62, 255);
 
@@ -36,7 +38,7 @@ namespace Osada.View
 
         readonly Material template;
         readonly List<Object> owned;
-        readonly Mesh[] coniferLods, deciduousLods, bushLods;
+        readonly Mesh[] coniferLods, deciduousLods, willowLods, alderLods, bushLods;
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
 
@@ -46,6 +48,8 @@ namespace Osada.View
             owned = ownedAssets;
             coniferLods = new[] { Own(BuildConifer(0)), Own(BuildConifer(1)), Own(BuildConifer(2)) };
             deciduousLods = new[] { Own(BuildDeciduous(0)), Own(BuildDeciduous(1)), Own(BuildDeciduous(2)) };
+            willowLods = new[] { Own(BuildWillow(0)), Own(BuildWillow(1)), Own(BuildWillow(2)) };
+            alderLods = new[] { Own(BuildAlder(0)), Own(BuildAlder(1)), Own(BuildAlder(2)) };
             bushLods = new[] { Own(BuildBush(0)), Own(BuildBush(1)) };
         }
 
@@ -69,6 +73,8 @@ namespace Osada.View
             var trunk = NewMaterial("Trunk", TrunkColor, brightness);
             var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness) }, TreeLods);
             var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness) }, TreeLods);
+            var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness) }, TreeLods);
+            var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness) }, TreeLods);
 
             var random = new System.Random(seed);
             foreach (var tree in trees)
@@ -79,11 +85,21 @@ namespace Osada.View
                 var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
                 if (tree.Kind == TreeKind.Conifer)
                     conifers.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size), 12f * tree.Size);
+                else if (tree.Kind == TreeKind.Riparian)
+                {
+                    // Łęg: wierzby (niskie, szerokie) przemieszane z olchami (smukłe, wyższe).
+                    if (random.NextDouble() < 0.55)
+                        willows.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(8f * stretch, 8f, 8f) * tree.Size), 8f * tree.Size);
+                    else
+                        alders.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(5f, 11f * stretch, 5f) * tree.Size), 11f * tree.Size);
+                }
                 else
                     deciduous.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(7f * stretch, 10f, 7f) * tree.Size), 10f * tree.Size);
             }
             Finish(conifers);
             Finish(deciduous);
+            Finish(willows);
+            Finish(alders);
         }
 
         // [propozycja Claude] Krzaki: gęsto na skraju lasu, rzadziej w podszyciu i w kępach na łąkach,
@@ -432,6 +448,49 @@ namespace Osada.View
             else
                 b.Blob(1, new Vector3(0, 0.68f, 0), new Vector3(0.38f, 0.33f, 0.38f), 11, false);
             return b.Build("Deciduous" + lod);
+        }
+
+        // Wierzba: krótki, gruby pień i szeroka, opadająca korona z kilku spłaszczonych brył sięgających nisko.
+        static Mesh BuildWillow(int lod)
+        {
+            var b = new MeshBuilder();
+            if (lod == 0)
+            {
+                b.Cone(0, 6, 0f, 0.4f, 0.08f, 0.05f);
+                b.Blob(1, new Vector3(0, 0.6f, 0), new Vector3(0.42f, 0.3f, 0.42f), 31);
+                b.Blob(1, new Vector3(0.24f, 0.42f, 0.1f), new Vector3(0.24f, 0.3f, 0.24f), 32);
+                b.Blob(1, new Vector3(-0.22f, 0.4f, -0.14f), new Vector3(0.24f, 0.3f, 0.24f), 33);
+                b.Blob(1, new Vector3(0.02f, 0.4f, 0.26f), new Vector3(0.22f, 0.28f, 0.22f), 34);
+            }
+            else if (lod == 1)
+            {
+                b.Cone(0, 4, 0f, 0.35f, 0.08f, 0.05f, 0, false);
+                b.Blob(1, new Vector3(0, 0.58f, 0), new Vector3(0.44f, 0.32f, 0.44f), 31, false);
+                b.Blob(1, new Vector3(0.1f, 0.4f, 0.05f), new Vector3(0.34f, 0.28f, 0.34f), 32, false);
+            }
+            else
+                b.Blob(1, new Vector3(0, 0.52f, 0), new Vector3(0.45f, 0.38f, 0.45f), 31, false);
+            return b.Build("Willow" + lod);
+        }
+
+        // Olcha: prosty pień i wąska, jajowata korona.
+        static Mesh BuildAlder(int lod)
+        {
+            var b = new MeshBuilder();
+            if (lod == 0)
+            {
+                b.Cone(0, 6, 0f, 0.5f, 0.06f, 0.03f);
+                b.Blob(1, new Vector3(0, 0.64f, 0), new Vector3(0.3f, 0.34f, 0.3f), 41);
+                b.Blob(1, new Vector3(0.05f, 0.85f, 0.03f), new Vector3(0.2f, 0.17f, 0.2f), 42);
+            }
+            else if (lod == 1)
+            {
+                b.Cone(0, 4, 0f, 0.45f, 0.06f, 0.03f, 0, false);
+                b.Blob(1, new Vector3(0, 0.68f, 0), new Vector3(0.3f, 0.36f, 0.3f), 41, false);
+            }
+            else
+                b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.3f, 0.36f, 0.3f), 41, false);
+            return b.Build("Alder" + lod);
         }
 
         // Krzak: kilka niskich brył przy ziemi.
