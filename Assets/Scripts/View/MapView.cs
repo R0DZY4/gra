@@ -216,12 +216,10 @@ namespace Osada.View
                 {
                     int i = MapData.Index(x, z);
                     float slope = Slope(map.Heights, n, x, z, 1f);
-                    colors[i] = GroundColor(map.Types[i], map.Ground[i], map.Forest[i], map.Heights[i], x, z, slope,
-                        out materials[i]);
+                    colors[i] = GroundColor(map.Types[i], map.Forest[i], map.Heights[i], x, z, slope, out materials[i]);
                     grasses[i] = Grass(map.Types[i], map.Forest[i], materials[i], x, z);
                 }
             });
-            Soften(colors, n);
             color.SetPixels32(colors);
             color.Apply(true, true);
             material.SetPixels32(materials);
@@ -264,12 +262,11 @@ namespace Osada.View
                     float x = backdrop.Origin + (ix + 0.5f) * backdrop.Spacing;
                     float z = backdrop.Origin + (iz + 0.5f) * backdrop.Spacing;
                     float slope = Slope(backdrop.Heights, backdrop.Samples, ix, iz, backdrop.Spacing);
-                    var c = GroundColor(backdrop.Types[i], backdrop.Ground[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope,
+                    var c = GroundColor(backdrop.Types[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope,
                         out materials[iz * size + ix]);
                     colors[iz * size + ix] = Darken(c, DistanceOutsideMap(x, z));
                 }
             });
-            Soften(colors, size);
             color.SetPixels32(colors);
             color.Apply(true, true);
             material.SetPixels32(materials);
@@ -311,137 +308,41 @@ namespace Osada.View
         }
 
         // Kolor ziemi w punkcie i to, z czego jest ziemia (material: R ziemia, G skała, B śnieg, A żwir, reszta to trawa).
-        // Każdy rodzaj ziemi ma własny kolor, żeby gracz po kolorze rozpoznał, co to za ziemia (decyzja gracza).
-        // Kolory ze szkicu są stonowane do reszty krajobrazu, ale różnice zostają:
-        //   - żyzna łąka: soczysta zieleń; mokra łąka: chłodniejsza, ciemniejsza zieleń; sucha murawa: słomkowa żółć,
-        //   - wrzosowisko: brązowo-oliwkowe z drobnymi plamkami (oliwka, rzadziej przygaszony brąz-fiolet);
-        //     nie zmienia koloru z porą roku (decyzja gracza),
-        //   - hala: jasna zieleń; piarg: beżowa szarość, cieplejsza niż skała,
-        //   - skała w warstwach, śnieg, a pod wodą dno: żwir i piasek na płyciznach, muł w nurcie.
-        // W lesie ziemię przykrywa ściółka, a na stromych zboczach poza górami prześwituje ziemia i skała.
-        static Color32 GroundColor(TerrainType type, GroundKind ground, byte forestDensity, float h, float x, float z,
-                                   float slope, out Color32 material)
+        // Kolory są stonowane, jak w prawdziwym krajobrazie widzianym z góry (decyzja gracza):
+        //   - łąki i wzgórza: plamy świeższej i suchszej trawy, w lesie ściółka, na stromiznach ziemia, a dalej skała,
+        //   - góry: skała w warstwach, ciemniejsza na urwiskach; na łagodnych zboczach hale (trawa),
+        //     na umiarkowanych piargi (żwir); wysoko śnieg, który nie trzyma się stromych ścian,
+        //   - pod wodą dno: żwir i piasek na płyciznach, muł w nurcie.
+        static Color32 GroundColor(TerrainType type, byte forestDensity, float h, float x, float z, float slope, out Color32 material)
         {
             float patches = Noise.Fbm(x / 70f, z / 70f, 31, 3);   // duże plamy
             float fine = Noise.Value(x / 5f, z / 5f, 32);           // drobne zróżnicowanie
-            float shade = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.7f, patches));
-            float litter = forestDensity == 2 ? 0.75f : forestDensity == 1 ? 0.35f : 0f;
-            Color grass;
-            switch (ground)
+            switch (type)
             {
-                case GroundKind.RiverBed:
-                    if (type == TerrainType.DeepWater)
-                    {
-                        material = Weights(0.7f, 0, 0, 0.3f);
-                        return Color.Lerp(new Color32(84, 84, 68, 255), new Color32(110, 104, 84, 255), fine);
-                    }
+                case TerrainType.Meadow:
+                case TerrainType.Hill:
+                {
+                    // Wyżej trawa jest ciemniejsza i bardziej oliwkowa.
+                    float k = type == TerrainType.Hill ? Mathf.InverseLerp(30f, 75f, h) : 0f;
+                    var lush = Color.Lerp(new Color32(104, 134, 64, 255), new Color32(96, 112, 60, 255), k);
+                    var dry = Color.Lerp(new Color32(140, 142, 80, 255), new Color32(124, 122, 74, 255), k);
+                    var grass = Color.Lerp(lush, dry, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.7f, patches)));
+                    grass = Color.Lerp(grass, grass * 0.9f, fine);
+                    float litter = forestDensity == 2 ? 0.75f : forestDensity == 1 ? 0.35f : 0f;
+                    grass = Color.Lerp(grass, new Color32(74, 80, 50, 255), litter);    // ściółka i cień lasu
+                    return Steepness(grass, slope, h, x, z, litter, out material);
+                }
+                case TerrainType.Mountain:
+                case TerrainType.Peak:
+                    return MountainColor(type, h, x, z, slope, patches, fine, forestDensity > 0, out material);
+                // Pod wodą widać dno; kolor wody dodaje shader.
+                case TerrainType.DeepWater:
+                    material = Weights(0.7f, 0, 0, 0.3f);
+                    return Color.Lerp(new Color32(84, 84, 68, 255), new Color32(110, 104, 84, 255), fine);
+                default: // płycizna: żwir i piasek
                     material = Weights(0, 0, 0, 1);
                     return Color.Lerp(new Color32(170, 160, 126, 255), new Color32(146, 138, 112, 255), fine);
-                case GroundKind.Snow:
-                case GroundKind.Rock:
-                case GroundKind.Scree when type == TerrainType.Mountain || type == TerrainType.Peak:
-                case GroundKind.AlpineMeadow when type == TerrainType.Mountain || type == TerrainType.Peak:
-                    return MountainColor(type, ground, h, x, z, slope, patches, fine, litter, out material);
-                case GroundKind.Scree:
-                {
-                    material = Weights(0.1f, 0.15f, 0, 0.75f);
-                    return Color.Lerp(ScreeColor(fine, shade), new Color32(118, 110, 96, 255), litter * 0.5f);
-                }
-                case GroundKind.AlpineMeadow:
-                    grass = AlpineColor(shade);
-                    break;
-                case GroundKind.WetMeadow:
-                    grass = Color.Lerp(new Color32(80, 116, 84, 255), new Color32(70, 104, 76, 255), shade);
-                    break;
-                case GroundKind.DryGrassland:
-                    grass = Color.Lerp(new Color32(170, 160, 96, 255), new Color32(152, 144, 88, 255), shade);
-                    break;
-                case GroundKind.Heath:
-                {
-                    // Drobne plamki: oliwkowe częściej, przygaszony brąz-fiolet rzadko.
-                    float speck = Noise.Value(x / 3f, z / 3f, 38);
-                    grass = Color.Lerp(new Color32(122, 108, 78, 255), new Color32(104, 100, 66, 255),
-                        Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.6f, speck)));
-                    grass = Color.Lerp(grass, new Color32(110, 88, 90, 255),
-                        Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.72f, 0.85f, Noise.Value(x / 7f, z / 7f, 39))));
-                    break;
-                }
-                default: // żyzna łąka
-                    grass = Color.Lerp(new Color32(106, 144, 62, 255), new Color32(96, 128, 58, 255), shade);
-                    break;
             }
-            grass = Color.Lerp(grass, grass * 0.9f, fine);
-            grass = Color.Lerp(grass, new Color32(74, 80, 50, 255), litter);    // ściółka i cień lasu
-            var result = Steepness(grass, slope, h, x, z, litter, out material);
-            if (ground == GroundKind.Heath)
-                material.r = (byte)Mathf.Max(material.r, 90);                    // wrzos: więcej gołej ziemi, mniej trawy
-            return result;
-        }
-
-        static Color ScreeColor(float fine, float shade) =>
-            Color.Lerp(new Color32(170, 158, 134, 255), new Color32(150, 140, 120, 255), fine * 0.6f + shade * 0.4f);
-
-        static Color AlpineColor(float shade) =>
-            Color.Lerp(new Color32(150, 178, 104, 255), new Color32(134, 160, 94, 255), shade);
-
-        // Góry: podłoże według rodzaju ziemi (hala, piarg), a skała i śnieg nakładane płynnie według nachylenia
-        // i wysokości (te same progi co w Ground.cs), żeby w rzadszej siatce okolicy nie było kanciastych płatów.
-        static Color MountainColor(TerrainType type, GroundKind ground, float h, float x, float z, float slope,
-                                   float patches, float fine, float litter, out Color32 material)
-        {
-            float shade = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.7f, patches));
-            var rock = Rock(h, x, z, slope);
-            Color under = ground == GroundKind.AlpineMeadow ? AlpineColor(shade) : ScreeColor(fine, shade);
-            under = Color.Lerp(under, new Color32(74, 80, 50, 255), litter);
-            float rockW = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.85f, 1.25f, slope));
-            if (ground == GroundKind.Rock)
-                rockW = Mathf.Max(rockW, 0.7f);
-            float snowLine = type == TerrainType.Peak ? 80f : 92f;
-            float snow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(snowLine - 6f, snowLine + 6f, h + (patches - 0.5f) * 14f))
-                         * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 0.9f, slope + (fine - 0.5f) * 0.3f));
-            // Śnieg nie jest jednolity: w zagłębieniach lekko niebieskawy, a skała miejscami prześwituje.
-            snow *= Mathf.Lerp(1f, 0.75f, Mathf.Clamp01((Noise.Value(x / 9f, z / 9f, 35) - 0.7f) * 4f));
-            var snowColor = Color.Lerp(new Color32(236, 239, 244, 255), new Color32(204, 212, 226, 255), fine * 0.7f + patches * 0.3f);
-
-            float snowW = snow;
-            float rest = (1 - rockW) * (1 - snow);
-            float grassW = ground == GroundKind.AlpineMeadow ? rest * (1 - litter) : 0;
-            float soilW = ground == GroundKind.AlpineMeadow ? rest * litter : rest * 0.1f;
-            float gravelW = ground == GroundKind.AlpineMeadow ? 0 : rest * 0.9f;
-            float rockWeight = Mathf.Max(0, 1 - snowW - grassW - soilW - gravelW);
-            material = Weights(soilW, rockWeight, snowW, gravelW);
-            return Color.Lerp(Color.Lerp(under, rock, rockW), snowColor, snow);
-        }
-
-        // Zmiękcza granice między rodzajami ziemi (rozmycie na ok. 2 m), żeby nie było ostrych linii.
-        static void Soften(Color32[] pixels, int n)
-        {
-            var tmp = new Color32[pixels.Length];
-            System.Threading.Tasks.Parallel.For(0, n, z =>
-            {
-                for (int x = 0; x < n; x++)
-                    tmp[z * n + x] = Average(pixels, z * n, n, x, 1);
-            });
-            System.Threading.Tasks.Parallel.For(0, n, x =>
-            {
-                for (int z = 0; z < n; z++)
-                    pixels[z * n + x] = Average(tmp, x, n, z, n);
-            });
-        }
-
-        // Średnia 5 pikseli wzdłuż jednej osi: start + k * step dla k w zasięgu ±2 od pos.
-        static Color32 Average(Color32[] p, int start, int n, int pos, int step)
-        {
-            int r = 0, g = 0, b = 0, count = 0;
-            for (int k = Mathf.Max(0, pos - 2); k <= Mathf.Min(n - 1, pos + 2); k++)
-            {
-                var c = p[start + k * step];
-                r += c.r;
-                g += c.g;
-                b += c.b;
-                count++;
-            }
-            return new Color32((byte)(r / count), (byte)(g / count), (byte)(b / count), 255);
         }
 
         static Color32 Weights(float soil, float rock, float snow, float gravel) =>
@@ -468,6 +369,37 @@ namespace Osada.View
             var c = Color.Lerp(new Color32(104, 100, 94, 255), new Color32(140, 136, 126, 255), strata * 0.5f + tone * 0.5f);
             c = Color.Lerp(c, new Color32(122, 108, 90, 255), Mathf.Clamp01(tone - 0.6f) * 1.5f); // rdzawe plamy
             return c * Mathf.Lerp(1f, 0.8f, Mathf.InverseLerp(1.2f, 2.2f, slope));
+        }
+
+        static Color MountainColor(TerrainType type, float h, float x, float z, float slope, float patches, float fine, bool forest,
+                                   out Color32 material)
+        {
+            var rock = Rock(h, x, z, slope);
+            // Hale: trawa na łagodnych zboczach niżej w górach.
+            float alpine = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.8f, 0.45f, slope))
+                           * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(100f, 75f, h + patches * 12f));
+            var meadow = Color.Lerp(new Color32(98, 114, 66, 255), new Color32(124, 124, 78, 255), patches);
+            if (forest)
+                meadow = Color.Lerp(meadow, new Color32(72, 80, 50, 255), 0.6f);
+            // Piargi: jasny, drobny gruz na umiarkowanych zboczach pod ścianami.
+            float scree = Mathf.InverseLerp(0.6f, 0.9f, slope) * Mathf.InverseLerp(1.3f, 1.0f, slope) * Mathf.Clamp01(fine * 1.4f);
+            var c = Color.Lerp(rock, new Color32(150, 146, 136, 255), scree * 0.6f);
+            c = Color.Lerp(c, meadow, alpine);
+            // Śnieg: od ok. 90 m, a na szczytach wszędzie poza stromymi ścianami.
+            float snowLine = type == TerrainType.Peak ? 80f : 92f;
+            float snow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(snowLine - 6f, snowLine + 6f, h + (patches - 0.5f) * 14f))
+                         * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 0.8f, slope + (fine - 0.5f) * 0.3f));
+            // Śnieg nie jest jednolity: w zagłębieniach i na zawietrznej lekko niebieskawy, a skała miejscami prześwituje.
+            var snowColor = Color.Lerp(new Color32(236, 239, 244, 255), new Color32(204, 212, 226, 255), fine * 0.7f + patches * 0.3f);
+            snow *= Mathf.Lerp(1f, 0.75f, Mathf.Clamp01((Noise.Value(x / 9f, z / 9f, 35) - 0.7f) * 4f));
+
+            float snowW = snow;
+            float grassW = alpine * (1 - snow) * (forest ? 0.5f : 1f);
+            float soilW = alpine * (1 - snow) * (forest ? 0.5f : 0f);
+            float gravelW = scree * 0.7f * (1 - alpine) * (1 - snow);
+            float rockW = Mathf.Max(0, 1 - snowW - grassW - soilW - gravelW);
+            material = Weights(soilW, rockW, snowW, gravelW);
+            return Color.Lerp(c, snowColor, snow);
         }
 
         static Texture2D BuildCostTexture(MapData map)

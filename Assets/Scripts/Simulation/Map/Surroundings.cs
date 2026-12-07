@@ -246,10 +246,10 @@ namespace Osada.Simulation.Map
             return Noise.SmoothStep(0, FadeWidth, MathF.Sqrt(du * du + dv * dv));
         }
 
-        // Teren w punkcie poza mapą: wysokość (m), rodzaj, las, lustro wody (m, gdy to rzeka)
-        // i odległość od brzegu wody (m, najwyżej Ground.WaterReach). Liczony jak mapa, plus góry i rzeki okolicy.
+        // Teren w punkcie poza mapą: wysokość (m), rodzaj, las i lustro wody (m, gdy to rzeka).
+        // Liczony jak mapa, plus góry i rzeki okolicy.
         public float Describe(float x, float z, out TerrainType type, out byte forest, out float waterSurface,
-                              out float waterDistance)
+                              out bool riparian)
         {
             var map = Map;
             var p = map.Recipe;
@@ -264,15 +264,15 @@ namespace Osada.Simulation.Map
             float landFloor = MapGenerator.LandMinN, floorDist = float.MaxValue;
             bool inRiver = false;
             waterSurface = 0;
-            waterDistance = Ground.WaterReach;
+            float waterDistance = float.MaxValue;
             foreach (var river in Rivers)
             {
-                float reach = river.MaxHalfWidth + MathF.Max(MapGenerator.MaxValleyReachMeters, Ground.WaterReach);
+                float reach = river.MaxHalfWidth + MapGenerator.MaxValleyReachMeters;
                 float d = river.Sample(x, z, reach, out Vec2 nearest, out _, out float halfWidth, out float level);
                 if (d == float.MaxValue)
                     continue;
                 waterDistance = MathF.Min(waterDistance, MathF.Max(0, d - halfWidth));
-                float gentle = MapGenerator.BankGentleness(s, nearest.X, nearest.Y);
+                float gentle = MapGenerator.BankGentleness(s, x, z);
                 float floor = MapGenerator.ShapeValley(gentle, d, halfWidth, level / MapGenerator.HeightScale, ref h);
                 if (d < floorDist)
                 {
@@ -295,12 +295,17 @@ namespace Osada.Simulation.Map
             {
                 type = waterDepth > 0.3f ? TerrainType.DeepWater : TerrainType.ShallowWater;
                 forest = 0;
+                riparian = false;
                 return waterSurface - MapGenerator.RiverDepthMeters(waterDepth);
             }
 
             type = MapGenerator.ClassifyLand(h);
             forest = MapGenerator.ForestDensity(p, s, u, v, type, h);
-            return MathF.Max(h, landFloor) * MapGenerator.HeightScale;
+            float meters = MathF.Max(h, landFloor) * MapGenerator.HeightScale;
+            riparian = waterDistance < MapGenerator.RiparianReach && MapGenerator.IsRiparian(s, x, z, meters, waterDistance);
+            if (riparian)
+                forest = Math.Max(forest, MapGenerator.RiparianForest(s, x, z));
+            return meters;
         }
     }
 }

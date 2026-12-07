@@ -78,8 +78,8 @@ namespace Osada.Simulation.Map
             ClassifyTerrain(map.Types, h, riverDepth, isRiver);
             BuildForest(map.Forest, map.Types, h, recipe, s);
             ConvertToMeters(map, h, rivers);
-            BuildGround(map, isRiver);
-            PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
+            var riparian = BuildRiparian(map, isRiver);
+            PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)), riparian);
 
             map.Costs = new MovementCostGrid(map);
             map.Validation = MapValidator.Validate(map, new MapRandom(Noise.Hash(seed, attempt, 31337)));
@@ -405,9 +405,10 @@ namespace Osada.Simulation.Map
             float bt = fi / segments;
             float halfWidth = path.HalfWidths[si] + (path.HalfWidths[si + 1] - path.HalfWidths[si]) * ft;
             float levelN = (path.Levels[si] + (path.Levels[si + 1] - path.Levels[si]) * ft) / HeightScale;
-            Vec2 a = pts[si], b = pts[si + 1];
-            // Charakter brzegu bierzemy z najbliższego punktu rzeki, żeby cały przekrój doliny był jednolity.
-            float gentle = BankGentleness(s, a.X + (b.X - a.X) * ft, a.Y + (b.Y - a.Y) * ft);
+            // Charakter brzegu liczymy w samym punkcie terenu (szum zmienia się powoli, więc przekrój doliny
+            // i tak jest prawie jednolity). Brany z najbliższego punktu rzeki przeskakiwał między pętlami meandrów
+            // i robił pionowe ściany.
+            float gentle = BankGentleness(s, x + 0.5f, z + 0.5f);
 
             float floor = ShapeValley(gentle, d, halfWidth, levelN, ref h[idx]);
             if (d < cells.FloorDist[idx])
@@ -519,7 +520,7 @@ namespace Osada.Simulation.Map
             return 0;
         }
 
-        static void PlaceTrees(MapData map, MapRandom r)
+        static void PlaceTrees(MapData map, MapRandom r, bool[] riparian)
         {
             // Las dzielimy na kwadraty 4×4 m. W każdym może stać jedno drzewo w losowym miejscu.
             const int block = 4;
@@ -538,17 +539,15 @@ namespace Osada.Simulation.Map
                 var t = map.Types[i];
                 if (t == TerrainType.Peak || IsWater(t))
                     continue;
-                var kind = ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t, map.Ground[i]);
+                var kind = riparian[i] ? TreeKind.Riparian : ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t);
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }
 
-        // Rodzaj drzewa: na mokrej łące łęg (wierzby, olchy), w dolinach przeważają liściaste, wyżej iglaste.
-        // Drzewostany tworzą płaty po kilkaset metrów (szum), więc lasy są mieszane, ale nie „pstrokate”.
-        internal static TreeKind ChooseTreeKind(int s, float x, float z, float heightMeters, TerrainType t, GroundKind ground)
+        // Rodzaj drzewa: w dolinach i przy wodzie przeważają liściaste, wyżej iglaste. Drzewostany tworzą
+        // płaty po kilkaset metrów (szum), więc lasy są mieszane, ale nie „pstrokate”.
+        internal static TreeKind ChooseTreeKind(int s, float x, float z, float heightMeters, TerrainType t)
         {
-            if (ground == GroundKind.WetMeadow)
-                return TreeKind.Riparian;
             float stands = Noise.Fbm(x / 260f, z / 260f, s + 150, 3);
             float k = stands + (heightMeters - 30f) / 70f;
             if (t == TerrainType.Mountain)
@@ -556,55 +555,65 @@ namespace Osada.Simulation.Map
             return k > 0.62f ? TreeKind.Conifer : TreeKind.Deciduous;
         }
 
-        // --- 6. Rodzaj ziemi --------------------------------------------------------------------
+        // --- 6. Łęg nadrzeczny -------------------------------------------------------------------
 
-        // Rodzaj ziemi w każdej komórce (Ground.cs) i las przycięty do ziemi, na której rośnie.
-        static void BuildGround(MapData map, bool[] isRiver)
+        // Łęg (decyzja gracza: trzeci wygląd lasu): wąski pas wierzb i olch wzdłuż rzek, nisko nad wodą.
+        // Różni się od reszty lasu tylko wyglądem drzew. Działa też poza mapą.
+        internal const float RiparianReach = 60f; // m od wody: dalej łęgu na pewno nie ma
+
+        internal static bool IsRiparian(int s, float x, float z, float heightMeters, float waterDistance) =>
+            heightMeters < HillN * HeightScale
+            && waterDistance < 26f + 34f * Noise.Fbm(x / 50f, z / 50f, s + 710, 2);
+
+        // Pasy łęgu z przerwami: 0 brak, 1 rzadko, 2 gęsto.
+        internal static byte RiparianForest(int s, float x, float z)
+        {
+            float strip = Noise.Fbm(x / 110f, z / 110f, s + 740, 3);
+            return strip > 0.62f ? (byte)2 : strip > 0.54f ? (byte)1 : (byte)0;
+        }
+
+        // Komórki łęgu na mapie; dokłada w nich las.
+        static bool[] BuildRiparian(MapData map, bool[] isRiver)
         {
             var water = WaterDistance(isRiver);
             const int wc = WaterCell, wn = N / WaterCell;
             int s = map.NoiseSeed;
+            var riparian = new bool[N * N];
             Parallel.For(0, N, z =>
             {
                 for (int x = 0; x < N; x++)
                 {
                     int i = MapData.Index(x, z);
-                    float slope = SlopeAt(map.Heights, x, z);
-                    // Odległość od wody płynnie między środkami kratek.
-                    float fx = (x + 0.5f) / wc - 0.5f, fz = (z + 0.5f) / wc - 0.5f;
-                    int x0 = Math.Clamp((int)MathF.Floor(fx), 0, wn - 2), z0 = Math.Clamp((int)MathF.Floor(fz), 0, wn - 2);
-                    float tx = Clamp01(fx - x0), tz = Clamp01(fz - z0);
-                    float a = water[z0 * wn + x0] + (water[z0 * wn + x0 + 1] - water[z0 * wn + x0]) * tx;
-                    float b = water[(z0 + 1) * wn + x0] + (water[(z0 + 1) * wn + x0 + 1] - water[(z0 + 1) * wn + x0]) * tx;
-                    float distance = a + (b - a) * tz;
-                    var g = Ground.Classify(s, x + 0.5f, z + 0.5f, map.Types[i], map.Heights[i], slope, distance);
-                    map.Ground[i] = g;
-                    map.Forest[i] = Ground.LimitForest(g, map.Forest[i], s, x + 0.5f, z + 0.5f);
+                    if (isRiver[i])
+                        continue;
+                    float distance = water[Math.Min(z / wc, wn - 1) * wn + Math.Min(x / wc, wn - 1)];
+                    if (distance >= RiparianReach || !IsRiparian(s, x + 0.5f, z + 0.5f, map.Heights[i], distance))
+                        continue;
+                    riparian[i] = true;
+                    map.Forest[i] = Math.Max(map.Forest[i], RiparianForest(s, x + 0.5f, z + 0.5f));
                 }
             });
+            return riparian;
         }
 
         const int WaterCell = 4; // m, kratka liczenia odległości od wody
 
-        // Odległość od najbliższej wody (m) na kratkach 4×4 m, liczona dwoma przejściami (metoda „chamfer”),
-        // najwyżej Ground.WaterReach.
+        // Odległość od najbliższej wody (m) na kratkach 4×4 m, dwoma przejściami (metoda „chamfer”), najwyżej RiparianReach.
         static float[] WaterDistance(bool[] isRiver)
         {
             const int wc = WaterCell, wn = N / WaterCell;
             var d = new float[wn * wn];
-            Array.Fill(d, Ground.WaterReach);
+            Array.Fill(d, RiparianReach);
             Parallel.For(0, wn, cz =>
             {
                 for (int cx = 0; cx < wn; cx++)
                 {
-                    for (int z = 0; z < wc; z++)
-                    for (int x = 0; x < wc; x++)
-                        if (isRiver[MapData.Index(cx * wc + x, cz * wc + z)])
-                        {
-                            d[cz * wn + cx] = 0;
-                            z = wc;
-                            break;
-                        }
+                    bool wet = false;
+                    for (int z = 0; z < wc && !wet; z++)
+                    for (int x = 0; x < wc && !wet; x++)
+                        wet = isRiver[MapData.Index(cx * wc + x, cz * wc + z)];
+                    if (wet)
+                        d[cz * wn + cx] = 0;
                 }
             });
             const float straight = wc, diagonal = wc * 1.4142f;
@@ -637,16 +646,6 @@ namespace Osada.Simulation.Map
                 d[i] = v;
             }
             return d;
-        }
-
-        // Nachylenie terenu (m na m) w komórce mapy.
-        internal static float SlopeAt(float[] heights, int x, int z)
-        {
-            int x0 = Math.Max(0, x - 1), x1 = Math.Min(N - 1, x + 1);
-            int z0 = Math.Max(0, z - 1), z1 = Math.Min(N - 1, z + 1);
-            float dx = (heights[MapData.Index(x1, z)] - heights[MapData.Index(x0, z)]) / (x1 - x0);
-            float dz = (heights[MapData.Index(x, z1)] - heights[MapData.Index(x, z0)]) / (z1 - z0);
-            return MathF.Sqrt(dx * dx + dz * dz);
         }
 
         // --- Wysokość w metrach ----------------------------------------------------------------

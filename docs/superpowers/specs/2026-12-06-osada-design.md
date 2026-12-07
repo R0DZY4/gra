@@ -88,13 +88,14 @@ Dzięki temu:
 - **Góry wyglądają naturalnie. [decyzja gracza]** Mają ostre granie, żebra i żleby, skałę w warstwach, piargi, hale na łagodnych zboczach i śnieg, który nie trzyma się stromych ścian. **Góry rzeźbi woda [decyzja gracza: realistyczne góry]:** generator puszcza po górskich zboczach tysiące kropli deszczu, które wyżłabiają żleby i odkładają materiał niżej, u podnóży. Na wzgórzach i łąkach erozji nie ma (trzyma je trawa i las), a przy brzegu mapy zanika, żeby teren zgadzał się z okolicą. **[szczegóły: propozycja Claude]**
 - **Rzeki płyną jak prawdziwe. [decyzja gracza: realistyczne rzeki]** Dolina rzeki wije się dużymi łukami, a samo koryto meandruje w dolinie: pętle mają zaokrąglone, skośne łuki, a długość meandra rośnie z szerokością rzeki (ok. 11 szerokości). Są odcinki prawie proste i odcinki z dużymi zakolami. Rzeka poszerza się z biegiem (i za ujściem dopływu), a jej lustro opada: główna rzeka o ok. 8 m na mapie, dopływ wpada na poziomie rzeki głównej. Na zewnątrz zakola nurt jest głęboki i brzeg stromy, od wewnątrz płycizna (łacha). **[szczegóły: propozycja Claude]**
 - **Na razie bez potoków i bagien. [decyzja gracza]** Jedyną wodą na mapie są rzeki. Potoki i bagna usunęliśmy, bo nie wyglądały dobrze; mogą wrócić później w nowej formie.
-- **Trzy wyglądy lasu. [decyzja gracza]** Liściasty (dęby, buki) w dolinach i na niskich wzgórzach, iglasty (sosny, świerki) wyżej i w górach, a wzdłuż rzek, na mokrej łące, **łęg nadrzeczny** z wierzb i olch. Rodzaje lasu różnią się **tylko wyglądem drzew**. Drzewostany tworzą płaty po kilkaset metrów. Rodzaj drzewa zapisuje symulacja.
+- **Trzy wyglądy lasu. [decyzja gracza]** Liściasty (dęby, buki) w dolinach i na niskich wzgórzach, iglasty (sosny, świerki) wyżej i w górach, a wąskim pasem wzdłuż rzek, nisko nad wodą, **łęg nadrzeczny** z wierzb i olch. Rodzaje lasu różnią się **tylko wyglądem drzew**. Drzewostany tworzą płaty po kilkaset metrów. Rodzaj drzewa zapisuje symulacja.
 - **Teren wygląda jak z prawdziwego świata. [decyzja gracza]** Z daleka widać duże płaty (łąki, las, skała, śnieg). Z bliska ziemia ma drobną fakturę trawy, ziemi, skały, śniegu i żwiru, którą wydobywa światło; skała na stromych ścianach się nie rozciąga. Obraz jest obrabiany jak w aparacie (filmowe tony, lekka poświata), a cienie sięgają ok. 280 m od kamery.
 - **Trawa i krzaki. [decyzja gracza]** Wokół kamery (do ok. 140 m) rośnie trawa z pojedynczych źdźbeł, poruszana wiatrem: gęsta na łąkach, rzadka w lesie i na halach, bez trawy w wodzie, na skale i w śniegu. Krzaki rosną na skraju lasu, w kępach na łąkach i nisko w górach. Trawa i krzaki są tylko obrazem, nie ma ich w symulacji.
 - **Wydajność. [propozycja Claude]** Rośliny są rysowane hurtowo, z uproszczonymi kształtami z daleka; trawa jest liczona w całości na karcie graficznej.
 - **Granica mapy jest delikatnie przyciemniona. [decyzja gracza]** Teren i drzewa za granicą są ciemniejsze i lekko wyblakłe.
 - **Drzewa za granicą widać do 1 km od mapy. [decyzja gracza]** Dalej okolica ma już tylko kolor lasu.
 - **Ziarno losowania:** każda mapa powstaje z jednej liczby (ziarna). To samo ziarno zawsze daje tę samą mapę. Zapis gry przechowuje ziarno i zmiany zrobione przez gracza, a nie cały teren. Można też podać ziarno ręcznie, żeby zagrać na tej samej mapie co ktoś inny. **[propozycja Claude]**
+- **Bez pionowych ścian. [decyzja gracza]** Na lądzie teren nigdy nie urywa się pionową ścianą; dolina rzeki zmienia szerokość płynnie, także przy meandrach.
 - **Charakter: pogórze. [decyzja gracza]** Pofałdowany teren z wieloma wzgórzami i dużo lasów. **Teren jest dość równy [decyzja gracza]:** wzgórza są niższe i łagodniejsze, więc łąki zajmują większość mapy (ok. 2/3–3/4).
 - **Rozmieszczenie wszystkiego jest losowe. [decyzja gracza]** Skąd i dokąd płyną rzeki, ile ich jest i czy się łączą, gdzie są góry i lasy. Za każdym razem inaczej.
 
@@ -102,24 +103,11 @@ Dzięki temu:
 
 | Element | Jak wygląda i jak działa |
 |---|---|
-| **Łąki i inne tereny otwarte** **[decyzja gracza: sześć rodzajów ziemi]** | płaskie lub pofałdowane, otwarte. Najłatwiej się na nich buduje. Gracz po **kolorze podłoża** rozpoznaje rodzaj ziemi (tabela niżej). |
+| **Łąki** | płaskie, otwarte, trawiaste. Najłatwiej się na nich buduje. |
 | **Wzgórza** | łagodne wzniesienia. Budować można, teren pod budynkiem się wyrównuje. Wymuszają kręte drogi. |
 | **Góry** **[decyzja gracza: nie tylko na brzegach]** | strome i niedostępne: nie da się po nich chodzić ani budować, najwyższe mają śnieżne szczyty. Losowane jako 1–3 **pasma górskie** w środku mapy (losowe miejsce, kierunek i długość, z pogórzem dookoła), 0–2 **pojedyncze masywy** i **czasem** góry na 1–2 brzegach mapy (w około 2 na 3 gry). **[liczby: propozycja Claude]** |
-| **Las** **[decyzja gracza]** | pojedyncze drzewa jako osobne obiekty w symulacji (pozycja, rodzaj), w skupiskach gęstych w środku i rzadszych na skraju. Rośnie na żyznej łące, mokrej łące i suchej murawie, nie na piargu ani wrzosowisku; rzadkie drzewa też na halach u stóp gór **[propozycja Claude]**. Trzy wyglądy drzew: liściasty, iglasty i łęg nadrzeczny (wierzby, olchy) wąskim pasem na mokrej łące wzdłuż rzek. |
+| **Las** **[decyzja gracza]** | pojedyncze drzewa jako osobne obiekty w symulacji (pozycja, rodzaj), w skupiskach gęstych w środku i rzadszych na skraju. Rzadkie drzewa też u stóp gór. Trzy wyglądy drzew: liściasty, iglasty i łęg nadrzeczny (wierzby, olchy) wąskim pasem wzdłuż rzek. |
 | **Rzeki** **[decyzja gracza: przeszkoda, głębokość ma znaczenie]** | 1–3 na mapę, płyną z dowolnej strony na dowolną, czasem się łączą. **Głęboka woda** jest nie do przejścia i trzeba nad nią postawić most. **Płycizna (bród)** daje się przejść wolniej. Szersze odcinki są płytsze. Na każdej rzece jest kilka losowych brodów. Rzeka może przeciąć pasmo górskie i utworzyć wąwóz. **Brzegi zmieniają się wzdłuż biegu [decyzja gracza: nie wszędzie stromo]:** miejscami rzeka płynie szeroką doliną z płaskimi łąkami nad wodą i łagodnym zejściem do wody, a miejscami wąską, stromą doliną. |
-
-**Rodzaje ziemi na terenach otwartych [decyzja gracza]:** każde miejsce mapy ma zapisany w symulacji rodzaj ziemi. Na razie to tylko zapis i wygląd, bez mechaniki; później posłuży do żyzności, pól, pastwisk i pasiek. Rodzaj ziemi **wynika z miejsca**: wysokości, odległości od wody i nachylenia, plus łagodna losowa plama, żeby granice nie były sztywne. Kolejność sprawdzania: piarg → hala → mokra łąka → wrzosowisko → sucha murawa → reszta to żyzna łąka.
-
-| Rodzaj ziemi | Kolor podłoża | Gdzie leży | Na później (nic z tego jeszcze nie budujemy) |
-|---|---|---|---|
-| **Żyzna łąka** | soczysta zieleń | doliny, niskie wzgórza; domyślny rodzaj, ok. 30–40% mapy | najlepsze pola |
-| **Mokra łąka** | chłodniejsza, ciemniejsza zieleń | wąski pas wzdłuż rzek, nisko | siano, bardzo żyzne pola, ale wiosną podtapiane |
-| **Sucha murawa** | słomkowa żółć | daleko od wody, plamami | budowa, pastwisko dla kóz i owiec |
-| **Wrzosowisko** | brązowo-oliwkowe z drobnymi plamkami (oliwka, rzadziej przygaszony brąz-fiolet); **nie zmienia koloru z porą roku** (kwitnienie zrobią rośliny) | suche, wyższe wzgórza bardzo daleko od wody | owce, pasieki |
-| **Hala górska** | jasna zieleń | wysoko, przy górach, na łagodnym nachyleniu | letni wypas |
-| **Piarg** | beżowa szarość, cieplejsza niż skała gór | strome zbocza wysoko, u stóp gór | kamień |
-
-W górach są jeszcze skała (urwiska) i śnieg, a w rzece dno. Kolory w grze są stonowane do realistycznego oświetlenia i faktur, ale różnice między rodzajami zostają. **[odcienie i progi: propozycja Claude]**
 
 **Zasady grywalności [propozycja Claude]:** generator sprawdza każdą wylosowaną mapę i w razie potrzeby losuje ją ponownie lub poprawia:
 - miejsce startu osadników jest na łące, blisko lasu i wody;

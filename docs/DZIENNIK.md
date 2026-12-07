@@ -317,3 +317,19 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Zrzuty z gry z góry i z bliska.
 
 **Do przemyślenia później:** proporcje rodzajów ziemi można łatwo przestawić (progi w `Ground.cs`), gdy gracz obejrzy je w grze.
+
+## 2026-12-07 · Bez pionowych ścian; rodzaje ziemi cofnięte
+
+**Prośba gracza:** na mapie (ziarno 475646) pojawiła się pionowa ściana terenu, ma jej nie być. Rodzaje ziemi mają zniknąć, ma być tak jak przed zmianą.
+
+**Co zrobiłem:**
+- **Pionowe ściany:** przyczyną był sposób liczenia doliny rzeki. Szerokość doliny zależy od „łagodności brzegu”, a tę brałem z najbliższego punktu rzeki. Przy meandrach najbliższy punkt potrafi nagle przeskoczyć na sąsiednią pętlę, więc dolina zmieniała szerokość w jednej komórce i teren spadał ścianą (na tej mapie aż o 37 m). Teraz łagodność liczę w samym miejscu terenu (zmienia się płynnie), na mapie i w okolicy za granicą.
+- **Rodzaje ziemi cofnięte:** kolory ziemi i las są jak przed zmianą; w symulacji nie ma już rodzaju ziemi.
+- **Łęg nadrzeczny został** (zatwierdzony przez gracza jako wygląd lasu): wąski pas wierzb i olch wzdłuż rzek, nisko nad wodą, liczony teraz od odległości od wody zamiast od „mokrej łąki”.
+
+**Sprawdzone:**
+- 14 testów przechodzi. Nowe testy: brak uskoków ponad 5 m na lądzie (mapy 475646 i 777) i łęg tylko blisko rzeki.
+- Na 4 mapach:
+  - największy skok wysokości między sąsiednimi komórkami lądu to ok. 3 m (strome zbocza), wcześniej 37 m;
+  - pionowych uskoków na lądzie nie ma, zostało tylko kilka drobnych skoków na dnie rzeki pod wodą.
+- Zrzut z gry w miejscu dawnej ściany: zbocze schodzi łagodnie do doliny.

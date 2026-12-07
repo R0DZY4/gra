@@ -22,7 +22,7 @@ namespace Osada.Simulation.Map
     {
         Deciduous, // liściaste (dąb, buk, olcha): niżej, w dolinach
         Conifer,   // iglaste (świerk, sosna): wyżej, na zboczach
-        Riparian   // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek, na mokrej łące
+        Riparian   // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek
     }
 
     // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).
@@ -68,7 +68,6 @@ namespace Osada.Simulation.Map
         // Głębokość wody w rzekach w metrach. Lustro wody = Heights + WaterDepth.
         public readonly float[] WaterDepth = new float[Resolution * Resolution];
         public readonly byte[] Forest = new byte[Resolution * Resolution];         // 0 brak, 1 skraj lasu, 2 gęsty las
-        public readonly GroundKind[] Ground = new GroundKind[Resolution * Resolution]; // rodzaj ziemi (Ground.cs)
         public readonly List<TreeData> Trees = new List<TreeData>();
         public readonly List<RiverPath> Rivers = new List<RiverPath>();
 
@@ -87,7 +86,6 @@ namespace Osada.Simulation.Map
         public static bool InBounds(int x, int z) => x >= 0 && z >= 0 && x < Resolution && z < Resolution;
 
         public TerrainType TypeAt(float x, float z) => Types[Index(ClampCell(x), ClampCell(z))];
-        public GroundKind GroundAt(float x, float z) => Ground[Index(ClampCell(x), ClampCell(z))];
 
         // Wysokość terenu w dowolnym punkcie (w metrach), płynnie między środkami komórek.
         public float HeightAt(float x, float z)
