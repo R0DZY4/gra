@@ -305,7 +305,7 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Wrzosowisko nie zmienia koloru z porą roku. Granice między rodzajami są lekko rozmyte (ok. 2 m), żeby nie było ostrych linii.
 - **Las** rośnie tylko na żyznej łące, mokrej łące i suchej murawie, a na halach zostały rzadkie drzewa u stóp gór. Na piargu, wrzosowisku, skale i w śniegu lasu nie ma.
 - **Łęg nadrzeczny:** nowy rodzaj drzewa w symulacji. Na mokrej łące rosną pasy wierzb (niskie, szerokie, srebrzystozielone) i olch (smukłe, ciemne). Różnią się tylko wyglądem.
-- Dokument projektu: tabela rodzajów ziemi, wiersz „Las”, a przy drwalu odrastanie lasu i leśniczy (na etap drwali, na razie nic z tego nie zbudowane).
+- Dokument projektu: tabela rodzajów ziemi i wiersz „Las” (trzy wyglądy drzew). Z lasu przeniosłem tylko wygląd, bez żadnej mechaniki (korekta gracza: bez drewna, zwierzyny, leśniczego i odrastania).
 
 **Problem po drodze:** w okolicy za granicą śnieg wyszedł w kanciastych blokach, bo kolor zmieniał się skokowo na rzadkiej siatce. W górach skałę i śnieg nakładam teraz płynnie według nachylenia i wysokości.
 
