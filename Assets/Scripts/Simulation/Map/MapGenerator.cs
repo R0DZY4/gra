@@ -260,8 +260,9 @@ namespace Osada.Simulation.Map
                 }
                 for (int f = 0; f < rr.Fords; f++)
                     path.FordPositions.Add(r.Range(0.15f, 0.85f));
+                int firstTouch = AlignToEarlierRivers(map, path);
                 for (int f = 0; f < 2 && fallsLeft > 0; f++)
-                    if (TryWaterfall(map, path, k == 0 && hasTributary, h))
+                    if (TryWaterfall(map, path, k == 0 && hasTributary, h, firstTouch - 10))
                         fallsLeft--;
                 map.Rivers.Add(path);
 
@@ -270,6 +271,71 @@ namespace Osada.Simulation.Map
         }
 
         const float JoinAt = 0.55f; // w którym miejscu biegu głównej rzeki wpada dopływ
+
+        // Gdzie koryto rzeki styka się z korytem wcześniejszej (dopływ przy ujściu, rzeka przecinająca inną), lustro
+        // musi być wspólne, inaczej woda ma schodki. Dopływ meandruje i często dotyka rzeki głównej wcześniej niż
+        // w punkcie ujścia, wyżej w jej biegu. W punktach styku rzeka przejmuje więc lustro wcześniejszej rzeki,
+        // a między nimi i poza nimi zachowuje swój spadek (poprawka zmienia się liniowo, przed pierwszym
+        // i za ostatnim stykiem jest stała). Zwraca indeks pierwszego styku (albo liczbę punktów, gdy styku nie ma).
+        static int AlignToEarlierRivers(MapData map, RiverPath path)
+        {
+            var pts = path.Points;
+            int n = pts.Count;
+            var fix = new float[n];
+            var anchored = new bool[n];
+            int first = n, last = -1;
+            for (int i = 0; i < n; i++)
+            {
+                foreach (var other in map.Rivers)
+                {
+                    float best = float.MaxValue;
+                    int bj = 0;
+                    for (int j = 0; j < other.Points.Count; j++)
+                    {
+                        float dx = other.Points[j].X - pts[i].X, dz = other.Points[j].Y - pts[i].Y;
+                        float d = dx * dx + dz * dz;
+                        if (d < best)
+                        {
+                            best = d;
+                            bj = j;
+                        }
+                    }
+                    float touch = other.HalfWidths[bj] + path.HalfWidths[i] + 4f;
+                    if (best > touch * touch)
+                        continue;
+                    fix[i] = other.Levels[bj] - path.Levels[i];
+                    anchored[i] = true;
+                    first = Math.Min(first, i);
+                    last = i;
+                    break;
+                }
+            }
+            if (last < 0)
+                return n;
+            for (int i = 0; i < n; i++)
+            {
+                if (anchored[i])
+                    continue;
+                if (i < first)
+                    fix[i] = fix[first];
+                else if (i > last)
+                    fix[i] = fix[last];
+                else
+                {
+                    int a = i - 1, b = i + 1;
+                    while (!anchored[a]) a--;
+                    while (!anchored[b]) b++;
+                    fix[i] = fix[a] + (fix[b] - fix[a]) * (i - a) / (float)(b - a);
+                }
+            }
+            for (int i = 0; i < n; i++)
+                path.Levels[i] += fix[i];
+            // Rzeka nigdzie nie płynie pod górę (punkty styku zostają, jak są).
+            for (int i = 1; i < n; i++)
+                if (!anchored[i] && path.Levels[i] > path.Levels[i - 1])
+                    path.Levels[i] = path.Levels[i - 1];
+            return first;
+        }
 
         // --- Wodospad -----------------------------------------------------------------------------
 
@@ -331,7 +397,7 @@ namespace Osada.Simulation.Map
             dir = dir * (1f / MathF.Max(dir.Length, 0.001f));
         }
 
-        static bool TryWaterfall(MapData map, RiverPath path, bool mainWithTributary, float[] h)
+        static bool TryWaterfall(MapData map, RiverPath path, bool mainWithTributary, float[] h, int maxIndex)
         {
             var pts = path.Points;
             int n = pts.Count;
@@ -354,7 +420,8 @@ namespace Osada.Simulation.Map
 
             int best = -1;
             float bestDrop = FallMinDrop, bestHeight = 0;
-            for (int i = Math.Max(L, (int)(n * 0.12f)); i < Math.Min(n - L, (int)(n * 0.88f)); i++)
+            // Próg nie leży w miejscu styku z inną rzeką (maxIndex: kawałek przed pierwszym stykiem).
+            for (int i = Math.Max(L, (int)(n * 0.12f)); i < Math.Min(Math.Min(n - L, (int)(n * 0.88f)), maxIndex); i++)
             {
                 float t = i / (float)(n - 1);
                 bool clash = mainWithTributary && MathF.Abs(t - JoinAt) < 0.06f;
@@ -565,10 +632,11 @@ namespace Osada.Simulation.Map
                 return;
 
             float depth = (0.6f + 0.4f * Noise.Fbm(bt * 7, 3.1f, s + 11)) * (0.85f + 0.3f * bt);
+            float fordWeight = 0;
             foreach (float ford in path.FordPositions)
             {
                 float k = (bt - ford) / 0.02f;
-                depth *= 1 - 0.8f * MathF.Exp(-k * k); // bród: tu rzeka jest płytka
+                fordWeight = MathF.Max(fordWeight, MathF.Exp(-k * k));
             }
             // Kocioł pod wodospadem: głębiej przez ok. 30 m poniżej progu.
             foreach (int fall in path.FallIndices)
@@ -579,12 +647,22 @@ namespace Osada.Simulation.Map
             }
             float kappa = curvature[si] + (curvature[si + 1] - curvature[si]) * ft;
             float bend = Math.Clamp(kappa * halfWidth * 4f, -1f, 1f);
-            depth *= RiverShape.CrossProfile(gentle, Math.Clamp(sideOffset / halfWidth, -1f, 1f), bend);
-            if (!cells.IsRiver[idx] || depth > cells.Depth[idx])
+            float profile = RiverShape.CrossProfile(gentle, Math.Clamp(sideOffset / halfWidth, -1f, 1f), bend);
+            depth *= profile;
+            // Bród: płaskie, płytkie dno (ok. 1 m wody) na prawie całej szerokości, przy brzegach jak wszędzie.
+            // Wcześniej mnożyliśmy całą głębokość przez 0,2 i prawie cały bród miał po 20–40 cm wody:
+            // piana przy brzegu wychodziła wtedy na środek rzeki, a brzeg był poszarpany.
+            float fordBed = FordDepth * MathF.Pow(profile, 0.35f);
+            depth += (MathF.Min(depth, fordBed) - depth) * fordWeight;
+            // Gdzie koryta się nakładają, lustro zostaje z rzeki, która była tu pierwsza (poziomy w miejscu styku
+            // są już wyrównane, AlignToEarlierRivers), a głębokość z głębszej. Inaczej lustro byłoby mozaiką z dwóch rzek.
+            if (!cells.IsRiver[idx])
             {
                 cells.Depth[idx] = depth;
                 cells.Level[idx] = levelN;
             }
+            else if (depth > cells.Depth[idx])
+                cells.Depth[idx] = depth;
             cells.IsRiver[idx] = true;
         }
 
@@ -632,6 +710,7 @@ namespace Osada.Simulation.Map
 
         // Głęboka woda zaczyna się od tej względnej głębokości. Płytsza woda to płycizna lub bród.
         const float DeepWaterThreshold = 0.3f;
+        const float FordDepth = 0.24f; // względna głębokość dna w brodzie (poniżej DeepWaterThreshold, więc da się przejść)
 
         static void ClassifyTerrain(TerrainType[] types, float[] h, float[] riverDepth, bool[] isRiver)
         {

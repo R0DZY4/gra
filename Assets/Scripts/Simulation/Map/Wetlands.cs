@@ -78,6 +78,28 @@ namespace Osada.Simulation.Map
 
         // Jezioro przytulone do rzeki: okrągławe, jego brzeg od strony rzeki zachodzi na koryto, więc woda jeziora
         // łączy się z rzeką na odcinku ok. 100 m. Lustro na wysokości rzeki w tym miejscu.
+        const float LakeBlend = 40f; // m od brzegu koryta, na których lustro jeziora przechodzi w lustro rzeki
+
+        static float SurfaceNearRiver(RiverPath river, int at, float x, float z, float lake)
+        {
+            int from = Math.Max(0, at - 120), to = Math.Min(river.Points.Count - 1, at + 120);
+            float best = float.MaxValue;
+            int bj = at;
+            for (int j = from; j <= to; j++)
+            {
+                float dx = river.Points[j].X - x, dz = river.Points[j].Y - z;
+                float d = dx * dx + dz * dz;
+                if (d < best)
+                {
+                    best = d;
+                    bj = j;
+                }
+            }
+            float hw = river.HalfWidths[bj];
+            float t = Noise.SmoothStep(hw, hw + LakeBlend, MathF.Sqrt(best));
+            return river.Levels[bj] + (lake - river.Levels[bj]) * t;
+        }
+
         static bool TryLake(MapData map, MapRandom r)
         {
             if (map.Rivers.Count == 0)
@@ -138,9 +160,12 @@ namespace Osada.Simulation.Map
                 float q = LakeShape(center, radius, px, pz, s);
                 if (q <= 1)
                 {
-                    float ground = surface - 0.15f - maxDepth * (1 - q * q);
+                    // Tam, gdzie jezioro styka się z rzeką, lustro przechodzi płynnie w lustro rzeki
+                    // (rzeka opada wzdłuż biegu, jezioro jest płaskie; bez tego na styku byłby schodek).
+                    float here = SurfaceNearRiver(river, at, px, pz, surface);
+                    float ground = here - 0.15f - maxDepth * (1 - q * q);
                     map.Heights[i] = MathF.Min(map.Heights[i], ground);
-                    map.StillWater[i] = surface - map.Heights[i];
+                    map.StillWater[i] = here - map.Heights[i];
                     map.Wetland[i] = WetlandKind.Lake;
                     map.Types[i] = TerrainType.Meadow;
                     map.Forest[i] = 0;

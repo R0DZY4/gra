@@ -213,7 +213,9 @@ Shader "Osada/Water"
                 // Jasność (za granicą mapy ciemniej) i miękki, ruchomy brzeg.
                 color *= input.color.r;
                 alpha *= saturate(shoreDepth / _EdgeSoftness);
-                alpha *= saturate(input.color.a * 2);
+                // Brzeg wyznacza tylko głębokość (przecięcie lustra z terenem). Wierzchołki dołożone wokół wody
+                // (Grow) leżą pod gruntem, więc nie trzeba ich dodatkowo wygaszać; wygaszanie po wierzchołkach
+                // rysowało brzeg w ząbki siatki co 2 m.
 
                 color = MixFog(color, input.fogFactor);
                 return half4(color, alpha);

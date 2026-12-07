@@ -435,3 +435,25 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
   - jezioro na ok. 1 na 3 mapy.
 - Zrzuty z gry: jezioro z zatoczkami przy rzece, staw na łące, wodospad z bliska (biała woda, skały, kocioł, mgiełka) i z góry (bez ściany przez dolinę).
 - Uwaga: mgiełka używa shadera cząsteczek URP, szukanego po nazwie. W edytorze działa. W zbudowanej grze trzeba będzie dodać ten shader do zawsze dołączanych, inaczej mgiełki nie będzie (wodospad pozostanie).
+
+## 2026-12-07 · Równe lustro wody, gładsze brody
+
+**Co zrobiłem:**
+- **Schodki wody przy łączeniu rzek (mapa 177356):**
+  - Przyczyna: dopływ miał poziom wody liczony od punktu ujścia, ale meandrując dotykał rzeki głównej już wcześniej, wyżej w jej biegu, gdzie woda stoi wyżej. Na wspólnych komórkach brany był poziom tej rzeki, która była tam głębsza, więc lustro było mozaiką z dwóch poziomów (do 1,2 m różnicy).
+  - Teraz w każdym miejscu, gdzie koryto rzeki dotyka koryta wcześniejszej, rzeka przejmuje jej lustro, a pomiędzy tymi miejscami poziom zmienia się płynnie. Na wspólnych komórkach lustro zostaje z rzeki, która była tam pierwsza.
+  - Wodospad nie powstaje w miejscu styku z inną rzeką.
+- **Jezioro przy rzece:** lustro jeziora przechodzi płynnie w lustro rzeki na 40 m od koryta (rzeka opada, jezioro jest płaskie, więc na styku był mały schodek).
+- **Brody (mapa 252717, zrzut gracza):**
+  - Przyczyna: bród był robiony przez zmniejszenie głębokości całego koryta do 1/5. Prawie cały bród miał przez to 20–40 cm wody, a shader rysuje pianę przy brzegu tam, gdzie wody jest mniej niż 35 cm. Piana wychodziła na środek rzeki w białe plamki, a brzeg był poszarpany.
+  - Teraz bród ma płaskie dno z ok. 1 m wody na prawie całej szerokości. Przy brzegach jest jak wszędzie. Nadal da się go przejść (płycizna).
+  - Shader nie wygasza już wody po wierzchołkach siatki co 2 m. Brzeg wyznacza tylko przecięcie lustra z terenem.
+
+**Sprawdzone:**
+- Pomiar na 11 mapach (177356, 475646, 252717, 1, 777, 12345, 23770 i inne): 0 skoków lustra większych niż 0,4 m między sąsiednimi komórkami wody, poza 50 m od wodospadów. Wcześniej na 177356 było 178 takich miejsc. Wszystkie mapy przechodzą walidację.
+- 21 testów przechodzi.
+- Zrzut brodu na 252717 po zmianie dna: mniej piany na środku, ale przy wewnętrznym brzegu zakola zostały jeszcze strzępy piany.
+
+**Nie sprawdzone / otwarte:**
+- Edytor Unity zamknął się w trakcie, więc nie ma zrzutu po zmianie shadera. Lustro wody liczone z danych jest gładkie, ale wygląd trzeba obejrzeć w grze.
+- Ząbkowany brzeg widziany z góry może też pochodzić z upraszczania siatki terenu przez Unity (heightmapPixelError = 3). Przy prawie płaskim brzegu kilka centymetrów błędu przesuwa linię wody o metry. Jeszcze tego nie zmieniłem.
