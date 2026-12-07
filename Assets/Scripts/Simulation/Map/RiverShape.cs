@@ -73,6 +73,23 @@ namespace Osada.Simulation.Map
             return points;
         }
 
+        // Czy koryto (szerokość do halfWidth) dotyka samo siebie: dwa punkty daleko od siebie wzdłuż biegu,
+        // a blisko na mapie (bliżej niż dwie szerokości koryta i kilkanaście metrów brzegu między nimi).
+        // Zwykłe ostre zakole tego nie spełnia: tam punkty blisko na mapie są też blisko wzdłuż biegu.
+        public static bool TouchesItself(List<Vec2> points, float halfWidth)
+        {
+            float touch = 2 * halfWidth + 15f;
+            int skip = (int)MathF.Ceiling(2.2f * touch / Step);
+            for (int i = 0; i < points.Count; i += 2)
+                for (int j = i + skip; j < points.Count; j += 2)
+                {
+                    float dx = points[j].X - points[i].X, dz = points[j].Y - points[i].Y;
+                    if (dx * dx + dz * dz < touch * touch)
+                        return true;
+                }
+            return false;
+        }
+
         // Punkt i kierunek łamanej w odległości a od jej początku.
         static void PointOnLine(List<Vec2> line, float[] cum, float a, out Vec2 point, out Vec2 dir)
         {

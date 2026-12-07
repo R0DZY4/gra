@@ -241,8 +241,25 @@ namespace Osada.Simulation.Map
                 }
 
                 var valley = BuildValley(rr, rr.From, to, r, s + k * 17);
-                var points = RiverShape.Meanders(valley, rr.HalfWidthMeters, rr.Sinuosity, s + k * 31 + 5, 150f, 150f);
-                var path = new RiverPath { JoinsMainRiver = rr.JoinsMainRiver };
+                // Pętle meandrów nie mogą dotykać sąsiednich pętli tej samej rzeki (koryto rozwidlałoby się wokół
+                // wyspy, co wygląda nienaturalnie). Jeśli dotykają, meandry są łagodniejsze.
+                float sinuosity = rr.Sinuosity;
+                var points = RiverShape.Meanders(valley, rr.HalfWidthMeters, sinuosity, s + k * 31 + 5, 150f, 150f);
+                for (int tries = 0; tries < 8 && RiverShape.TouchesItself(points, rr.HalfWidthMeters * 1.6f); tries++)
+                {
+                    sinuosity *= 0.85f;
+                    points = RiverShape.Meanders(valley, rr.HalfWidthMeters, sinuosity, s + k * 31 + 5, 150f, 150f);
+                }
+                // Rzeki nie przechodzą przez siebie: rzeka kończy się tam, gdzie pierwszy raz dotyka wcześniejszej
+                // rzeki (wpada do niej). Dalszy bieg znika, a rzeka staje się dopływem (za mapą nie płynie dalej).
+                bool joins = rr.JoinsMainRiver;
+                int mouth = MouthAtEarlierRiver(map, points, rr.HalfWidthMeters * 1.4f);
+                if (mouth >= 0)
+                {
+                    points.RemoveRange(mouth + 1, points.Count - mouth - 1);
+                    joins = true;
+                }
+                var path = new RiverPath { JoinsMainRiver = joins };
                 path.Points.AddRange(points);
 
                 float length = (points.Count - 1) * RiverShape.Step;
@@ -272,6 +289,42 @@ namespace Osada.Simulation.Map
         }
 
         const float JoinAt = 0.55f; // w którym miejscu biegu głównej rzeki wpada dopływ
+
+        // Indeks punktu, w którym rzeka wpada do wcześniejszej rzeki: od pierwszego styku koryt idziemy jeszcze
+        // kawałek, dopóki zbliżamy się do nurtu tamtej rzeki, żeby ujście było w jej korycie. -1, gdy styku nie ma.
+        static int MouthAtEarlierRiver(MapData map, List<Vec2> pts, float halfWidth)
+        {
+            if (map.Rivers.Count == 0)
+                return -1;
+            float Nearest(int i, out float otherHalfWidth)
+            {
+                float best = float.MaxValue;
+                otherHalfWidth = 0;
+                foreach (var other in map.Rivers)
+                    for (int j = 0; j < other.Points.Count; j++)
+                    {
+                        float dx = other.Points[j].X - pts[i].X, dz = other.Points[j].Y - pts[i].Y;
+                        float d = dx * dx + dz * dz;
+                        if (d < best)
+                        {
+                            best = d;
+                            otherHalfWidth = other.HalfWidths[j];
+                        }
+                    }
+                return MathF.Sqrt(best);
+            }
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float d = Nearest(i, out float ohw);
+                if (d > ohw + halfWidth + 2f)
+                    continue;
+                int end = i;
+                while (end + 1 < pts.Count && end < i + 20 && Nearest(end + 1, out _) < d)
+                    d = Nearest(++end, out _);
+                return Math.Max(end, 2);
+            }
+            return -1;
+        }
 
         // Gdzie koryto rzeki styka się z korytem wcześniejszej (dopływ przy ujściu, rzeka przecinająca inną), lustro
         // musi być wspólne, inaczej woda ma schodki. Dopływ meandruje i często dotyka rzeki głównej wcześniej niż

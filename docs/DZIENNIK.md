@@ -498,3 +498,20 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Na 20 mapach nie ma żadnego schodka wody między bagnem a rzeką.
 - Zrzuty z gry (mapy 2 i 3): mozaika oczek i rozlewisk wokół meandrów rzeki, kępy olch i wierzb.
 - Na mapie 2 bagno objęło najpierw wodospad. Dodałem warunek, który trzyma bagno z dala od wodospadów.
+
+## 2026-12-07 · Rzeki nie przechodzą przez siebie
+
+**Co było nie tak (zrzut gracza):**
+- Rzeka, która nie jest dopływem, płynęła od brzegu do brzegu mapy i potrafiła przeciąć inną rzekę na wylot (krzyżówka dwóch koryt).
+- Dopływ też mógł przejść przez rzekę główną, zanim doszedł do miejsca ujścia.
+- Duże pętle meandrów czasem dotykały sąsiedniej pętli tej samej rzeki. Koryto rozwidlało się wtedy wokół wyspy.
+
+**Co zrobiłem:**
+- Rzeka kończy się tam, gdzie pierwszy raz dotyka wcześniejszej rzeki: wpada do niej (ujście sięga do nurtu tamtej rzeki). Dalszy bieg znika, a za mapą rzeka nie płynie dalej, bo jest teraz dopływem.
+- Jeśli koryto dotyka samo siebie (dwa miejsca daleko od siebie wzdłuż biegu, a bliżej niż dwie szerokości koryta i ok. 15 m brzegu na mapie), meandry tej rzeki są łagodniejsze, aż przestaną się stykać (najwyżej 8 prób, za każdym razem o 15% mniej).
+
+**Sprawdzone:**
+- 30 map, 19 z nich z więcej niż jedną rzeką: żadna rzeka nie przechodzi przez inną, każda styka się z wcześniejszą tylko w jednym miejscu (w ujściu). Wszystkie mapy przechodzą sprawdzenie grywalności.
+- Na 1 z tych map zostało miejsce, gdzie pętle są bliżej niż w moim pomiarze (mierzę z największą szerokością rzeki, ostrzej niż generator). Nie sprawdziłem tego miejsca na zrzucie.
+- 26 testów przechodzi.
+- Zrzut z gry (mapa 4): dopływ wpada do rzeki głównej i się kończy.
