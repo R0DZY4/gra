@@ -457,3 +457,22 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 **Nie sprawdzone / otwarte:**
 - Edytor Unity zamknął się w trakcie, więc nie ma zrzutu po zmianie shadera. Lustro wody liczone z danych jest gładkie, ale wygląd trzeba obejrzeć w grze.
 - Ząbkowany brzeg widziany z góry może też pochodzić z upraszczania siatki terenu przez Unity (heightmapPixelError = 3). Przy prawie płaskim brzegu kilka centymetrów błędu przesuwa linię wody o metry. Jeszcze tego nie zmieniłem.
+
+## 2026-12-07 · Różne kształty mokradeł
+
+**Co zrobiłem (prośba gracza: mokradła mają mieć różne kształty, nie tylko półksiężyc):**
+- **Starorzecze** to teraz losowa krzywa dawnego koryta, a nie łuk okręgu:
+  - kierunek koryta jest sumą łuku i fali, więc z ziarna wychodzi płynnie wszystko od prawie prostego pasa, przez półksiężyc i haczyk, po wydłużone S;
+  - długość 70–240 m, szerokość zmienia się wzdłuż oczka, końce są ostrzejsze albo tępsze;
+  - brzeg jest poszarpany szumem o losowej sile i skali;
+  - ok. 30% starorzeczy jest częściowo zarośniętych i rozpada się na łańcuch 2–4 oczek różnej długości;
+  - część pojedynczych oczek ma małą wysepkę (koryto jest tam szersze).
+- **Ols** to wydłużona (1,4–3 razy), czasem wygięta elipsa w losowym kierunku, z poszarpanym skrajem. Woda między olchami jest w kilku skalach: oczka o losowej wielkości, w co drugim olsie rozgałęzione odnogi wychodzące od oczek, do tego drobne kałuże.
+- Liczba (0–3 każdego rodzaju), położenie i rośliny bez zmian, wciąż tylko wygląd.
+- Przed policzeniem całego kształtu sprawdzam szybko miejsce wzdłuż dawnego koryta, żeby nieudane próby nie spowalniały generatora.
+
+**Sprawdzone:**
+- Nowy test: woda stojąca na mokradłach i w stawach ma płaską taflę, bez schodków (4 mapy). Razem 25 testów, wszystkie przechodzą.
+- Podgląd z góry 14 mokradeł z map 1–8: półksiężyce różnej grubości, haczyki, S, łańcuchy oczek, wysepka, olsy różnej wielkości. Żadne dwa nie są takie same.
+- Zrzuty z gry: łańcuch trzech oczek, oczko z wysepką, ols z płatami wody różnej wielkości.
+- Czas generowania się nie zmienił (ok. 4–5 s). Mapa 5 trwa ok. 10 s, bo generator robi ją dwa razy, niezależnie od mokradeł.

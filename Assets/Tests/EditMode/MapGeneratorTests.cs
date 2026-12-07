@@ -149,6 +149,27 @@ namespace Osada.Simulation.Tests
             Assert.Greater(total, 0, "na żadnej z map nie ma mokradeł");
         }
 
+        // Woda stojąca na mokradłach i w stawach ma płaską taflę (bez schodków), także gdy starorzecze
+        // rozpada się na łańcuch oczek albo ols ma wiele płatów wody.
+        [Test]
+        public void StillWaterIsFlat([Values(1, 777, 475646, 252717)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            const int n = MapData.Resolution;
+            for (int z = 0; z < n - 1; z++)
+            for (int x = 0; x < n - 1; x++)
+            {
+                int i = MapData.Index(x, z);
+                var kind = map.Wetland[i];
+                if (map.StillWater[i] <= 0 || kind == WetlandKind.Lake)
+                    continue; // jezioro przy rzece łagodnie przechodzi w jej lustro
+                foreach (int j in new[] { i + 1, i + n })
+                    if (map.StillWater[j] > 0 && map.Wetland[j] == kind)
+                        Assert.AreEqual(map.Heights[i] + map.StillWater[i], map.Heights[j] + map.StillWater[j], 0.01f,
+                            $"schodek wody w ({x}, {z})");
+            }
+        }
+
         // Każda mapa ma góry (pasma po erozji nie spadają do wysokości wzgórz), ale nie za dużo,
         // i nie ma gór ciągnących się wzdłuż brzegu mapy.
         [Test]

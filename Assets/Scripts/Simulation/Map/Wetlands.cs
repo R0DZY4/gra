@@ -1,10 +1,10 @@
 // Mokradła (decyzja gracza): starorzecza i olsy. Na razie tylko wygląd: woda i drzewa.
 // Da się po nich chodzić i budować jak wszędzie, nie zmieniają kosztów ruchu (rodzaj terenu zostaje łąką).
 //
-//   - Starorzecze: dawne zakole odcięte od rzeki. Wygięte oczko ciemnej, stojącej wody w kształcie półksiężyca,
-//     obok rzeki w płaskim, szerokim odcinku doliny. Po brzegach wierzby i olchy (jak łęg).
+//   - Starorzecze: dawne zakole odcięte od rzeki. Oczko ciemnej, stojącej wody o losowym kształcie (półksiężyc,
+//     S, prosty pas, łańcuch oczek, czasem wysepka; decyzja gracza: różne kształty), obok rzeki w płaskim, szerokim odcinku doliny. Po brzegach wierzby i olchy (jak łęg).
 //     Gdy na mapie nie ma płaskiego odcinka rzeki, starorzecza nie ma.
-//   - Ols: płat od kilkudziesięciu do ponad stu metrów w wilgotnym, płaskim miejscu doliny (przy rzece albo na
+//   - Ols: wydłużony, nieregularny płat od kilkudziesięciu do ponad stu metrów w wilgotnym, płaskim miejscu doliny (przy rzece albo na
 //     skraju lasu). Gęste olchy, a między nimi nieregularne płaty płytkiej, ciemnej wody. Na skraju ols
 //     przechodzi w zwykły las albo łęg.
 // [propozycja Claude] W każdej grze 0–3 starorzeczy i 0–3 olsów, losowane niezależnie.
@@ -279,6 +279,125 @@ namespace Osada.Simulation.Map
 
         // --- Starorzecze -----------------------------------------------------------------------
 
+        // Kształt starorzecza (decyzja gracza: różne kształty, żadne dwa nie wyglądają jak skopiowane).
+        // Dawne koryto to krzywa, której kierunek jest sumą łuku i fali: z ziarna wychodzi płynnie wszystko od prawie
+        // prostego pasa, przez półksiężyc, po wydłużone S. Szerokość zmienia się wzdłuż koryta. Czasem koryto jest
+        // częściowo zarośnięte i rozpada się na łańcuch 2–4 oczek, czasem ma wysepkę. Brzeg jest poszarpany szumem.
+        sealed class OxbowForm
+        {
+            public Vec2[] Points;
+            public float[] HalfWidths;
+            public float MaxHalfWidth;
+            public bool HasIsland;
+            public Vec2 Island;
+            public float IslandRadius;
+            public float WobbleAmp, WobbleScale;
+        }
+
+        static OxbowForm MakeOxbowForm(MapRandom r)
+        {
+            float length = r.Range(70f, 240f);
+            float bend = r.Range(-1f, 1f);
+            float arc = MathF.Sign(bend) * MathF.Pow(MathF.Abs(bend), 0.6f) * 3.8f; // całkowity skręt łuku (rad)
+            float wave = r.NextFloat();
+            wave = wave * wave * 1.3f;                                               // wychylenie fali S (rad)
+            float phase = r.Range(-0.5f, 0.5f);
+            float halfWidth = r.Range(4f, 9f);
+            float widthVar = r.Range(0f, 0.55f);
+            float taper = r.Range(0.3f, 0.6f);
+            int pools = r.NextFloat() < 0.3f ? 2 + r.Next(3) : 1;
+            bool island = pools == 1 && halfWidth > 5.5f && r.NextFloat() < 0.3f;
+            float islandAt = r.Range(-0.3f, 0.3f);
+            float islandSize = r.Range(0.35f, 0.5f);
+            int widthSeed = r.Next(100000);
+            var f = new OxbowForm { WobbleAmp = r.Range(0.4f, 3f), WobbleScale = r.Range(6f, 20f) };
+
+            const float step = 1.5f;
+            int count = (int)(length / step) + 1;
+            f.Points = new Vec2[count];
+            f.HalfWidths = new float[count];
+            var pos = new Vec2(0, 0);
+            for (int k = 0; k < count; k++)
+            {
+                float u = -1 + 2f * k / (count - 1);
+                f.Points[k] = pos;
+                float heading = arc * u * 0.5f + wave * MathF.Cos(MathF.PI * u + phase);
+                pos = pos + new Vec2(MathF.Cos(heading), MathF.Sin(heading)) * step;
+
+                float hw = halfWidth * MathF.Pow(MathF.Max(0, 1 - u * u), taper);
+                hw *= 1 + widthVar * (Noise.Fbm(u * 2.5f + 3.1f, 0.7f, widthSeed, 2) - 0.5f) * 2;
+                if (pools > 1)
+                {
+                    // Oczka różnej długości (położenie przerw przesunięte szumem), przerwy zarośnięte na kilka metrów.
+                    float along = (u + 1) * 0.5f + (Noise.Fbm(u * 1.7f + 5.3f, 2.9f, widthSeed + 7, 2) - 0.5f) * 0.5f / pools;
+                    hw *= Noise.SmoothStep(0.22f, 0.55f, MathF.Abs(MathF.Sin(MathF.PI * pools * along)));
+                }
+                if (island)
+                {
+                    float k2 = (u - islandAt) / 0.18f;
+                    hw *= 1 + 0.8f * MathF.Exp(-k2 * k2); // przy wysepce koryto jest szersze
+                }
+                f.HalfWidths[k] = hw;
+                f.MaxHalfWidth = MathF.Max(f.MaxHalfWidth, hw);
+            }
+            // Środek kształtu w (0, 0).
+            var mean = new Vec2(0, 0);
+            foreach (var q in f.Points)
+                mean = mean + q;
+            mean = mean * (1f / count);
+            for (int k = 0; k < count; k++)
+                f.Points[k] = f.Points[k] - mean;
+            if (island)
+            {
+                int at = Math.Clamp((int)((islandAt + 1) * 0.5f * (count - 1)), 0, count - 1);
+                f.HasIsland = true;
+                f.Island = f.Points[at];
+                f.IslandRadius = f.HalfWidths[at] * islandSize;
+            }
+            return f;
+        }
+
+        // Obraca kształt (oś od początku do końca wzdłuż kierunku dir) i przesuwa o offset.
+        static void PlaceOxbow(OxbowForm f, Vec2 dir, Vec2 offset)
+        {
+            var chord = f.Points[f.Points.Length - 1] - f.Points[0];
+            float angle = MathF.Atan2(dir.Y, dir.X) - MathF.Atan2(chord.Y, chord.X);
+            float c = MathF.Cos(angle), sn = MathF.Sin(angle);
+            Vec2 Turn(Vec2 q) => new Vec2(q.X * c - q.Y * sn, q.X * sn + q.Y * c) + offset;
+            for (int k = 0; k < f.Points.Length; k++)
+                f.Points[k] = Turn(f.Points[k]);
+            if (f.HasIsland)
+                f.Island = Turn(f.Island);
+        }
+
+        // Odległość od brzegu starorzecza w metrach: ujemna w wodzie, dodatnia na lądzie (też na wysepce).
+        // hwNear: szerokość koryta w najbliższym miejscu (do głębokości).
+        static float OxbowEdge(OxbowForm f, float x, float z, int s, out float hwNear)
+        {
+            float best = float.MaxValue;
+            hwNear = 1;
+            for (int k = 0; k < f.Points.Length; k++)
+            {
+                float hw = f.HalfWidths[k];
+                if (hw < 0.3f)
+                    continue;
+                float dx = f.Points[k].X - x, dz = f.Points[k].Y - z;
+                float e = MathF.Sqrt(dx * dx + dz * dz) - hw;
+                if (e < best)
+                {
+                    best = e;
+                    hwNear = hw;
+                }
+            }
+            if (f.HasIsland)
+            {
+                float dx = f.Island.X - x, dz = f.Island.Y - z;
+                float ri = f.IslandRadius * (1 + (Noise.Fbm(x / 5f, z / 5f, s + 805, 2) - 0.5f) * 0.6f);
+                best = MathF.Max(best, ri - MathF.Sqrt(dx * dx + dz * dz));
+            }
+            return best + (Noise.Fbm(x / f.WobbleScale, z / f.WobbleScale, s + 801, 2) - 0.5f) * 2 * f.WobbleAmp;
+        }
+
         static bool TryOxbow(MapData map, MapRandom r)
         {
             if (map.Rivers.Count == 0)
@@ -299,25 +418,48 @@ namespace Osada.Simulation.Map
             dir = dir * (1f / MathF.Max(dir.Length, 0.001f));
             float side = r.NextFloat() < 0.5f ? -1 : 1;
             var normal = new Vec2(-dir.Y, dir.X) * side;
-            float radius = r.Range(35f, 60f);
-            float halfWidth = r.Range(5f, 8f);
-            float span = r.Range(1.7f, 2.2f);                     // pół kąta łuku (rad)
-            var center = p + normal * (river.HalfWidths[at] + 22f + radius);
-            if (!Inside(center, EdgeMargin - radius))
+            var form = MakeOxbowForm(r);
+            PlaceOxbow(form, dir, new Vec2(0, 0));
+            // Najbliższa rzece część starorzecza ok. 22 m od brzegu rzeki.
+            float nearest = float.MaxValue;
+            foreach (var q in form.Points)
+                nearest = MathF.Min(nearest, q.X * normal.X + q.Y * normal.Y);
+            var offset = p + normal * (river.HalfWidths[at] + 22f + form.MaxHalfWidth - nearest);
+            for (int k = 0; k < form.Points.Length; k++)
+                form.Points[k] = form.Points[k] + offset;
+            if (form.HasIsland)
+                form.Island = form.Island + offset;
+
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (var q in form.Points)
+            {
+                minX = MathF.Min(minX, q.X); maxX = MathF.Max(maxX, q.X);
+                minZ = MathF.Min(minZ, q.Y); maxZ = MathF.Max(maxZ, q.Y);
+            }
+            float margin = form.MaxHalfWidth + 26f;
+            if (!Inside(new Vec2(minX - margin, minZ - margin), EdgeMargin * 0.5f) ||
+                !Inside(new Vec2(maxX + margin, maxZ + margin), EdgeMargin * 0.5f))
                 return false;
-            float facing = MathF.Atan2(normal.Y, normal.X);
+            // Szybkie sprawdzenie wzdłuż dawnego koryta, zanim policzymy cały kształt (to drogie).
+            for (int k = 0; k < form.Points.Length; k += 3)
+            {
+                int i = MapData.Index(Cell(form.Points[k].X), Cell(form.Points[k].Y));
+                if (map.Types[i] != TerrainType.Meadow || map.WaterDepth[i] > 0 || map.Wetland[i] != WetlandKind.None ||
+                    map.Heights[i] - river.Levels[at] > 3.5f)
+                    return false;
+            }
+            int x0 = Cell(minX - margin), x1 = Cell(maxX + margin), z0 = Cell(minZ - margin), z1 = Cell(maxZ + margin);
+            int s = map.NoiseSeed;
 
             // Sprawdzamy miejsce: łąka, nisko nad rzeką, bez wody i innych mokradeł w pobliżu.
-            float reach = radius + halfWidth + 12f;
-            int x0 = Cell(center.X - reach), x1 = Cell(center.X + reach), z0 = Cell(center.Y - reach), z1 = Cell(center.Y + reach);
             float lowest = float.MaxValue;
-            for (int z = z0; z <= z1; z++)
-            for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z += 2)
+            for (int x = x0; x <= x1; x += 2)
             {
                 int i = MapData.Index(x, z);
                 if (map.Wetland[i] != WetlandKind.None)
                     return false;
-                if (Crescent(center, radius, halfWidth + 8f, span, facing, x + 0.5f, z + 0.5f, out _) < 1)
+                if (OxbowEdge(form, x + 0.5f, z + 0.5f, s, out _) < 8f)
                 {
                     if (map.Types[i] != TerrainType.Meadow || map.WaterDepth[i] > 0)
                         return false;
@@ -329,21 +471,19 @@ namespace Osada.Simulation.Map
             if (lowest == float.MaxValue)
                 return false;
 
+            // Lustro jest płaskie (jedna wysokość dla całego starorzecza, także dla każdego oczka z łańcucha).
             float surface = lowest - 0.2f;
             float maxDepth = r.Range(0.9f, 1.5f);
-            int s = map.NoiseSeed;
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
                 int i = MapData.Index(x, z);
                 float px = x + 0.5f, pz = z + 0.5f;
-                // Brzeg lekko faluje, żeby oczko nie było jak z cyrkla.
-                float wobble = 1 + (Noise.Fbm(px / 18f, pz / 18f, s + 801, 2) - 0.5f) * 0.5f;
-                float q = Crescent(center, radius, halfWidth * wobble, span, facing, px, pz, out float across);
-                if (q < 1)
+                float e = OxbowEdge(form, px, pz, s, out float hwNear);
+                if (e < 0)
                 {
                     // Woda: najgłębiej w środku pasa, płyciej przy brzegu.
-                    float ground = surface - maxDepth * (1 - q * q) - 0.05f;
+                    float ground = surface - 0.05f - maxDepth * Noise.SmoothStep(0, 0.8f * MathF.Max(hwNear, 1.5f), -e);
                     map.Heights[i] = MathF.Min(map.Heights[i], ground);
                     map.StillWater[i] = surface - map.Heights[i];
                     map.Wetland[i] = WetlandKind.Oxbow;
@@ -353,7 +493,7 @@ namespace Osada.Simulation.Map
                 else
                 {
                     // Łagodny brzeg (ok. 6 m), a dalej pas wierzb i olch.
-                    float bankOut = (q - 1) * halfWidth * wobble;
+                    float bankOut = e;
                     if (bankOut < 6f)
                         map.Heights[i] = MathF.Min(map.Heights[i],
                             surface + 0.1f + (map.Heights[i] - surface - 0.1f) * Noise.SmoothStep(0, 6f, bankOut));
@@ -367,37 +507,9 @@ namespace Osada.Simulation.Map
                     }
                 }
             }
-            map.Wetlands.Add(new WetlandData { Kind = WetlandKind.Oxbow, X = center.X, Z = center.Y, Radius = radius });
+            float extent = MathF.Max(maxX - minX, maxZ - minZ) * 0.5f;
+            map.Wetlands.Add(new WetlandData { Kind = WetlandKind.Oxbow, X = (minX + maxX) * 0.5f, Z = (minZ + maxZ) * 0.5f, Radius = extent });
             return true;
-        }
-
-        // Położenie punktu względem półksiężyca: 0 w środku pasa wody, 1 na brzegu, więcej dalej.
-        // Pas biegnie po okręgu (środek, promień) w kącie ±span wokół kierunku facing i zwęża się ku końcom.
-        static float Crescent(Vec2 center, float radius, float halfWidth, float span, float facing,
-                              float x, float z, out float across)
-        {
-            float dx = x - center.X, dz = z - center.Y;
-            float dist = MathF.Sqrt(dx * dx + dz * dz);
-            across = dist - radius;
-            float angle = MathF.Abs(WrapAngle(MathF.Atan2(dz, dx) - facing));
-            float t = angle / span;
-            float width = t >= 1 ? 0 : halfWidth * MathF.Sqrt(1 - t * t);
-            // Za końcami łuku: odległość od zaokrąglonego końca.
-            if (width < 1f)
-            {
-                float endAngle = facing + span * MathF.Sign(WrapAngle(MathF.Atan2(dz, dx) - facing));
-                float ex = center.X + MathF.Cos(endAngle) * radius, ez = center.Y + MathF.Sin(endAngle) * radius;
-                float toEnd = MathF.Sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez));
-                return 1 + toEnd / MathF.Max(halfWidth, 1f);
-            }
-            return MathF.Abs(across) / width;
-        }
-
-        static float WrapAngle(float a)
-        {
-            while (a > MathF.PI) a -= 2 * MathF.PI;
-            while (a < -MathF.PI) a += 2 * MathF.PI;
-            return a;
         }
 
         // --- Ols -------------------------------------------------------------------------------
@@ -419,7 +531,8 @@ namespace Osada.Simulation.Map
                 return false;
 
             float radius = r.Range(25f, 65f);
-            float reach = radius * 1.5f;
+            var form = MakeCarrForm(r, cx, cz, radius);
+            float reach = form.A * 1.5f;
             int x0 = Cell(cx - reach), x1 = Cell(cx + reach), z0 = Cell(cz - reach), z1 = Cell(cz + reach);
             int s = map.NoiseSeed;
             // Płasko i bez wody, gór ani innych mokradeł.
@@ -428,12 +541,12 @@ namespace Osada.Simulation.Map
             for (int x = x0; x <= x1; x += 2)
             {
                 int i = MapData.Index(x, z);
-                if (Shape(cx, cz, radius, x + 0.5f, z + 0.5f, s) > 1.3f)
+                if (Shape(form, x + 0.5f, z + 0.5f, s) > 1.3f)
                     continue;
                 var t = map.Types[i];
                 if (t != TerrainType.Meadow || map.WaterDepth[i] > 0 || map.Wetland[i] != WetlandKind.None)
                     return false;
-                if (Shape(cx, cz, radius, x + 0.5f, z + 0.5f, s) <= 1f)
+                if (Shape(form, x + 0.5f, z + 0.5f, s) <= 1f)
                 {
                     low = MathF.Min(low, map.Heights[i]);
                     high = MathF.Max(high, map.Heights[i]);
@@ -448,16 +561,15 @@ namespace Osada.Simulation.Map
             {
                 int i = MapData.Index(x, z);
                 float px = x + 0.5f, pz = z + 0.5f;
-                float shape = Shape(cx, cz, radius, px, pz, s);
+                float shape = Shape(form, px, pz, s);
                 if (shape <= 1f)
                 {
                     map.Wetland[i] = WetlandKind.AlderCarr;
                     map.Ground[i] = GroundKind.WetMeadow;
                     // Płaty płytkiej, ciemnej wody między olchami (nie przy samym skraju). Przy wodzie olchy rzadsze,
                     // żeby korony jej nie zakryły.
-                    float pools = Noise.Fbm(px / 22f, pz / 22f, s + 811, 3);
-                    float wet = Noise.SmoothStep(0.48f, 0.6f, pools) * Noise.SmoothStep(1f, 0.75f, shape);
-                    map.Forest[i] = pools > 0.43f ? (byte)1 : (byte)2;
+                    float wet = CarrWater(form, px, pz, s, out bool nearWater) * Noise.SmoothStep(1f, 0.75f, shape);
+                    map.Forest[i] = nearWater ? (byte)1 : (byte)2;
                     if (wet > 0 && map.Heights[i] - surface < 0.8f)
                     {
                         float ground = surface - 0.05f - 0.3f * wet;
@@ -479,12 +591,54 @@ namespace Osada.Simulation.Map
             return true;
         }
 
-        // Kształt olsu: 0 w środku, 1 na skraju. Nieregularny brzeg z szumu.
-        static float Shape(float cx, float cz, float radius, float x, float z, int s)
+        // Kształt olsu (decyzja gracza: nieregularny i wydłużony, nie okrągły): wygięta elipsa w losowym kierunku
+        // z poszarpanym skrajem. Woda między olchami w kilku skalach: od małych kałuż przez oczka różnej wielkości
+        // po rozgałęzione rozlewiska; proporcje są losowe dla każdego olsu.
+        sealed class CarrForm
         {
-            float dx = x - cx, dz = z - cz;
-            float d = MathF.Sqrt(dx * dx + dz * dz) / radius;
-            return d + (Noise.Fbm(x / 28f, z / 28f, s + 813, 3) - 0.5f) * 0.7f;
+            public float X, Z, Cos, Sin, A, B, Bend, Ragged;
+            public float PoolScale, PoolThreshold, Branch, BranchScale, Puddles;
+        }
+
+        static CarrForm MakeCarrForm(MapRandom r, float cx, float cz, float radius)
+        {
+            float angle = r.Range(0f, MathF.PI);
+            float aspect = r.Range(1.4f, 3f);
+            return new CarrForm
+            {
+                X = cx, Z = cz, Cos = MathF.Cos(angle), Sin = MathF.Sin(angle),
+                A = radius * MathF.Sqrt(aspect), B = radius / MathF.Sqrt(aspect),
+                Bend = r.Range(-0.6f, 0.6f), Ragged = r.Range(0.45f, 0.9f),
+                PoolScale = r.Range(10f, 34f), PoolThreshold = r.Range(0.5f, 0.6f),
+                Branch = r.NextFloat() < 0.5f ? r.Range(0.6f, 1f) : 0f, BranchScale = r.Range(25f, 50f),
+                Puddles = r.Range(0f, 1f),
+            };
+        }
+
+        // 0 w środku olsu, 1 na skraju.
+        static float Shape(CarrForm f, float x, float z, int s)
+        {
+            float dx = x - f.X, dz = z - f.Z;
+            float u = dx * f.Cos + dz * f.Sin, v = -dx * f.Sin + dz * f.Cos;
+            v -= f.Bend * u * u / f.A;
+            float d = MathF.Sqrt(u * u / (f.A * f.A) + v * v / (f.B * f.B));
+            return d + (Noise.Fbm(x / 28f, z / 28f, s + 813, 3) - 0.5f) * f.Ragged;
+        }
+
+        // Ile wody (0..1) w danym miejscu olsu. nearWater: blisko wody (tam olchy rzadsze).
+        static float CarrWater(CarrForm f, float x, float z, int s, out bool nearWater)
+        {
+            float blob = Noise.Fbm(x / f.PoolScale, z / f.PoolScale, s + 811, 3);
+            float pools = Noise.SmoothStep(f.PoolThreshold, f.PoolThreshold + 0.1f, blob);
+            // Rozgałęzione rozlewiska: wąskie odnogi (grzbiety szumu) wychodzące od większych płatów.
+            float ridge = Noise.Ridged(x / f.BranchScale, z / f.BranchScale, s + 814, 3);
+            float branches = f.Branch * Noise.SmoothStep(0.62f, 0.72f, ridge)
+                             * Noise.SmoothStep(f.PoolThreshold - 0.14f, f.PoolThreshold - 0.04f, blob);
+            // Drobne kałuże.
+            float puddles = f.Puddles * Noise.SmoothStep(0.7f, 0.76f, Noise.Fbm(x / 6f, z / 6f, s + 815, 2));
+            float wet = MathF.Max(pools, MathF.Max(branches, puddles));
+            nearWater = wet > 0 || blob > f.PoolThreshold - 0.06f;
+            return wet;
         }
 
         static bool NearForest(MapData map, float x, float z, float reach)
