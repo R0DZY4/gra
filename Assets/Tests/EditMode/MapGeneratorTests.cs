@@ -116,7 +116,7 @@ namespace Osada.Simulation.Tests
             Assert.Greater(without, 0, "wodospad nie może być wszędzie (jest losowy)");
         }
 
-        // Mokradła, jeziora i stawy (decyzja gracza): 0–3 starorzeczy, 0–3 olsów, 0–1 jezioro i 0–4 stawy, tylko wygląd. Woda stojąca leży tylko na mokradłach,
+        // Mokradła, jeziora i stawy (decyzja gracza): 0–3 starorzeczy, 0–3 olsów, 0–1 jezioro, 0–4 stawy i 0–1 biom bagien, tylko wygląd. Woda stojąca leży tylko na mokradłach,
         // a teren pod nią zostaje łąką, więc ruch i budowanie działają jak wszędzie.
         [Test]
         public void WetlandsAreOnlyLooks()
@@ -125,19 +125,21 @@ namespace Osada.Simulation.Tests
             foreach (int seed in new[] { 1, 777, 99999, 475646 })
             {
                 var map = MapGenerator.Generate(seed);
-                int oxbows = 0, carrs = 0, lakes = 0, ponds = 0;
+                int oxbows = 0, carrs = 0, lakes = 0, ponds = 0, swamps = 0;
                 foreach (var w in map.Wetlands)
                 {
                     if (w.Kind == WetlandKind.Oxbow) oxbows++;
                     if (w.Kind == WetlandKind.AlderCarr) carrs++;
                     if (w.Kind == WetlandKind.Lake) lakes++;
                     if (w.Kind == WetlandKind.Pond) ponds++;
+                    if (w.Kind == WetlandKind.Swamp) swamps++;
                 }
                 Assert.That(oxbows, Is.InRange(0, 3));
                 Assert.That(carrs, Is.InRange(0, 3));
                 Assert.That(lakes, Is.InRange(0, 1));
                 Assert.That(ponds, Is.InRange(0, 4));
-                total += oxbows + carrs + lakes + ponds;
+                Assert.That(swamps, Is.InRange(0, 1));
+                total += oxbows + carrs + lakes + ponds + swamps;
                 for (int i = 0; i < map.StillWater.Length; i++)
                 {
                     if (map.StillWater[i] <= 0)
@@ -168,6 +170,34 @@ namespace Osada.Simulation.Tests
                         Assert.AreEqual(map.Heights[i] + map.StillWater[i], map.Heights[j] + map.StillWater[j], 0.01f,
                             $"schodek wody w ({x}, {z})");
             }
+        }
+
+        // Biom bagien (decyzja gracza): cały obszar bagna, ale nie na każdej mapie. Starorzecza i olsy nie lądują w jego środku.
+        [Test]
+        public void SwampBiomeAppearsSometimes()
+        {
+            int with = 0, without = 0;
+            for (int seed = 1; seed <= 10; seed++)
+            {
+                var map = MapGenerator.Generate(seed);
+                var swamp = map.Wetlands.Find(w => w.Kind == WetlandKind.Swamp);
+                if (swamp.Kind != WetlandKind.Swamp) { without++; continue; }
+                with++;
+                Assert.That(swamp.Radius, Is.InRange(150f, 300f), "wielkość bagna");
+                int water = 0, cells = 0;
+                for (int z = -100; z <= 100; z += 4)
+                for (int x = -100; x <= 100; x += 4)
+                {
+                    int i = MapData.Index((int)swamp.X + x, (int)swamp.Z + z);
+                    if (map.Wetland[i] != WetlandKind.Swamp) continue;
+                    cells++;
+                    if (map.StillWater[i] > 0) water++;
+                }
+                Assert.Greater(cells, 0, "środek bagna należy do bagna");
+                Assert.That(water / (float)cells, Is.InRange(0.15f, 0.8f), "mozaika wody i lądu");
+            }
+            Assert.Greater(with, 0, "żadna mapa nie ma bagna");
+            Assert.Greater(without, 0, "bagno nie może być wszędzie");
         }
 
         // Każda mapa ma góry (pasma po erozji nie spadają do wysokości wzgórz), ale nie za dużo,

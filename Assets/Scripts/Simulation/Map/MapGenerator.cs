@@ -82,6 +82,7 @@ namespace Osada.Simulation.Map
             var waterDistance = BuildGround(map, isRiver);
             MarkWaterfallRocks(map);
             Wetlands.BuildLakes(map, new MapRandom(Noise.Hash(seed, attempt, 6262)));
+            Wetlands.BuildSwamp(map, waterDistance, WaterCell, new MapRandom(Noise.Hash(seed, attempt, 6464)));
             Wetlands.Build(map, waterDistance, WaterCell, new MapRandom(Noise.Hash(seed, attempt, 6161)));
             Wetlands.BuildPonds(map, new MapRandom(Noise.Hash(seed, attempt, 6363)));
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
@@ -777,7 +778,9 @@ namespace Osada.Simulation.Map
                 var t = map.Types[i];
                 if (t == TerrainType.Peak || IsWater(t) || map.StillWater[i] > 0.08f)
                     continue;
+                // W olsie olchy; na bagnie kępy olch i wierzb (łęg) na przemian.
                 var kind = map.Wetland[i] == WetlandKind.AlderCarr ? TreeKind.Alder
+                    : map.Wetland[i] == WetlandKind.Swamp && Noise.Fbm(x / 40f, z / 40f, map.NoiseSeed + 925, 2) > 0.5f ? TreeKind.Alder
                     : ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t, map.Ground[i]);
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }

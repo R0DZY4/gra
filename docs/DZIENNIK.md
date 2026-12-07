@@ -476,3 +476,25 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Podgląd z góry 14 mokradeł z map 1–8: półksiężyce różnej grubości, haczyki, S, łańcuchy oczek, wysepka, olsy różnej wielkości. Żadne dwa nie są takie same.
 - Zrzuty z gry: łańcuch trzech oczek, oczko z wysepką, ols z płatami wody różnej wielkości.
 - Czas generowania się nie zmienił (ok. 4–5 s). Mapa 5 trwa ok. 10 s, bo generator robi ją dwa razy, niezależnie od mokradeł.
+
+## 2026-12-07 · Biom bagien
+
+**Co zrobiłem (prośba gracza: „żeby pojawiał się stricte biom bagien”):**
+- Nowy rodzaj mokradła: **biom bagien**, czyli cały obszar, który jest bagnem.
+  - 0–1 na mapę; w próbie 20 map bagno było na 6.
+  - Wielkość 300–600 m. Kształt to wydłużona, czasem wygięta elipsa z granicą poszarpaną w dwóch skalach (duże zatoki i drobne wcięcia).
+- **Gdzie:** w 70% prób w szerokiej, łagodnej dolinie przy rzece (wydłużone wzdłuż niej), w pozostałych w zagłębieniu gdzieś na mapie. Bagno odpada, gdy w obszarze są góry, inne mokradła albo wodospad, gdy więcej niż 15% środka to wzgórza albo gdy 10% środka leży ponad 6 m nad najniższym miejscem.
+- **Wygląd w środku:**
+  - Teren schodzi do jednego płaskiego lustra.
+  - Woda leży tam, gdzie wskazuje mozaika z szumu w dwóch skalach (duże rozlewiska i drobne oczka), a między nimi są niskie kępy.
+  - Na kępach rosną płaty olch i wierzb, nie zwarty las.
+  - Podłoże to mokra łąka.
+- **Granica:** przez ok. 1/3 promienia teren, woda i drzewa przechodzą łagodnie w to, co było wokół: łąkę, łęg albo las.
+- Woda bagna nie dochodzi do samej rzeki (zostaje pas 10–20 m), bo lustro bagna jest płaskie, a rzeka opada.
+- Bagno powstaje przed starorzeczami i olsami, więc one go omijają.
+
+**Sprawdzone:**
+- Nowy test: bagno jest na części map, ale nie na wszystkich; ma 300–600 m, a w środku woda zajmuje 15–80%. Test płaskiej tafli obejmuje bagno. Razem 26 testów, wszystkie przechodzą.
+- Na 20 mapach nie ma żadnego schodka wody między bagnem a rzeką.
+- Zrzuty z gry (mapy 2 i 3): mozaika oczek i rozlewisk wokół meandrów rzeki, kępy olch i wierzb.
+- Na mapie 2 bagno objęło najpierw wodospad. Dodałem warunek, który trzyma bagno z dala od wodospadów.

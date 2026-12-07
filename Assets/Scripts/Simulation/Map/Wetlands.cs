@@ -16,6 +16,12 @@
 //   - Mały staw: kilkadziesiąt metrów, w zagłębieniu na łące albo w lesie. Woda spokojna i ciemna, po brzegach drzewa.
 // [propozycja Claude] W każdej grze 0–1 jezioro i 0–4 stawy, losowane niezależnie od mokradeł.
 //
+// Biom bagien (decyzja gracza): cały obszar, który jest bagnem, a nie pojedyncza plama.
+//   [propozycja Claude] 0–1 na mapę (mniej więcej w co drugiej grze), 300–600 m, wydłużony, z poszarpaną granicą,
+//   w niskim, płaskim miejscu (szeroka dolina przy rzece albo rozległe zagłębienie). W środku gęsta mozaika oczek
+//   i rozlewisk ciemnej wody różnej wielkości, między nimi kępy olch i wierzb; podłoże jak mokra łąka. Na skraju
+//   bagno łagodnie przechodzi w mokrą łąkę, łęg albo las. Tylko wygląd, jak reszta mokradeł.
+//
 // Woda stojąca jest osobną warstwą (MapData.StillWater): dno lekko obniżamy, a lustro jest płaskie.
 using System;
 using System.Collections.Generic;
@@ -29,7 +35,8 @@ namespace Osada.Simulation.Map
         Oxbow,     // starorzecze
         AlderCarr, // ols
         Lake,      // jezioro w dolinie
-        Pond       // mały staw (oczko)
+        Pond,      // mały staw (oczko)
+        Swamp      // biom bagien: duży obszar mozaiki wody i kęp drzew
     }
 
     public struct WetlandData
@@ -54,6 +61,167 @@ namespace Osada.Simulation.Map
                 for (int attempt = 0; attempt < 80; attempt++)
                     if (TryCarr(map, waterDistance, waterCell, r))
                         break;
+        }
+
+        // --- Biom bagien ----------------------------------------------------------------------------
+
+        public static void BuildSwamp(MapData map, float[] waterDistance, int waterCell, MapRandom r)
+        {
+            if (r.NextFloat() >= SwampChance)
+                return;
+            for (int attempt = 0; attempt < 150; attempt++)
+                if (TrySwamp(map, waterDistance, waterCell, r))
+                    return;
+        }
+
+        const float SwampChance = 0.55f; // [propozycja Claude] ok. co druga gra (część prób nie znajdzie miejsca)
+
+        sealed class SwampForm
+        {
+            public float X, Z, Cos, Sin, A, B, Bend, Ragged;
+        }
+
+        // 0 w środku bagna, 1 na granicy. Granica poszarpana szumem w dwóch skalach (duże zatoki i drobne wcięcia).
+        static float SwampShape(SwampForm f, float x, float z, int s)
+        {
+            float dx = x - f.X, dz = z - f.Z;
+            float u = dx * f.Cos + dz * f.Sin, v = -dx * f.Sin + dz * f.Cos;
+            v -= f.Bend * u * u / f.A;
+            float d = MathF.Sqrt(u * u / (f.A * f.A) + v * v / (f.B * f.B));
+            float big = Noise.Fbm(x / 90f, z / 90f, s + 931, 2) - 0.5f;
+            float fine = Noise.Fbm(x / 26f, z / 26f, s + 932, 2) - 0.5f;
+            return d + (big * 0.8f + fine * 0.35f) * f.Ragged;
+        }
+
+        static bool TrySwamp(MapData map, float[] water, int wc, MapRandom r)
+        {
+            int wn = N / wc;
+            float size = r.Range(300f, 600f);
+            float aspect = r.Range(1.4f, 2.4f);
+            var f = new SwampForm { A = size * 0.5f, B = size * 0.5f / aspect, Bend = r.Range(-0.5f, 0.5f), Ragged = r.Range(0.7f, 1f) };
+            float angle;
+            Vec2 center;
+            if (map.Rivers.Count > 0 && r.NextFloat() < 0.7f)
+            {
+                // W szerokiej dolinie przy rzece, wydłużone wzdłuż rzeki.
+                var river = map.Rivers[r.Next(map.Rivers.Count)];
+                int n = river.Points.Count;
+                int at = (int)(n * r.Range(0.1f, 0.9f));
+                if (at < 6 || at > n - 7)
+                    return false;
+                var p = river.Points[at];
+                if (MapGenerator.BankGentleness(map.NoiseSeed, p.X, p.Y) < 0.55f)
+                    return false;
+                var dir = river.Points[at + 6] - river.Points[at - 6];
+                dir = dir * (1f / MathF.Max(dir.Length, 0.001f));
+                float side = r.NextFloat() < 0.5f ? -1 : 1;
+                center = p + new Vec2(-dir.Y, dir.X) * (side * (river.HalfWidths[at] + f.B * r.Range(0.4f, 0.9f)));
+                angle = MathF.Atan2(dir.Y, dir.X);
+            }
+            else
+            {
+                // Rozległe zagłębienie gdzieś na mapie.
+                center = new Vec2(r.Range(EdgeMargin + f.A * 0.7f, N - EdgeMargin - f.A * 0.7f),
+                                  r.Range(EdgeMargin + f.A * 0.7f, N - EdgeMargin - f.A * 0.7f));
+                angle = r.Range(0f, MathF.PI);
+            }
+            if (!Inside(center, f.A * 0.7f + 40f))
+                return false;
+            // Z dala od wodospadów (bagno jest płaskie, próg skalny nie pasuje do jego środka).
+            foreach (var fall in map.Waterfalls)
+                if ((fall.X - center.X) * (fall.X - center.X) + (fall.Z - center.Y) * (fall.Z - center.Y) <
+                    (f.A * 1.4f + 60f) * (f.A * 1.4f + 60f))
+                    return false;
+            f.X = center.X;
+            f.Z = center.Y;
+            f.Cos = MathF.Cos(angle);
+            f.Sin = MathF.Sin(angle);
+            int s = map.NoiseSeed;
+
+            float reach = f.A * 1.5f;
+            int x0 = Cell(f.X - reach), x1 = Cell(f.X + reach), z0 = Cell(f.Z - reach), z1 = Cell(f.Z + reach);
+            // Szybkie sprawdzenie środka, zanim policzymy cały obszar.
+            int c0 = MapData.Index(Cell(f.X), Cell(f.Z));
+            if (map.Types[c0] != TerrainType.Meadow || map.Wetland[c0] != WetlandKind.None)
+                return false;
+
+            // Nisko i płasko: bez gór i innych mokradeł, większość środka najwyżej kilka metrów nad najniższym miejscem.
+            var core = new List<float>();
+            int hills = 0, cells = 0;
+            for (int z = z0; z <= z1; z += 6)
+            for (int x = x0; x <= x1; x += 6)
+            {
+                int i = MapData.Index(x, z);
+                float q = SwampShape(f, x + 0.5f, z + 0.5f, s);
+                if (q > 1.35f)
+                    continue;
+                var t = map.Types[i];
+                if (t == TerrainType.Mountain || t == TerrainType.Peak || map.Wetland[i] != WetlandKind.None)
+                    return false;
+                if (map.WaterDepth[i] > 0 || q > 1f)
+                    continue;
+                cells++;
+                if (t == TerrainType.Hill)
+                    hills++;
+                core.Add(map.Heights[i]);
+            }
+            if (cells < 40 || hills > cells * 0.15f)
+                return false;
+            core.Sort();
+            float baseHeight = core[core.Count / 10];
+            int high = 0;
+            foreach (float h in core)
+                if (h - baseHeight > 6f)
+                    high++;
+            if (high > core.Count * 0.1f)
+                return false;
+
+            // Jedno płaskie lustro dla całego bagna. Woda tam, gdzie grunt (z kępami) jest niżej niż lustro.
+            float surface = baseHeight + 0.25f;
+            float depth = r.Range(0.4f, 0.9f);
+            float poolScale = r.Range(35f, 70f), puddleScale = r.Range(9f, 16f);
+            float threshold = r.Range(0.43f, 0.49f);
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int i = MapData.Index(x, z);
+                float px = x + 0.5f, pz = z + 0.5f;
+                float q = SwampShape(f, px, pz, s);
+                if (q > 1.3f || map.WaterDepth[i] > 0)
+                    continue;
+                float c = Noise.SmoothStep(1.3f, 0.85f, q); // 1 w środku, 0 na granicy
+                if (map.Wetland[i] == WetlandKind.None)
+                    map.Wetland[i] = WetlandKind.Swamp;
+                map.Ground[i] = GroundKind.WetMeadow;
+
+                float toRiver = water[Math.Min(z / wc, wn - 1) * wn + Math.Min(x / wc, wn - 1)];
+                float mosaic = 0.55f * Noise.Fbm(px / poolScale, pz / poolScale, s + 922, 3)
+                             + 0.45f * Noise.Fbm(px / puddleScale, pz / puddleScale, s + 923, 2);
+                float wet = Noise.SmoothStep(threshold, threshold + 0.06f, mosaic)
+                            * Noise.SmoothStep(0.35f, 0.75f, c) * Noise.SmoothStep(10f, 22f, toRiver);
+                float bumps = Noise.Fbm(px / 14f, pz / 14f, s + 921, 3);
+                float land = surface + 0.1f + 1.2f * MathF.Max(0, bumps - 0.35f);
+                float target = land + (surface - 0.08f - depth * wet - land) * Noise.SmoothStep(0f, 0.4f, wet);
+                float ground = map.Heights[i] + (target - map.Heights[i]) * c;
+                map.Heights[i] = ground;
+                if (map.Types[i] == TerrainType.Hill && ground < MapGenerator.HillMeters)
+                    map.Types[i] = TerrainType.Meadow;
+                if (wet > 0 && surface - ground > 0.02f)
+                {
+                    map.StillWater[i] = surface - ground;
+                    map.Forest[i] = 0;
+                }
+                else if (c > 0.3f)
+                {
+                    // Kępy olch i wierzb wyspowo między wodą, nie zwarty las; tuż przy wodzie rzadziej.
+                    float trees = Noise.Fbm(px / 16f, pz / 16f, s + 924, 2);
+                    bool nearWater = mosaic > threshold - 0.02f;
+                    map.Forest[i] = trees > 0.5f ? (trees > 0.56f && !nearWater ? (byte)2 : (byte)1) : (byte)0;
+                }
+                // Na skraju (c ≤ 0,3) zostaje to, co rosło: bagno przechodzi w łąkę, łęg albo las.
+            }
+            map.Wetlands.Add(new WetlandData { Kind = WetlandKind.Swamp, X = f.X, Z = f.Z, Radius = f.A });
+            return true;
         }
 
         // --- Jezioro i stawy ------------------------------------------------------------------------
