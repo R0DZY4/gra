@@ -37,6 +37,7 @@ namespace Osada.Simulation.Map
         internal const float LandMinN = 0.09f;      // ląd zawsze trochę nad wodą (ok. 1,2 m)
         internal const float BankMinN = 0.0822f;    // tuż przy rzece ląd może zejść do ok. 0,25 m nad wodę
         const float HillN = 0.3f;          // od tej wysokości: wzgórze
+        internal const float HillMeters = HillN * HeightScale;
         const float MountainN = 0.58f;     // od tej: góry (nie do przejścia)
         const float PeakN = 0.92f;         // od tej: śnieżny szczyt
 
@@ -79,7 +80,10 @@ namespace Osada.Simulation.Map
             BuildForest(map.Forest, map.Types, h, recipe, s);
             ConvertToMeters(map, h, rivers);
             var waterDistance = BuildGround(map, isRiver);
+            MarkWaterfallRocks(map);
+            Wetlands.BuildLakes(map, new MapRandom(Noise.Hash(seed, attempt, 6262)));
             Wetlands.Build(map, waterDistance, WaterCell, new MapRandom(Noise.Hash(seed, attempt, 6161)));
+            Wetlands.BuildPonds(map, new MapRandom(Noise.Hash(seed, attempt, 6363)));
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
 
             map.Costs = new MovementCostGrid(map);
@@ -218,6 +222,9 @@ namespace Osada.Simulation.Map
         static void BuildRivers(MapData map, MapRecipe p, MapRandom r, int s, float[] h, RiverCells cells)
         {
             bool hasTributary = p.Rivers.Exists(x => x.JoinsMainRiver);
+            // [propozycja Claude] 0–2 wodospady na mapę, tylko tam, gdzie teren wzdłuż rzeki naturalnie stromo opada.
+            var fallRandom = new MapRandom(Noise.Hash(s, 5151, 77));
+            int fallsLeft = fallRandom.Next(3);
             foreach (var rr in p.Rivers)
             {
                 int k = map.Rivers.Count;
@@ -253,6 +260,9 @@ namespace Osada.Simulation.Map
                 }
                 for (int f = 0; f < rr.Fords; f++)
                     path.FordPositions.Add(r.Range(0.15f, 0.85f));
+                for (int f = 0; f < 2 && fallsLeft > 0; f++)
+                    if (TryWaterfall(map, path, k == 0 && hasTributary, h))
+                        fallsLeft--;
                 map.Rivers.Add(path);
 
                 CarveRiver(path, s + k * 13, h, cells);
@@ -260,6 +270,146 @@ namespace Osada.Simulation.Map
         }
 
         const float JoinAt = 0.55f; // w którym miejscu biegu głównej rzeki wpada dopływ
+
+        // --- Wodospad -----------------------------------------------------------------------------
+
+        // [propozycja Claude] Próg ma od 4 do 14 m (ok. 1/3 spadku terenu). Szukamy miejsca, gdzie teren wzdłuż rzeki (przed wyżłobieniem
+        // doliny) najmocniej opada: przy górach, w wąwozie, przy przecięciu pasma. Rzeka powyżej progu płynie wyżej
+        // o jego wysokość, więc teren wyżej w biegu musi być na tyle wysoki, żeby nie płynęła po nasypie.
+        // Bez kaskad: najwyżej jeden próg na odcinek, a dwa progi na jednej rzece daleko od siebie. Brody bez zmian.
+        const float FallMinDrop = 14f;   // m: o tyle co najmniej opada teren na 120 m wzdłuż rzeki
+        const int FallRamp = 2;          // punkty koryta (po 4 m), na których woda spada z progu
+
+        // Po bokach progu skały: goła skała na brzegach od ok. 18 m nad progiem do ok. 40 m poniżej, bez drzew.
+        static void MarkWaterfallRocks(MapData map)
+        {
+            foreach (var f in map.Waterfalls)
+            {
+                float reach = f.HalfWidth + 24f;
+                int x0 = ClampCell(f.X - 60), x1 = ClampCell(f.X + 60), z0 = ClampCell(f.Z - 60), z1 = ClampCell(f.Z + 60);
+                for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = x + 0.5f - f.X, dz = z + 0.5f - f.Z;
+                    float along = dx * f.DirX + dz * f.DirZ;            // dodatnie w dół rzeki
+                    float across = MathF.Abs(dx * -f.DirZ + dz * f.DirX);
+                    float edge = Noise.Fbm(x / 6f, z / 6f, map.NoiseSeed + 950, 2) * 8f;  // poszarpany skraj skał
+                    if (along < -18f - edge * 0.5f || along > 40f + edge || across > reach + edge)
+                        continue;
+                    int i = MapData.Index(x, z);
+                    if (map.WaterDepth[i] > 0)
+                        continue;
+                    map.Ground[i] = GroundKind.Rock;
+                    map.Forest[i] = 0;
+                }
+            }
+        }
+
+        // Ile terenu w punkcie leży „nad progiem” (1) albo „pod progiem” (0). Ciągłe w przestrzeni: zależy od odległości
+        // od linii progu (prostopadłej do nurtu). Teren schodzi dopiero poniżej progu, więc kocioł otaczają skalne
+        // brzegi, a w bok od rzeki zejście jest coraz dłuższe (bez prostej ściany przez całą dolinę).
+        static float FallUpstream(RiverPath path, int f, float x, float z)
+        {
+            FallFrame(path, path.FallIndices[f], out var at, out var dir);
+            return FallUpstreamAt(at, dir, x, z);
+        }
+
+        static float FallUpstreamAt(Vec2 at, Vec2 dir, float x, float z)
+        {
+            float dx = x - at.X, dz = z - at.Y;
+            float along = dx * dir.X + dz * dir.Y;
+            float across = MathF.Abs(-dx * dir.Y + dz * dir.X);
+            const float ramp = FallRamp * RiverShape.Step;
+            return 1 - Noise.SmoothStep(-ramp, 12f + 1.2f * across, along);
+        }
+
+        static void FallFrame(RiverPath path, int index, out Vec2 at, out Vec2 dir)
+        {
+            var pts = path.Points;
+            at = pts[index];
+            dir = pts[Math.Min(index + 3, pts.Count - 1)] - pts[Math.Max(index - 3, 0)];
+            dir = dir * (1f / MathF.Max(dir.Length, 0.001f));
+        }
+
+        static bool TryWaterfall(MapData map, RiverPath path, bool mainWithTributary, float[] h)
+        {
+            var pts = path.Points;
+            int n = pts.Count;
+            const int L = 15, Smooth = 5;
+            var terrain = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                int x = Math.Clamp((int)pts[i].X, 0, N - 1), z = Math.Clamp((int)pts[i].Y, 0, N - 1);
+                terrain[i] = h[MapData.Index(x, z)] * HeightScale;
+            }
+            var smooth = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float sum = 0;
+                int c = 0;
+                for (int j = Math.Max(0, i - Smooth); j <= Math.Min(n - 1, i + Smooth); j++, c++)
+                    sum += terrain[j];
+                smooth[i] = sum / c;
+            }
+
+            int best = -1;
+            float bestDrop = FallMinDrop, bestHeight = 0;
+            for (int i = Math.Max(L, (int)(n * 0.12f)); i < Math.Min(n - L, (int)(n * 0.88f)); i++)
+            {
+                float t = i / (float)(n - 1);
+                bool clash = mainWithTributary && MathF.Abs(t - JoinAt) < 0.06f;
+                foreach (float ford in path.FordPositions)
+                    clash |= MathF.Abs(t - ford) < 0.06f;
+                foreach (int other in path.FallIndices)
+                    clash |= Math.Abs(i - other) < n / 4;
+                if (clash)
+                    continue;
+                float drop = smooth[i - L] - smooth[i + L];
+                if (drop <= bestDrop)
+                    continue;
+                float height = Math.Clamp(drop * 0.35f, 4f, 14f);
+                // Wyżej w biegu teren musi być ponad nowym lustrem.
+                bool high = true;
+                for (int j = 0; j < i && high; j++)
+                    high = smooth[j] >= path.Levels[j] + height + 1f;
+                if (!high)
+                    continue;
+                // Cała rzeka nad progiem musi leżeć po górnej stronie linii progu (pętla wracająca za linię
+                // płynęłaby wyżej niż jej brzegi).
+                FallFrame(path, i, out var at, out var fdir);
+                bool upstreamSide = true;
+                for (int j = 0; j < i - FallRamp && upstreamSide; j++)
+                    upstreamSide = (pts[j].X - at.X) * fdir.X + (pts[j].Y - at.Y) * fdir.Y <= -FallRamp * RiverShape.Step;
+                if (!upstreamSide)
+                    continue;
+                // A rzeka od ok. 40 m pod progiem musi leżeć w pełni po dolnej stronie (inaczej jej brzegi wyszłyby
+                // wysoko ponad wodę).
+                bool downstreamSide = true;
+                for (int j = i + 10; j < n && downstreamSide; j++)
+                    downstreamSide = FallUpstreamAt(at, fdir, pts[j].X, pts[j].Y) < 0.03f;
+                if (!downstreamSide)
+                    continue;
+                best = i;
+                bestDrop = drop;
+                bestHeight = height;
+            }
+            if (best < 0)
+                return false;
+
+            for (int j = 0; j < best; j++)
+                path.Levels[j] += bestHeight * Math.Clamp((best - j) / (float)FallRamp, 0f, 1f);
+            path.FallIndices.Add(best);
+            path.FallHeights.Add(bestHeight);
+            var dir = pts[Math.Min(best + 3, n - 1)] - pts[Math.Max(best - 3, 0)];
+            dir = dir * (1f / MathF.Max(dir.Length, 0.001f));
+            map.Waterfalls.Add(new WaterfallData
+            {
+                X = pts[best].X, Z = pts[best].Y, DirX = dir.X, DirZ = dir.Y,
+                HalfWidth = path.HalfWidths[best],
+                Top = path.Levels[best - FallRamp], Bottom = path.Levels[best]
+            });
+            return true;
+        }
 
         // Dolina rzeki: prosta od źródła do ujścia, wygięta dużymi łukami (fala i szum). Gęsta łamana w metrach.
         static List<Vec2> BuildValley(RiverRecipe rr, Vec2 from, Vec2 to, MapRandom r, int s)
@@ -394,7 +544,18 @@ namespace Osada.Simulation.Map
             // i robił pionowe ściany.
             float gentle = BankGentleness(s, x + 0.5f, z + 0.5f);
 
-            float floor = ShapeValley(gentle, d, halfWidth, levelN, ref h[idx]);
+            // Przy wodospadzie próg jest ostry tylko w korycie. Poziom doliny wokół liczymy z położenia względem
+            // linii progu (FallUpstream), a nie z najbliższego punktu rzeki: najbliższy punkt przeskakuje między
+            // pętlami rzeki nad i pod progiem i robiłby ściany.
+            float landLevelN = levelN;
+            for (int f = 0; f < path.FallIndices.Count; f++)
+            {
+                float sharp = Clamp01((path.FallIndices[f] - fi) / FallRamp);
+                float soft = FallUpstream(path, f, x + 0.5f, z + 0.5f);
+                landLevelN += path.FallHeights[f] * (soft - sharp) / HeightScale;
+            }
+
+            float floor = ShapeValley(gentle, d, halfWidth, d < halfWidth ? levelN : landLevelN, ref h[idx]);
             if (d < cells.FloorDist[idx])
             {
                 cells.FloorDist[idx] = d;
@@ -408,6 +569,13 @@ namespace Osada.Simulation.Map
             {
                 float k = (bt - ford) / 0.02f;
                 depth *= 1 - 0.8f * MathF.Exp(-k * k); // bród: tu rzeka jest płytka
+            }
+            // Kocioł pod wodospadem: głębiej przez ok. 30 m poniżej progu.
+            foreach (int fall in path.FallIndices)
+            {
+                float below = (fi - fall) * RiverShape.Step;
+                if (below > -4f && below < 40f)
+                    depth *= 1 + 1.2f * MathF.Exp(-(below - 10f) * (below - 10f) / 200f);
             }
             float kappa = curvature[si] + (curvature[si + 1] - curvature[si]) * ft;
             float bend = Math.Clamp(kappa * halfWidth * 4f, -1f, 1f);

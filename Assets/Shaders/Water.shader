@@ -193,8 +193,12 @@ Shader "Osada/Water"
                 // Siła piany (0..1) mówi, jaką część powierzchni piana zakrywa: piana pojawia się najpierw
                 // tam, gdzie szum jest najwyższy, więc przy małej sile to pojedyncze strzępy, a nie biała plama.
                 half shoreFoam = saturate((shore * shore * 1.4 * input.color.g - (1 - foamNoise)) * 6);
-                half foam = shoreFoam;
+                // Biała woda (wodospad i kocioł pod nim): gdzie nurt jest bardzo szybki, piana kryje prawie wszystko.
+                half white = saturate((speed - 2.5) / 2.0);
+                half whiteFoam = saturate((white * 1.4 - (1 - foamNoise) * 0.8) * 3);
+                half foam = max(shoreFoam, whiteFoam);
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.5 + light.color * (0.5 + 0.5 * shadow));
+                foamLit *= lerp(1, 0.8 + 0.2 * foamNoise, white);   // smugi w spadającej wodzie
                 color = lerp(color, foamLit, foam);
                 alpha = lerp(alpha, 1, foam);
 

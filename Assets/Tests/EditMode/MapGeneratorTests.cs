@@ -77,13 +77,46 @@ namespace Osada.Simulation.Tests
                 var t = map.Types[i];
                 if (t != TerrainType.Meadow && t != TerrainType.Hill)
                     continue;
+                if (NearWaterfall(map, x, z, 50f))
+                    continue; // próg skalny wodospadu jest stromy z założenia
                 float step = System.Math.Max(System.Math.Abs(map.Heights[i + 1] - map.Heights[i]),
                                              System.Math.Abs(map.Heights[i + n] - map.Heights[i]));
                 Assert.Less(step, 5f, $"uskok w ({x}, {z})");
             }
         }
 
-        // Mokradła (decyzja gracza): 0–3 starorzeczy i 0–3 olsów, tylko wygląd. Woda stojąca leży tylko na mokradłach,
+        static bool NearWaterfall(MapData map, int x, int z, float reach)
+        {
+            foreach (var f in map.Waterfalls)
+                if ((f.X - x) * (f.X - x) + (f.Z - z) * (f.Z - z) < reach * reach)
+                    return true;
+            return false;
+        }
+
+        // Wodospad (decyzja gracza): losowo, tylko wygląd, tylko tam, gdzie teren wzdłuż rzeki naturalnie opada.
+        // [propozycja Claude] 0–2 na mapę, próg 4–14 m. Na niektórych mapach go nie ma.
+        [Test]
+        public void WaterfallsAreRandomAndNatural()
+        {
+            int withFall = 0, without = 0;
+            foreach (int seed in new[] { 475646, 777, 23770, 158393, 229664, 1, 2, 3 })
+            {
+                var map = MapGenerator.Generate(seed);
+                Assert.That(map.Waterfalls.Count, Is.InRange(0, 2));
+                if (map.Waterfalls.Count > 0) withFall++; else without++;
+                foreach (var f in map.Waterfalls)
+                {
+                    Assert.That(f.Top - f.Bottom, Is.InRange(3.9f, 14.1f), "wysokość progu");
+                    // Woda tuż pod progiem płynie dalej rzeką, a teren przy progu jest skałą.
+                    int i = MapData.Index((int)(f.X + f.DirX * 6), (int)(f.Z + f.DirZ * 6));
+                    Assert.Greater(map.WaterDepth[i], 0, "pod progiem jest rzeka");
+                }
+            }
+            Assert.Greater(withFall, 0, "żadna mapa nie ma wodospadu");
+            Assert.Greater(without, 0, "wodospad nie może być wszędzie (jest losowy)");
+        }
+
+        // Mokradła, jeziora i stawy (decyzja gracza): 0–3 starorzeczy, 0–3 olsów, 0–1 jezioro i 0–4 stawy, tylko wygląd. Woda stojąca leży tylko na mokradłach,
         // a teren pod nią zostaje łąką, więc ruch i budowanie działają jak wszędzie.
         [Test]
         public void WetlandsAreOnlyLooks()
@@ -92,15 +125,19 @@ namespace Osada.Simulation.Tests
             foreach (int seed in new[] { 1, 777, 99999, 475646 })
             {
                 var map = MapGenerator.Generate(seed);
-                int oxbows = 0, carrs = 0;
+                int oxbows = 0, carrs = 0, lakes = 0, ponds = 0;
                 foreach (var w in map.Wetlands)
                 {
                     if (w.Kind == WetlandKind.Oxbow) oxbows++;
                     if (w.Kind == WetlandKind.AlderCarr) carrs++;
+                    if (w.Kind == WetlandKind.Lake) lakes++;
+                    if (w.Kind == WetlandKind.Pond) ponds++;
                 }
                 Assert.That(oxbows, Is.InRange(0, 3));
                 Assert.That(carrs, Is.InRange(0, 3));
-                total += oxbows + carrs;
+                Assert.That(lakes, Is.InRange(0, 1));
+                Assert.That(ponds, Is.InRange(0, 4));
+                total += oxbows + carrs + lakes + ponds;
                 for (int i = 0; i < map.StillWater.Length; i++)
                 {
                     if (map.StillWater[i] <= 0)

@@ -40,7 +40,16 @@ namespace Osada.Simulation.Map
         public readonly List<float> FordPositions = new List<float>(); // 0..1 wzdłuż rzeki
         public readonly List<float> HalfWidths = new List<float>();    // m, połowa szerokości w każdym punkcie
         public readonly List<float> Levels = new List<float>();        // m, wysokość lustra wody w każdym punkcie
+        public readonly List<int> FallIndices = new List<int>();        // punkty, w których rzeka spada z progu (wodospad)
+        public readonly List<float> FallHeights = new List<float>();    // m, wysokość każdego progu
         public bool JoinsMainRiver;
+    }
+
+    // Wodospad (decyzja gracza): tylko wygląd. Rzeka spada z progu skalnego do kotła poniżej.
+    // X, Z: środek progu (m), Dir: kierunek nurtu, Top / Bottom: lustro nad i pod progiem (m).
+    public struct WaterfallData
+    {
+        public float X, Z, DirX, DirZ, HalfWidth, Top, Bottom;
     }
 
     public sealed class MapData
@@ -76,6 +85,7 @@ namespace Osada.Simulation.Map
         public readonly List<WetlandData> Wetlands = new List<WetlandData>();
         public readonly List<TreeData> Trees = new List<TreeData>();
         public readonly List<RiverPath> Rivers = new List<RiverPath>();
+        public readonly List<WaterfallData> Waterfalls = new List<WaterfallData>();
 
         // Poziom wody w miejscu, gdzie główna rzeka opuszcza mapę (m). Wyżej w biegu lustro rzek jest wyżej
         // (RiverPath.Levels, a w komórkach: Heights + WaterDepth).

@@ -80,14 +80,126 @@ namespace Osada.View
 
                 // W nurcie szybciej, przy brzegu (płytko) wolniej.
                 float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);
-                grid.SetWet(gx, gz, surface, RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor, RiverFoam);
+                var flow = RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor;
+                flow += FallRush(map, gx * MapStep, gz * MapStep);
+                grid.SetWet(gx, gz, surface, flow, RiverFoam);
             }
             Build("MapWater", grid);
             AddStillWater(map);
+            AddWaterfallMist(map);
         }
 
-        // Woda stojąca na mokradłach (starorzecza, oczka w olsach): płaskie lustro, bez nurtu i piany.
+        // --- Wodospad --------------------------------------------------------------------------
+
+        // Dodatkowy nurt przy wodospadzie: woda spadająca z progu i wzburzona w kotle płynie bardzo szybko,
+        // a shader zamienia bardzo szybki nurt w białą, spienioną wodę.
+        static Vector2 FallRush(MapData map, float x, float z)
+        {
+            var rush = Vector2.zero;
+            foreach (var f in map.Waterfalls)
+            {
+                float dx = x - f.X, dz = z - f.Z;
+                float along = dx * f.DirX + dz * f.DirZ;
+                float across = Mathf.Abs(-dx * f.DirZ + dz * f.DirX);
+                if (across > f.HalfWidth + 4f || along < -14f || along > 40f)
+                    continue;
+                // Na progu (od ok. 10 m nad nim do jego stóp) najszybciej, w kotle coraz wolniej.
+                float speed = along < 4f ? 6f * Mathf.SmoothStep(0, 1, (along + 14f) / 6f) : Mathf.Lerp(5f, 0f, (along - 4f) / 36f);
+                speed *= 1 - Mathf.SmoothStep(0, 1, (across - f.HalfWidth + 2f) / 6f) * 0.6f;
+                rush += new Vector2(f.DirX, f.DirZ) * speed;
+            }
+            return rush;
+        }
+
+        // Lekka mgiełka wodna nad kotłem: kilkadziesiąt dużych, prawie przezroczystych kłębów, które powoli się unoszą.
+        void AddWaterfallMist(MapData map)
+        {
+            if (map.Waterfalls.Count == 0)
+                return;
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null)
+                return;
+            var mat = Own(new Material(shader) { name = "Waterfall mist" });
+            mat.SetTexture("_BaseMap", Own(SoftDot(64)));
+            mat.SetColor("_BaseColor", new Color(1, 1, 1, 1));
+            mat.SetFloat("_Surface", 1);
+            mat.SetFloat("_Blend", 0);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+
+            foreach (var f in map.Waterfalls)
+            {
+                var go = new GameObject("Waterfall mist");
+                go.transform.SetParent(root, false);
+                go.transform.position = new Vector3(f.X + f.DirX * 9f, f.Bottom + 1f, f.Z + f.DirZ * 9f);
+                go.transform.rotation = Quaternion.LookRotation(new Vector3(f.DirX, 0, f.DirZ));
+                var ps = go.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = ps.main;
+                main.loop = true;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 7f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
+                main.startSize = new ParticleSystem.MinMaxCurve(5f, 11f);
+                main.startColor = new Color(1, 1, 1, 0.13f);
+                main.maxParticles = 150;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                var emission = ps.emission;
+                emission.rateOverTime = 22f;
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(f.HalfWidth * 2f + 4f, 1f, 14f);
+                var velocity = ps.velocityOverLifetime;
+                velocity.enabled = true;
+                velocity.space = ParticleSystemSimulationSpace.World;
+                velocity.x = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);   // wszystkie osie w tym samym trybie
+                velocity.y = new ParticleSystem.MinMaxCurve(0.3f, 0.9f);
+                velocity.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
+                var fade = ps.colorOverLifetime;
+                fade.enabled = true;
+                var gradient = new Gradient();
+                gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                                 new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.25f), new GradientAlphaKey(0, 1) });
+                fade.color = gradient;
+                var renderer = go.GetComponent<ParticleSystemRenderer>();
+                renderer.sharedMaterial = mat;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                ps.Simulate(6f, true, true);   // od razu widać mgiełkę, bez czekania na pierwsze kłęby
+                ps.Play();
+            }
+        }
+
+        // Miękka, okrągła plamka (biała, przezroczystość maleje ku brzegom).
+        static Texture2D SoftDot(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Soft dot" };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f) / size * 2 - 1, dy = (y + 0.5f) / size * 2 - 1;
+                float a = Mathf.Clamp01(1 - Mathf.Sqrt(dx * dx + dy * dy));
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * a * 255));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            return tex;
+        }
+
+        // Woda stojąca (starorzecza, oczka w olsach, stawy, jeziora): płaskie lustro, bez nurtu i piany.
+        // [propozycja Claude] Jezioro jest spokojne, ale jaśniejsze i mniej mętne niż mokradła i stawy.
+        const float LakeStill = 0.5f;
+
         void AddStillWater(MapData map)
+        {
+            AddStillWater(map, false, "StillWater", 1f);
+            AddStillWater(map, true, "LakeWater", LakeStill);
+        }
+
+        void AddStillWater(MapData map, bool lakes, string name, float still)
         {
             int count = (int)(MapData.SizeMeters / MapStep) + 1;
             var grid = new WaterGrid(count, 0, MapStep, map.HeightAt);
@@ -105,7 +217,7 @@ namespace Osada.View
                     if (x < 0 || z < 0 || x >= n || z >= n)
                         continue;
                     int i = MapData.Index(x, z);
-                    if (map.StillWater[i] > 0)
+                    if (map.StillWater[i] > 0 && (map.Wetland[i] == WetlandKind.Lake) == lakes)
                         surface = Mathf.Max(surface, map.Heights[i] + map.StillWater[i]);
                 }
                 if (surface == float.MinValue)
@@ -114,7 +226,7 @@ namespace Osada.View
                 any = true;
             }
             if (any)
-                Build("StillWater", grid, true);
+                Build(name, grid, still);
         }
 
         // --- Okolica ---------------------------------------------------------------------------
@@ -236,7 +348,8 @@ namespace Osada.View
             }
         }
 
-        void Build(string name, WaterGrid grid, bool still = false)
+        // still: 0 = rzeka, 1 = woda stojąca ciemna i mętna (mokradła, stawy), pośrodku spokojne jezioro.
+        void Build(string name, WaterGrid grid, float still = 0)
         {
             grid.Grow();
             int cells = grid.Count - 1;
@@ -266,7 +379,7 @@ namespace Osada.View
                     flows.Add(grid.Flow[i]);
                     byte shade = (byte)(MapView.OutsideShade(wx, wz) * 255);
                     byte foam = (byte)(grid.Foam[i] * 255);
-                    colors.Add(new Color32(shade, foam, still ? (byte)255 : (byte)0, grid.Wet[i] ? (byte)255 : (byte)0));
+                    colors.Add(new Color32(shade, foam, (byte)(still * 255), grid.Wet[i] ? (byte)255 : (byte)0));
                     index.Add(i, v);
                     return v;
                 }

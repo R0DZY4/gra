@@ -400,3 +400,38 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
   - mapa 461266 nie ma już grzbietu na granicy;
   - zbocze pod górą schodzi do rzeki łagodnie, wcześniej było urwiskiem;
   - starorzecze to ciemny półksiężyc na polanie obok rzeki, a w olsie między olchami widać płaty wody.
+
+## 2026-12-07 · Jeziora, stawy i wodospady
+
+**Prośba gracza** (ustalona w drugim czacie):
+- jeziora w dolinach i małe stawy, tylko wygląd (woda i drzewa), bez przeszkód;
+- wodospad, losowo i tylko wygląd, bez sztucznych progów i bez kaskad.
+
+**Co zrobiłem:**
+- **Jezioro w dolinie:**
+  - 0–1 na mapę, ok. 200–450 m, z zatoczkami;
+  - leży w szerokiej dolinie tuż przy rzece, a jego woda łączy się z rzeką, więc rzeka do niego wpływa;
+  - brzeg schodzi łagodnie na ok. 1/3 promienia, wokół łąka i kępy łęgu;
+  - woda spokojna, jaśniejsza i mniej mętna niż w mokradłach.
+- **Mały staw:**
+  - 0–4 na mapę, kilkadziesiąt metrów, w płaskim miejscu na łące albo w lesie;
+  - ciemna, spokojna woda, drzewa po brzegach; tuż przy wodzie jest wolne miejsce, żeby korony jej nie zakryły.
+- **Jeziora i stawy to tylko wygląd:** teren pod nimi zostaje łąką, koszty ruchu się nie zmieniają.
+- **Wodospad:**
+  - 0–2 na mapę, losowo, tylko tam, gdzie teren wzdłuż rzeki naturalnie mocno opada (co najmniej 14 m na 120 m);
+  - próg ma 4–14 m (ok. 1/3 spadku terenu); rzeka powyżej płynie o tyle wyżej;
+  - próg wybieram tylko tam, gdzie teren powyżej jest dość wysoki, a rzeka nie zawraca za linię progu, żeby nigdzie nie płynęła po nasypie;
+  - wygląd: biała, spieniona woda na progu (shader zamienia bardzo szybki nurt w pianę), głębszy kocioł ze wzburzoną wodą, lekka mgiełka z cząsteczek, skały po bokach bez drzew;
+  - ostry jest tylko sam próg w korycie: dalej od rzeki teren schodzi łagodnie.
+- **Dwa błędy złapane po drodze:**
+  - Pierwsza wersja robiła prostą ścianę przez całą dolinę. Ściana zniknęła, gdy zacząłem liczyć poziom doliny przy progu z położenia względem linii progu, a nie z najbliższego punktu rzeki.
+  - Ten najbliższy punkt przeskakuje między pętlami rzeki nad i pod progiem, przez co powstawały uskoki do 11 m daleko od wodospadu. To naprawia ta sama zmiana.
+
+**Sprawdzone:**
+- 21 testów przechodzi. Nowy test sprawdza, że wodospadów jest 0–2, próg ma 4–14 m, pod progiem płynie rzeka, a są mapy z wodospadem i bez niego. Test mokradeł obejmuje jeziora i stawy. Test pionowych ścian pomija 50 m wokół wodospadu, bo próg skalny jest stromy z założenia.
+- Pomiar na 40 mapach:
+  - wodospady na 9 mapach, razem 10;
+  - poza otoczeniem wodospadu największy skok wysokości na lądzie to ok. 3–4 m na metr;
+  - jezioro na ok. 1 na 3 mapy.
+- Zrzuty z gry: jezioro z zatoczkami przy rzece, staw na łące, wodospad z bliska (biała woda, skały, kocioł, mgiełka) i z góry (bez ściany przez dolinę).
+- Uwaga: mgiełka używa shadera cząsteczek URP, szukanego po nazwie. W edytorze działa. W zbudowanej grze trzeba będzie dodać ten shader do zawsze dołączanych, inaczej mgiełki nie będzie (wodospad pozostanie).
