@@ -36,6 +36,32 @@ namespace Osada.Simulation.Tests
             Assert.AreEqual(a.StartPosition.Y, b.StartPosition.Y);
         }
 
+        // Rodzaje ziemi (decyzja gracza): żyzna łąka jest najczęstsza z otwartych, mokra łąka leży przy rzece,
+        // las nie rośnie na piargu ani wrzosowisku, a łęg (wierzby, olchy) tylko na mokrej łące.
+        [Test]
+        public void GroundKindsFollowTheLand()
+        {
+            var map = MapGenerator.Generate(777);
+            var counts = new int[System.Enum.GetValues(typeof(GroundKind)).Length];
+            for (int i = 0; i < map.Ground.Length; i++)
+            {
+                var g = map.Ground[i];
+                counts[(int)g]++;
+                if (g == GroundKind.Scree || g == GroundKind.Heath || g == GroundKind.Rock || g == GroundKind.Snow)
+                    Assert.AreEqual(0, map.Forest[i], $"las na {g}");
+                if (g == GroundKind.RiverBed)
+                    Assert.IsTrue(map.Types[i] == TerrainType.DeepWater || map.Types[i] == TerrainType.ShallowWater);
+            }
+            int fertile = counts[(int)GroundKind.FertileMeadow];
+            foreach (var open in new[] { GroundKind.WetMeadow, GroundKind.DryGrassland, GroundKind.Heath })
+            {
+                Assert.Greater(counts[(int)open], 0, $"brak: {open}");
+                Assert.Greater(fertile, counts[(int)open], $"więcej {open} niż żyznej łąki");
+            }
+            foreach (var tree in map.Trees)
+                Assert.AreEqual(tree.Kind == TreeKind.Riparian, map.GroundAt(tree.X, tree.Z) == GroundKind.WetMeadow);
+        }
+
         // Na lądzie nie ma pionowych ścian (decyzja gracza). Na mapie 475646 dolina rzeki robiła kiedyś
         // ścianę wysoką na 37 m, bo przy meandrach zmieniała nagle szerokość.
         [Test]
@@ -54,26 +80,6 @@ namespace Osada.Simulation.Tests
                                              System.Math.Abs(map.Heights[i + n] - map.Heights[i]));
                 Assert.Less(step, 5f, $"uskok w ({x}, {z})");
             }
-        }
-
-        // Łęg nadrzeczny (wierzby, olchy) rośnie tylko blisko rzeki.
-        [Test]
-        public void RiparianTreesGrowNearRivers()
-        {
-            var map = MapGenerator.Generate(777);
-            int riparian = 0;
-            foreach (var tree in map.Trees)
-            {
-                if (tree.Kind != TreeKind.Riparian)
-                    continue;
-                riparian++;
-                bool nearWater = false;
-                for (float dz = -64; dz <= 64 && !nearWater; dz += 2)
-                for (float dx = -64; dx <= 64 && !nearWater; dx += 2)
-                    nearWater = map.TypeAt(tree.X + dx, tree.Z + dz) is TerrainType.DeepWater or TerrainType.ShallowWater;
-                Assert.IsTrue(nearWater, $"łęg daleko od wody: ({tree.X}, {tree.Z})");
-            }
-            Assert.Greater(riparian, 100);
         }
 
         [Test]

@@ -333,3 +333,27 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
   - największy skok wysokości między sąsiednimi komórkami lądu to ok. 3 m (strome zbocza), wcześniej 37 m;
   - pionowych uskoków na lądzie nie ma, zostało tylko kilka drobnych skoków na dnie rzeki pod wodą.
 - Zrzut z gry w miejscu dawnej ściany: zbocze schodzi łagodnie do doliny.
+
+## 2026-12-07 · Rodzaje ziemi wracają, w odcieniach zieleni
+
+**Prośba gracza** (paleta ustalona w drugim czacie na szkicu 2D, przywrócenie zatwierdzone tutaj):
+- przywrócić sześć rodzajów ziemi;
+- rodzaje mają się różnić tylko delikatnym odcieniem zieleni, o podobnej jasności;
+- bez żółci, brązu, beżu i kolorowych plamek.
+
+**Co zrobiłem:**
+- **Rodzaje ziemi wróciły** dokładnie z dawnymi zasadami. Wróciły też zapis w symulacji, las tylko na żyznej łące, mokrej łące i suchej murawie oraz łęg na mokrej łące.
+- **Poprawka pionowych ścian została** (łagodność brzegu doliny liczona w miejscu terenu).
+- **Nowa paleta:** wszystkie rodzaje to zielenie o podobnej jasności, stonowane do oświetlenia w grze:
+  - żyzna łąka: zwykła zieleń;
+  - mokra łąka: chłodniejsza i ciemniejsza;
+  - sucha murawa: cieplejsza, żółtawa;
+  - wrzosowisko: oliwkowe (bez fioletowych plamek i bez gołej ziemi);
+  - hala: odrobinę jaśniejsza;
+  - piarg: szarozielony, z trawą między kamieniami.
+- Skała, śnieg i dno rzeki bez zmian.
+- Dokument projektu: tabela rodzajów ziemi wróciła z opisami odcieni zieleni.
+
+**Sprawdzone:**
+- 14 testów przechodzi, w tym test rodzajów ziemi i test braku pionowych ścian.
+- Zrzuty z gry: z daleka spójna zieleń z łagodnymi zmianami odcienia. Z bliska wrzosowisko jest oliwkowe, a nie brunatne (po jednej poprawce odcienia).
