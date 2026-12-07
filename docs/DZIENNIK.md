@@ -357,3 +357,46 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 **Sprawdzone:**
 - 14 testów przechodzi, w tym test rodzajów ziemi i test braku pionowych ścian.
 - Zrzuty z gry: z daleka spójna zieleń z łagodnymi zmianami odcienia. Z bliska wrzosowisko jest oliwkowe, a nie brunatne (po jednej poprawce odcienia).
+
+## 2026-12-07 · Mokradła, bez gór na brzegu, góry na każdej mapie
+
+**Prośba gracza:**
+- z drugiego czatu: mokradła, czyli starorzecza i olsy, tylko jako wygląd (woda i drzewa);
+- tutaj: usunąć długą górę na granicy mapy i poprawić ilość gór na mapie.
+
+**Co zrobiłem:**
+- **Starorzecza:**
+  - półksiężyc ciemnej, spokojnej wody obok rzeki, tylko w płaskim, szerokim odcinku doliny;
+  - leży na polanie: tuż przy wodzie bez drzew, dalej rzadki pas wierzb i olch;
+  - brzeg łagodny, z błotnistym pasem.
+- **Olsy:**
+  - nieregularny płat gęstych olch (25–65 m promienia) w wilgotnym, płaskim miejscu przy rzece albo na skraju lasu;
+  - między olchami płaty płytkiej, ciemnej wody; przy wodzie olchy są rzadsze, żeby jej nie zakryły;
+  - na skraju ols przechodzi w zwykły las.
+- **Wspólne dla mokradeł:**
+  - w każdej grze 0–3 starorzeczy i 0–3 olsów (propozycja);
+  - woda stojąca to osobna warstwa; teren zostaje łąką, więc koszty ruchu się nie zmieniają;
+  - woda stojąca ma w wodzie własny wygląd: ciemniejsza, mętna, brunatnozielona, gładsza, bez piany, mocniej odbija niebo.
+- **Bez gór na brzegu mapy.** Usunąłem góry wzdłuż brzegów (stąd długi grzbiet na granicy). Losowania zostały, żeby reszta mapy dla danego ziarna wyglądała tak samo.
+- **Góry na każdej mapie.** Pomiar na 40 mapach pokazał, że 7 z nich nie miało żadnej góry, mimo że przepis zamawiał pasma. Przyczyny:
+  - erozja ścinała granie o ok. 60 m, czyli prawie do progu gór (70 m);
+  - słabsze pasma od początku miały grań tylko 64–79 m;
+  - nakładające się pasma sumowały wysokość i dawały podwójnie wysokie szczyty.
+- **Jak to naprawiłem:**
+  - erozja żłobi najwyżej ok. 18 m;
+  - pasma mają większą siłę (0,8–1);
+  - pasm jest 1–2 zamiast 1–3;
+  - pasma i masywy są trochę szersze;
+  - nakładające się góry biorą wyższą wysokość zamiast sumy.
+- **Bez urwisk nad rzeką.** Wyższe góry odsłoniły strome zbocza dolin (ok. 60°) tam, gdzie rzeka płynie pod górą. Zbocze doliny poszerza się teraz z wysokością terenu, do ok. 30°.
+- Przy okazji poprawiłem rzadki błąd, w którym drzewo przy samym brzegu mapy mogło wypaść poza nią.
+
+**Sprawdzone:**
+- 20 testów przechodzi. Nowe testy:
+  - mokradła to tylko wygląd: woda stojąca leży tylko na łące w obrębie mokradła, a liczby mieszczą się w 0–3;
+  - góry w rozsądnej ilości (0,3–15% mapy) i nie ciągną się wzdłuż brzegu.
+- Pomiar na 40 mapach: każda ma 1–3 grupy gór, razem średnio ok. 3,5% mapy (najwięcej ok. 9%), szczyty ok. 100–170 m.
+- Zrzuty z gry:
+  - mapa 461266 nie ma już grzbietu na granicy;
+  - zbocze pod górą schodzi do rzeki łagodnie, wcześniej było urwiskiem;
+  - starorzecze to ciemny półksiężyc na polanie obok rzeki, a w olsie między olchami widać płaty wody.

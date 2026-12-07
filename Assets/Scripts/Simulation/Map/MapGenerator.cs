@@ -78,7 +78,8 @@ namespace Osada.Simulation.Map
             ClassifyTerrain(map.Types, h, riverDepth, isRiver);
             BuildForest(map.Forest, map.Types, h, recipe, s);
             ConvertToMeters(map, h, rivers);
-            BuildGround(map, isRiver);
+            var waterDistance = BuildGround(map, isRiver);
+            Wetlands.Build(map, waterDistance, WaterCell, new MapRandom(Noise.Hash(seed, attempt, 6161)));
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
 
             map.Costs = new MovementCostGrid(map);
@@ -125,26 +126,7 @@ namespace Osada.Simulation.Map
             // Pofałdowane wzgórza.
             float hgt = 0.18f + p.HillAmplitude * (Noise.WarpedFbm(u * p.HillFrequency * F, v * p.HillFrequency * F, s) - 0.35f);
 
-            // Góry na brzegach. Odległości od brzegów: północ, wschód, południe, zachód.
-            // Poza mapą góry tworzą grzbiet wzdłuż brzegu i opadają dalej w okolicę,
-            // a wzdłuż brzegu, za narożnikami mapy, stopniowo się kończą.
-            float edgeMask = 0;
-            for (int k = 0; k < 4; k++)
-            {
-                if (!p.EdgeMountains[k])
-                    continue;
-                float d = k == 0 ? 1 - v : k == 1 ? 1 - u : k == 2 ? v : u;
-                float along = k == 0 || k == 2 ? u : v;
-                float jag = (Noise.Fbm(u * 6 * F + k * 3, v * 6 * F, s + 50) - 0.5f) * 0.12f / F;
-                float mask = Noise.SmoothStep(p.EdgeWidth / F + jag, 0, MathF.Abs(d));
-                float beyondCorner = MathF.Max(-along, along - 1);
-                if (beyondCorner > 0)
-                    mask *= Noise.SmoothStep(0.35f, 0.05f, beyondCorner);
-                edgeMask = MathF.Max(edgeMask, mask);
-            }
             float ridges = Noise.Ridged(u * 3.2f * F, v * 3.2f * F, s + 90);
-            if (edgeMask > 0)
-                hgt += edgeMask * p.EdgeStrength * (0.65f + 0.7f * ridges) * MountainDetail(s, u, v);
 
             // Pojedyncze grzbiety wśród wzgórz.
             hgt += p.InnerRidges * Noise.SmoothStep(0.55f, 0.85f, ridges)
@@ -171,7 +153,8 @@ namespace Osada.Simulation.Map
         internal static float MountainsHeight(List<MountainRange> ranges, List<Massif> massifs, int s, float u, float v)
         {
             const float F = FeatureScale;
-            float widthScale = 1f / MathF.Sqrt(F);
+            // [propozycja Claude] 1,4: pasma i masywy szersze niż dawniej (były wąskimi grzbietami).
+            float widthScale = 1.4f / MathF.Sqrt(F);
             float hgt = 0;
             if (ranges.Count > 0)
             {
@@ -188,7 +171,8 @@ namespace Osada.Simulation.Map
                         continue; // daleko od pasma: nic nie dokłada
                     float core = Noise.SmoothStep(width + jag, 0, d);
                     float foot = Noise.SmoothStep(width * 2.2f + jag, 0, d); // pogórze dookoła
-                    hgt += (core * 0.75f + foot * 0.25f) * range.Strength * crest;
+                    // Nakładające się pasma i masywy: bierzemy wyższe, a nie sumę (suma dawała podwójne szczyty).
+                    hgt = MathF.Max(hgt, (core * 0.75f + foot * 0.25f) * range.Strength * crest);
                 }
             }
 
@@ -203,8 +187,8 @@ namespace Osada.Simulation.Map
                     float radius = m.Radius * widthScale;
                     if (d > radius * 2.2f + 0.05f)
                         continue;
-                    hgt += (Noise.SmoothStep(radius + jag, 0, d) * 0.75f
-                            + Noise.SmoothStep(radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest;
+                    hgt = MathF.Max(hgt, (Noise.SmoothStep(radius + jag, 0, d) * 0.75f
+                            + Noise.SmoothStep(radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest);
                 }
             }
             return hgt > 0 ? hgt * MountainDetail(s, u, v) : 0;
@@ -445,6 +429,7 @@ namespace Osada.Simulation.Map
         const float MaxFlatMeters = 70f;     // płaska łąka nad wodą w najłagodniejszych miejscach
         const float MaxExtraFalloff = 200f;  // o ile szersze są zbocza doliny w najłagodniejszych miejscach
         const float MaxBeachMeters = 30f;    // długość łagodnego zejścia do wody
+        const float MaxValleySlope = 0.55f;  // m na m (ok. 30°): najbardziej strome zbocze doliny rzecznej
         internal const float MaxValleyReachMeters = MaxFlatMeters + ValleyFalloffMeters + MaxExtraFalloff;
 
         internal static float BankGentleness(int s, float x, float z) =>
@@ -457,6 +442,11 @@ namespace Osada.Simulation.Map
         {
             float flat = MaxFlatMeters * gentle;
             float falloff = ValleyFalloffMeters + MaxExtraFalloff * gentle;
+            // Zbocze doliny nie bywa bardziej strome niż ok. MaxValleySlope: gdy teren jest wysoko nad rzeką
+            // (np. góra), zbocze robi się szersze zamiast urwiska (SmoothStep jest w środku 1,5 raza bardziej
+            // stromy niż średnio). Najwyżej do pełnego zasięgu doliny.
+            float dropMeters = MathF.Max(0, h - levelN) * HeightScale;
+            falloff = MathF.Min(MathF.Max(falloff, 1.5f * dropMeters / MaxValleySlope), ValleyFalloffMeters + MaxExtraFalloff);
             float valley = Noise.SmoothStep(halfWidth + flat, halfWidth + flat + falloff, d);
             h = MathF.Min(h, levelN + (h + 0.02f - levelN) * valley);
 
@@ -532,14 +522,16 @@ namespace Osada.Simulation.Map
                 float chance = r.NextFloat();
                 float size = r.Range(0.8f, 1.3f);
 
-                int i = MapData.Index((int)x, (int)z);
+                // Zaokrąglenie float może dać dokładnie N na ostatnim kwadracie: trzymamy się w mapie.
+                int i = MapData.Index(Math.Min((int)x, N - 1), Math.Min((int)z, N - 1));
                 byte f = map.Forest[i];
                 if (f == 0 || chance > (f == 2 ? 0.8f : 0.3f))
                     continue;
                 var t = map.Types[i];
-                if (t == TerrainType.Peak || IsWater(t))
+                if (t == TerrainType.Peak || IsWater(t) || map.StillWater[i] > 0.08f)
                     continue;
-                var kind = ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t, map.Ground[i]);
+                var kind = map.Wetland[i] == WetlandKind.AlderCarr ? TreeKind.Alder
+                    : ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t, map.Ground[i]);
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }
@@ -560,7 +552,7 @@ namespace Osada.Simulation.Map
         // --- 6. Rodzaj ziemi --------------------------------------------------------------------
 
         // Rodzaj ziemi w każdej komórce (Ground.cs) i las przycięty do ziemi, na której rośnie.
-        static void BuildGround(MapData map, bool[] isRiver)
+        static float[] BuildGround(MapData map, bool[] isRiver)
         {
             var water = WaterDistance(isRiver);
             const int wc = WaterCell, wn = N / WaterCell;
@@ -583,6 +575,7 @@ namespace Osada.Simulation.Map
                     map.Forest[i] = Ground.LimitForest(g, map.Forest[i], s, x + 0.5f, z + 0.5f);
                 }
             });
+            return water;
         }
 
         const int WaterCell = 4; // m, kratka liczenia odległości od wody

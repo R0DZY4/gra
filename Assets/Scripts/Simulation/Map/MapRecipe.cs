@@ -36,10 +36,6 @@ namespace Osada.Simulation.Map
 
     public sealed class MapRecipe
     {
-        // Góry na brzegach: [0] północ, [1] wschód, [2] południe, [3] zachód.
-        public readonly bool[] EdgeMountains = new bool[4];
-        public float EdgeWidth, EdgeStrength;
-
         public readonly List<MountainRange> Ranges = new List<MountainRange>();
         public readonly List<Massif> Massifs = new List<Massif>();
         public readonly List<RiverRecipe> Rivers = new List<RiverRecipe>();
@@ -54,10 +50,11 @@ namespace Osada.Simulation.Map
         {
             var p = new MapRecipe();
 
-            // Góry na brzegach w około 2 na 3 gry: na jednym (ok. 52%) albo dwóch (ok. 13%) brzegach.
+            // [decyzja gracza] Bez gór wzdłuż brzegu mapy (tworzyły długi grzbiet na granicy).
+            // Losowania zostają, żeby reszta mapy dla danego ziarna się nie zmieniła.
             int edgeCount = r.NextFloat() < 0.35f ? 0 : r.NextFloat() < 0.8f ? 1 : 2;
             for (int k = 0; k < edgeCount; k++)
-                p.EdgeMountains[r.Next(4)] = true;
+                r.Next(4);
 
             // Rzeki: 1 (30%), 2 (56%) albo 3 (14%). Pierwsza płynie przez całą mapę.
             int riverCount = r.NextFloat() < 0.3f ? 1 : r.NextFloat() < 0.8f ? 2 : 3;
@@ -88,8 +85,10 @@ namespace Osada.Simulation.Map
                 });
             }
 
-            // Pasma górskie w środku: 1–3, losowe miejsce, kierunek i długość.
-            int rangeCount = 1 + r.Next(3);
+            // Pasma górskie w środku: 1 (2 na 3 gry) albo 2, losowe miejsce, kierunek i długość.
+            // [propozycja Claude] Siła 0,8–1: każde pasmo ma grań wyraźnie ponad progiem gór
+            // (słabsze dawały same wysokie wzgórza i część map zostawała bez gór).
+            int rangeCount = 1 + r.Next(3) / 2;
             for (int k = 0; k < rangeCount; k++)
             {
                 float cx = r.Range(0.2f, 0.8f), cy = r.Range(0.2f, 0.8f);
@@ -99,8 +98,8 @@ namespace Osada.Simulation.Map
                 {
                     A = new Vec2(cx, cy) - half,
                     B = new Vec2(cx, cy) + half,
-                    Width = r.Range(0.08f, 0.15f),
-                    Strength = r.Range(0.6f, 0.9f)
+                    Width = r.Range(0.08f, 0.13f),
+                    Strength = r.Range(0.8f, 1f)
                 });
             }
 
@@ -112,12 +111,12 @@ namespace Osada.Simulation.Map
                 {
                     Center = new Vec2(r.Range(0.15f, 0.85f), r.Range(0.15f, 0.85f)),
                     Radius = r.Range(0.06f, 0.13f),
-                    Strength = r.Range(0.55f, 0.85f)
+                    Strength = r.Range(0.75f, 0.95f)
                 });
             }
 
-            p.EdgeWidth = r.Range(0.12f, 0.2f);
-            p.EdgeStrength = r.Range(0.6f, 0.85f);
+            r.Range(0.12f, 0.2f);   // dawniej szerokość gór na brzegu
+            r.Range(0.6f, 0.85f);   // dawniej ich wysokość
             // [decyzja gracza: teren trochę równiejszy] Niższe i szersze wzgórza, mniej grzbietów wśród nich.
             p.InnerRidges = r.Range(0.08f, 0.22f);
             p.HillAmplitude = r.Range(0.4f, 0.58f);

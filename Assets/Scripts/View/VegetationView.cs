@@ -85,6 +85,8 @@ namespace Osada.View
                 var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
                 if (tree.Kind == TreeKind.Conifer)
                     conifers.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size), 12f * tree.Size);
+                else if (tree.Kind == TreeKind.Alder)
+                    alders.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(5f, 12f * stretch, 5f) * tree.Size), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Riparian)
                 {
                     // Łęg: wierzby (niskie, szerokie) przemieszane z olchami (smukłe, wyższe).
@@ -120,7 +122,8 @@ namespace Osada.View
                 int cx = Mathf.Min((int)x, n - 1), cz = Mathf.Min((int)z, n - 1);
                 int i = MapData.Index(cx, cz);
                 var t = map.Types[i];
-                if (t == TerrainType.Peak || t == TerrainType.DeepWater || t == TerrainType.ShallowWater)
+                if (t == TerrainType.Peak || t == TerrainType.DeepWater || t == TerrainType.ShallowWater
+                    || map.StillWater[i] > 0)
                     continue;
                 float slope = Slope(map, cx, cz);
                 if (slope > 0.8f)

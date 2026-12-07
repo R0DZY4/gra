@@ -20,6 +20,9 @@ namespace Osada.Simulation.Map
         const float EdgeFadeMeters = 120f;       // na tej szerokości przy brzegu erozja zanika
         const float StartHeightN = 0.42f;        // krople puszczamy tylko w górach (wzgórza porasta trawa i las)
         const float MinErodeSlope = 0.25f;       // na łagodniejszym terenie kropla już nie żłobi, tylko odkłada
+        // [propozycja Claude] Erozja żłobi najwyżej tyle metrów. Bez limitu ścinała granie o ok. 60 m
+        // i pasma spadały do wysokości wzgórz (część map zostawała bez gór).
+        const float MaxCutMeters = 18f;
 
         const float Inertia = 0.05f;
         const float Capacity = 4f;
@@ -63,7 +66,7 @@ namespace Osada.Simulation.Map
 
             // Zmiana wysokości z rzadszej siatki na pełną mapę (płynnie), z zanikaniem przy brzegu.
             for (int i = 0; i < g.Length; i++)
-                g[i] = (g[i] - before[i]) / toCells;
+                g[i] = MathF.Max(g[i] - before[i], -MaxCutMeters / Cell) / toCells;
             System.Threading.Tasks.Parallel.For(0, N, z =>
             {
                 for (int x = 0; x < N; x++)

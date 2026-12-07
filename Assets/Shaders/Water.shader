@@ -89,7 +89,7 @@ Shader "Osada/Water"
             {
                 float4 positionOS : POSITION;
                 float2 flow : TEXCOORD0;   // nurt w m/s (X, Z świata)
-                half4 color : COLOR;       // r: jasność, g: piana przy brzegu, a: krycie przy brzegu siatki
+                half4 color : COLOR;       // r: jasność, g: piana przy brzegu, b: woda stojąca, a: krycie przy brzegu siatki
             };
 
             struct Varyings
@@ -141,6 +141,9 @@ Shader "Osada/Water"
                 half3 ww = SampleWave((xz + wind) / (_WaveScale * 2.7) + float2(0.5, 0.2));
                 half speed = length(flow);
                 half2 nxy = (nFlow * (1 + speed * 0.5) + ww.xy * 0.6) * _WaveStrength;
+                // Woda stojąca (mokradła, kolor B): prawie gładka, tylko lekkie zmarszczki od wiatru.
+                half still = input.color.b;
+                nxy *= lerp(1, 0.35, still);
                 half3 normalWS = normalize(half3(nxy.x, 1, nxy.y));
 
                 // Szum piany płynie z wodą (osobna skala, żeby nie pokrywał się z falami).
@@ -163,9 +166,12 @@ Shader "Osada/Water"
                 float shoreDepth = depth - _ShoreWaveReach * (1 - surge);
 
                 // --- Kolor wody: od turkusu przy brzegu do ciemnego błękitu w nurcie.
-                half deep = 1 - exp(-rayDepth * _Absorption);
+                half deep = 1 - exp(-rayDepth * _Absorption * (1 + 3 * still));
                 half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, deep);
+                // Woda stojąca jest ciemna i mętna (brunatnozielona), bez turkusu.
+                color = lerp(color, lerp(half3(0.17, 0.21, 0.14), half3(0.05, 0.09, 0.075), deep), still);
                 half alpha = lerp(_ShallowAlpha, 0.96, deep);
+                alpha = lerp(alpha, lerp(0.7, 0.94, deep), still);
 
                 // --- Światło: rozproszone z cieniami.
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
@@ -178,8 +184,9 @@ Shader "Osada/Water"
                 half3 viewWS = -rayDir;
                 half fresnel = pow(1 - saturate(dot(normalWS, viewWS)), 4);
                 half3 sky = GlossyEnvironmentReflection(reflect(rayDir, normalWS), 0.08h, 1.0h);
-                color = lerp(color, sky, fresnel * _SkyReflection);
-                alpha = max(alpha, fresnel * _SkyReflection);
+                half reflection = saturate(_SkyReflection * (1 + 0.8 * still));   // stojąca woda mocniej odbija niebo
+                color = lerp(color, sky, fresnel * reflection);
+                alpha = max(alpha, fresnel * reflection);
 
                 // --- Piana: pasek przy brzegu (idzie za falą).
                 half shore = 1 - saturate(shoreDepth / _FoamDepth);

@@ -59,7 +59,8 @@ namespace Osada.Simulation.Tests
                 Assert.Greater(fertile, counts[(int)open], $"więcej {open} niż żyznej łąki");
             }
             foreach (var tree in map.Trees)
-                Assert.AreEqual(tree.Kind == TreeKind.Riparian, map.GroundAt(tree.X, tree.Z) == GroundKind.WetMeadow);
+                if (tree.Kind != TreeKind.Alder)   // olchy w olsach to osobny wygląd
+                    Assert.AreEqual(tree.Kind == TreeKind.Riparian, map.GroundAt(tree.X, tree.Z) == GroundKind.WetMeadow);
         }
 
         // Na lądzie nie ma pionowych ścian (decyzja gracza). Na mapie 475646 dolina rzeki robiła kiedyś
@@ -80,6 +81,63 @@ namespace Osada.Simulation.Tests
                                              System.Math.Abs(map.Heights[i + n] - map.Heights[i]));
                 Assert.Less(step, 5f, $"uskok w ({x}, {z})");
             }
+        }
+
+        // Mokradła (decyzja gracza): 0–3 starorzeczy i 0–3 olsów, tylko wygląd. Woda stojąca leży tylko na mokradłach,
+        // a teren pod nią zostaje łąką, więc ruch i budowanie działają jak wszędzie.
+        [Test]
+        public void WetlandsAreOnlyLooks()
+        {
+            int total = 0;
+            foreach (int seed in new[] { 1, 777, 99999, 475646 })
+            {
+                var map = MapGenerator.Generate(seed);
+                int oxbows = 0, carrs = 0;
+                foreach (var w in map.Wetlands)
+                {
+                    if (w.Kind == WetlandKind.Oxbow) oxbows++;
+                    if (w.Kind == WetlandKind.AlderCarr) carrs++;
+                }
+                Assert.That(oxbows, Is.InRange(0, 3));
+                Assert.That(carrs, Is.InRange(0, 3));
+                total += oxbows + carrs;
+                for (int i = 0; i < map.StillWater.Length; i++)
+                {
+                    if (map.StillWater[i] <= 0)
+                        continue;
+                    Assert.AreNotEqual(WetlandKind.None, map.Wetland[i]);
+                    Assert.AreEqual(TerrainType.Meadow, map.Types[i]);
+                }
+            }
+            Assert.Greater(total, 0, "na żadnej z map nie ma mokradeł");
+        }
+
+        // Każda mapa ma góry (pasma po erozji nie spadają do wysokości wzgórz), ale nie za dużo,
+        // i nie ma gór ciągnących się wzdłuż brzegu mapy.
+        [Test]
+        public void MountainsInSensibleAmount([Values(1, 777, 461266, 55446, 102960)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            const int N = MapData.Resolution;
+            int mountains = 0, border = 0, borderCells = 0;
+            const int strip = 25; // ok. 100 m przy brzegu
+            for (int z = 0; z < N; z++)
+            for (int x = 0; x < N; x++)
+            {
+                var t = map.Types[MapData.Index(x, z)];
+                bool m = t == TerrainType.Mountain || t == TerrainType.Peak;
+                if (m)
+                    mountains++;
+                if (x < strip || z < strip || x >= N - strip || z >= N - strip)
+                {
+                    borderCells++;
+                    if (m)
+                        border++;
+                }
+            }
+            float share = mountains / (float)(N * N);
+            Assert.That(share, Is.InRange(0.003f, 0.15f), "udział gór");
+            Assert.Less(border / (float)borderCells, 0.03f, "góry wzdłuż brzegu mapy");
         }
 
         [Test]

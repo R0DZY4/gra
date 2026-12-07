@@ -22,7 +22,8 @@ namespace Osada.Simulation.Map
     {
         Deciduous, // liściaste (dąb, buk, olcha): niżej, w dolinach
         Conifer,   // iglaste (świerk, sosna): wyżej, na zboczach
-        Riparian   // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek, na mokrej łące
+        Riparian,  // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek, na mokrej łące
+        Alder      // ols: gęste olchy na mokradle
     }
 
     // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).
@@ -69,6 +70,10 @@ namespace Osada.Simulation.Map
         public readonly float[] WaterDepth = new float[Resolution * Resolution];
         public readonly byte[] Forest = new byte[Resolution * Resolution];         // 0 brak, 1 skraj lasu, 2 gęsty las
         public readonly GroundKind[] Ground = new GroundKind[Resolution * Resolution]; // rodzaj ziemi (Ground.cs)
+        // Mokradła (Wetlands.cs): tylko wygląd, bez wpływu na ruch i budowanie.
+        public readonly WetlandKind[] Wetland = new WetlandKind[Resolution * Resolution];
+        public readonly float[] StillWater = new float[Resolution * Resolution];  // m wody stojącej; lustro = Heights + StillWater
+        public readonly List<WetlandData> Wetlands = new List<WetlandData>();
         public readonly List<TreeData> Trees = new List<TreeData>();
         public readonly List<RiverPath> Rivers = new List<RiverPath>();
 

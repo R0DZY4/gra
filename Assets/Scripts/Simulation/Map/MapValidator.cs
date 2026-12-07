@@ -139,7 +139,7 @@ namespace Osada.Simulation.Map
                     continue;
                 int x = (int)(px + dx), z = (int)(pz + dz);
                 int i = MapData.Index(x, z);
-                if (map.Types[i] != TerrainType.Meadow || map.Forest[i] != 0)
+                if (map.Types[i] != TerrainType.Meadow || map.Forest[i] != 0 || map.Wetland[i] != WetlandKind.None)
                     return false;
                 minH = MathF.Min(minH, map.Heights[i]);
                 maxH = MathF.Max(maxH, map.Heights[i]);

@@ -83,6 +83,38 @@ namespace Osada.View
                 grid.SetWet(gx, gz, surface, RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor, RiverFoam);
             }
             Build("MapWater", grid);
+            AddStillWater(map);
+        }
+
+        // Woda stojąca na mokradłach (starorzecza, oczka w olsach): płaskie lustro, bez nurtu i piany.
+        void AddStillWater(MapData map)
+        {
+            int count = (int)(MapData.SizeMeters / MapStep) + 1;
+            var grid = new WaterGrid(count, 0, MapStep, map.HeightAt);
+            int n = MapData.Resolution;
+            bool any = false;
+            for (int gz = 0; gz < count; gz++)
+            for (int gx = 0; gx < count; gx++)
+            {
+                int cx = Mathf.Min((int)(gx * MapStep), n - 1), cz = Mathf.Min((int)(gz * MapStep), n - 1);
+                float surface = float.MinValue;
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int x = cx + dx, z = cz + dz;
+                    if (x < 0 || z < 0 || x >= n || z >= n)
+                        continue;
+                    int i = MapData.Index(x, z);
+                    if (map.StillWater[i] > 0)
+                        surface = Mathf.Max(surface, map.Heights[i] + map.StillWater[i]);
+                }
+                if (surface == float.MinValue)
+                    continue;
+                grid.SetWet(gx, gz, surface, Vector2.zero, 0);
+                any = true;
+            }
+            if (any)
+                Build("StillWater", grid, true);
         }
 
         // --- Okolica ---------------------------------------------------------------------------
@@ -204,7 +236,7 @@ namespace Osada.View
             }
         }
 
-        void Build(string name, WaterGrid grid)
+        void Build(string name, WaterGrid grid, bool still = false)
         {
             grid.Grow();
             int cells = grid.Count - 1;
@@ -234,7 +266,7 @@ namespace Osada.View
                     flows.Add(grid.Flow[i]);
                     byte shade = (byte)(MapView.OutsideShade(wx, wz) * 255);
                     byte foam = (byte)(grid.Foam[i] * 255);
-                    colors.Add(new Color32(shade, foam, 0, grid.Wet[i] ? (byte)255 : (byte)0));
+                    colors.Add(new Color32(shade, foam, still ? (byte)255 : (byte)0, grid.Wet[i] ? (byte)255 : (byte)0));
                     index.Add(i, v);
                     return v;
                 }

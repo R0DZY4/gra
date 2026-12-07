@@ -219,6 +219,14 @@ namespace Osada.View
                     colors[i] = GroundColor(map.Types[i], map.Ground[i], map.Forest[i], map.Heights[i], x, z, slope,
                         out materials[i]);
                     grasses[i] = Grass(map.Types[i], map.Forest[i], materials[i], x, z);
+                    if (map.StillWater[i] > 0)
+                    {
+                        // Dno wody stojącej: ciemny muł.
+                        float fine = Noise.Value(x / 5f, z / 5f, 32);
+                        colors[i] = Color.Lerp(new Color32(58, 56, 42, 255), new Color32(70, 66, 48, 255), fine);
+                        materials[i] = Weights(1, 0, 0, 0);
+                        grasses[i] = new Color32(0, 0, 0, 0);
+                    }
                 }
             });
             Soften(colors, n);
