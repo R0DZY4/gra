@@ -257,3 +257,33 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Pomiar z bliska nad łąką: ok. 8 ms na klatkę (wcześniej ok. 20 ms), ok. 500 wywołań rysowania (wcześniej ponad 3000).
 
 **Do przemyślenia później:** generowanie mapy nadal trwa kilka sekund; można je przyspieszyć, gdy zacznie przeszkadzać.
+
+## 2026-12-07 · Drzewa do 1 km za granicą, równiejszy teren, prawdziwe rzeki i góry
+
+**Prośba gracza:** za granicą mapy mają być widoczne drzewa do 1 km; teren trochę równiejszy; realistyczne tworzenie rzek i gór.
+
+**Co zrobiłem:**
+- **Drzewa za granicą** rysują się teraz do 1 km od mapy (wcześniej 300 m).
+- **Równiejszy teren:** niższe i łagodniejsze wzgórza oraz mniej grzbietów w środku mapy. Łąki zajmują teraz ok. 64–77% mapy.
+- **Rzeki jak prawdziwe:**
+  - dwa poziomy krętości: dolina wije się dużymi łukami, a koryto meandruje w dolinie. Meandry liczę jak w naturze („krzywa sinusowa kierunku” z poprawką Kinoshity), więc pętle są zaokrąglone i skośne, a nie jak fala. Długość meandra to ok. 11 szerokości rzeki, a siła meandrów zmienia się wzdłuż biegu (proste odcinki i wielkie zakola);
+  - rzeka poszerza się z biegiem i za ujściem dopływu;
+  - lustro wody opada z biegiem: główna rzeka o 8 m na mapie, dopływ wpada na poziomie rzeki głównej, a za brzegiem mapy rzeki dalej opadają;
+  - w zakolu nurt jest głęboki przy zewnętrznym brzegu, a od wewnątrz jest płycizna;
+  - okolica za brzegiem używa tego samego kształtu rzek i tego samego poziomu wody.
+- **Góry rzeźbione przez wodę:** symulacja tysięcy kropel deszczu, które spływają po zboczach, żłobią żleby i odkładają materiał u podnóży. Działa tylko w górach (wzgórz nie żłobi) i zanika przy brzegu mapy. Same góry mają łagodniejszy, bardziej zaokrąglony kształt zamiast igieł.
+- **Szybciej:** wysokości liczę co 2 m i rozkładam płynnie, erozję na siatce co 4 m, a rzeźbienie koryt sprawdza tylko pobliskie odcinki rzeki. Generowanie trwa ok. 3–4 s, mimo dużo większej roboty.
+- **Zmiana mapy:** stara mapa jest od razu ukrywana, zanim Unity ją usunie, więc przez chwilę nie nakładają się dwie mapy.
+
+**Problemy po drodze:**
+- Erozja żłobiła proste bruzdy na wzgórzach. Teraz krople startują tylko w górach, a nisko prawie nie żłobią.
+- Pierwsze meandry były zbyt regularne, jak wąż. Dodałem zmienną siłę i skos pętli.
+- Na jednym zrzucie widać było obok rzeki drugą, ciemną „rzekę”. To była stara mapa, która jeszcze nie zniknęła (patrz „Zmiana mapy” wyżej).
+
+**Sprawdzone:**
+- 11 testów przechodzi.
+- Wszystkie sprawdzane mapy przechodzą sprawdzenie grywalności.
+- Woda rzeki nie ma przerw.
+- Zrzuty z gry: meandrująca rzeka, góry, okolica z drzewami do 1 km.
+
+**Do przemyślenia później:** żleby w górach mogłyby być wyraźniejsze, jeśli gracz będzie chciał bardziej poszarpanych gór.

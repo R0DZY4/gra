@@ -23,6 +23,7 @@ namespace Osada.Simulation.Map
             Heights = new float[samples * samples];
             Types = new TerrainType[samples * samples];
             Forest = new byte[samples * samples];
+            WaterSurface = new float[samples * samples];
         }
 
         public int Samples { get; }      // punktów na bok (2^n + 1, jak wymaga teren Unity)
@@ -34,6 +35,7 @@ namespace Osada.Simulation.Map
         public readonly float[] Heights;
         public readonly TerrainType[] Types;
         public readonly byte[] Forest;
+        public readonly float[] WaterSurface;   // m, lustro wody tam, gdzie jest rzeka
         public readonly List<TreeData> Trees = new List<TreeData>();
 
         // Czy punkt siatki leży pod dokładniejszym terenem (mapą albo bliższą okolicą) i jest niewidoczny.
@@ -70,11 +72,11 @@ namespace Osada.Simulation.Map
                     else if (onBorder)
                     {
                         b.Heights[i] = inner != null ? inner.HeightAt(x, z) : map.HeightAt(x, z);
-                        world.Describe(x, z, out b.Types[i], out b.Forest[i]);
+                        world.Describe(x, z, out b.Types[i], out b.Forest[i], out b.WaterSurface[i]);
                     }
                     else
                     {
-                        b.Heights[i] = world.Describe(x, z, out b.Types[i], out b.Forest[i]);
+                        b.Heights[i] = world.Describe(x, z, out b.Types[i], out b.Forest[i], out b.WaterSurface[i]);
                     }
                 }
             });

@@ -7,7 +7,7 @@
 // Klawisz M przełącza na podgląd kosztów ruchu: zielony to szybko, czerwony wolno, czarny nie da się przejść.
 //
 // Okolica (decyzja gracza: teren ciągnie się dalej, granica delikatnie przyciemniona) ma dwie warstwy:
-//   - bliską: pas 1 km wokół mapy, punkt co 8 m, z drzewami do 300 m od brzegu,
+//   - bliską: pas 1 km wokół mapy, punkt co 8 m, z drzewami w całym pasie (do 1 km od brzegu),
 //   - daleką: do ok. 7 km od mapy, punkt co 32 m, bez drzew, ginie we mgle.
 using System.Collections.Generic;
 using Osada.Simulation.Map;
@@ -21,7 +21,7 @@ namespace Osada.View
         const float NearBackdropSize = 4096f;
         const float FarBackdropSize = 16384f;
         const int BackdropSamples = 513;
-        const float BackdropTreeBand = 300f; // m od brzegu mapy, do których rosną drzewa w okolicy
+        const float BackdropTreeBand = 1000f; // m od brzegu mapy, do których rosną drzewa w okolicy (decyzja gracza)
         internal const float OutsideDarkening = 0.62f;
         const float DarkeningWidth = 40f;    // m, na jakiej szerokości przyciemnienie narasta
 
@@ -109,6 +109,8 @@ namespace Osada.View
 
         public void Destroy()
         {
+            // Destroy działa dopiero pod koniec klatki: ukrywamy od razu, żeby nowa mapa nie nakładała się na starą.
+            root.SetActive(false);
             Object.Destroy(root);
             foreach (var asset in ownedAssets)
                 Object.Destroy(asset);

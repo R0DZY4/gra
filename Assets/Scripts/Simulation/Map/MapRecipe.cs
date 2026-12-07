@@ -1,4 +1,4 @@
-// Przepis na jedną mapę: wylosowany układ gór, rzek, lasów i bagien.
+// Przepis na jedną mapę: wylosowany układ gór, rzek i lasów.
 // Najpierw losujemy przepis (gdzie co ma być), a potem MapGenerator buduje z niego teren.
 // Pozycje gór i rzek są względne: 0..1 to od jednego brzegu mapy do drugiego.
 using System;
@@ -29,7 +29,8 @@ namespace Osada.Simulation.Map
         public Vec2 To;
         public bool JoinsMainRiver;  // dopływ: kończy się w pierwszej (głównej) rzece
         public float HalfWidthMeters;
-        public float Meander;        // jak bardzo rzeka się wije
+        public float Meander;        // jak bardzo wije się dolina rzeki (duże łuki)
+        public float Sinuosity;      // jak mocno wije się samo koryto w dolinie (meandry), kąt w radianach
         public int Fords;            // liczba brodów
     }
 
@@ -68,6 +69,7 @@ namespace Osada.Simulation.Map
                 To = SidePoint(side1, r),
                 HalfWidthMeters = r.Range(7f, 12f),
                 Meander = r.Range(0.05f, 0.13f),
+                Sinuosity = r.Range(0.75f, 1.15f),
                 Fords = 2 + r.Next(3)
             });
             for (int k = 1; k < riverCount; k++)
@@ -81,6 +83,7 @@ namespace Osada.Simulation.Map
                     JoinsMainRiver = joins,
                     HalfWidthMeters = r.Range(5f, 8f),
                     Meander = r.Range(0.04f, 0.12f),
+                    Sinuosity = r.Range(0.8f, 1.25f),
                     Fords = 1 + r.Next(3)
                 });
             }
@@ -115,9 +118,10 @@ namespace Osada.Simulation.Map
 
             p.EdgeWidth = r.Range(0.12f, 0.2f);
             p.EdgeStrength = r.Range(0.6f, 0.85f);
-            p.InnerRidges = r.Range(0.18f, 0.43f);
-            p.HillAmplitude = r.Range(0.6f, 0.85f);
-            p.HillFrequency = r.Range(3.8f, 5.3f);
+            // [decyzja gracza: teren trochę równiejszy] Niższe i szersze wzgórza, mniej grzbietów wśród nich.
+            p.InnerRidges = r.Range(0.08f, 0.22f);
+            p.HillAmplitude = r.Range(0.4f, 0.58f);
+            p.HillFrequency = r.Range(3.2f, 4.5f);
             p.ForestThreshold = r.Range(0.5f, 0.57f);
             p.ForestFrequency = r.Range(5f, 7f);
             return p;

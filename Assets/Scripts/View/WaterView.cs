@@ -2,7 +2,7 @@
 // To tylko obraz. Ile i gdzie jest wody, mówi symulacja (MapData.WaterDepth, rodzaje terenu okolicy).
 //
 // Woda to siatka (na mapie co 2 m, w okolicy co 8 i 32 m) pocięta na kawałki. Każdy wierzchołek zna:
-//   - wysokość lustra wody (stały poziom rzek),
+//   - wysokość lustra wody (lustro rzeki łagodnie opada z biegiem),
 //   - kierunek i prędkość nurtu (decyzja gracza: „żeby woda zachowywała się naturalnie”):
 //       rzeki płyną wzdłuż koryta, szybciej w wąskich i w głębokim nurcie, wolniej przy brzegu,
 //   - ile piany ma być przy brzegu i jasność (za granicą mapy woda jest przyciemniona jak teren).
@@ -90,7 +90,6 @@ namespace Osada.View
         public void AddBackdrop(string name, MapBackdrop backdrop, Surroundings world)
         {
             var grid = new WaterGrid(backdrop.Samples, backdrop.Origin, backdrop.Spacing, backdrop.HeightAt);
-            float level = world.Map.WaterLevel;
             for (int iz = 0; iz < backdrop.Samples; iz++)
             for (int ix = 0; ix < backdrop.Samples; ix++)
             {
@@ -103,7 +102,7 @@ namespace Osada.View
                 if (t != TerrainType.DeepWater && t != TerrainType.ShallowWater)
                     continue;
                 float x = backdrop.Origin + ix * backdrop.Spacing, z = backdrop.Origin + iz * backdrop.Spacing;
-                grid.SetWet(ix, iz, level, RiverFlow(world, x, z) * 0.8f, RiverFoam);
+                grid.SetWet(ix, iz, backdrop.WaterSurface[iz * backdrop.Samples + ix], RiverFlow(world, x, z) * 0.8f, RiverFoam);
             }
             Build(name, grid);
         }
@@ -117,12 +116,12 @@ namespace Osada.View
             Vec2 dir = default;
             foreach (var river in world.Rivers)
             {
-                float d = river.Distance(x, z, river.HalfWidth + 40f, out _, out Vec2 direction);
+                float d = river.Sample(x, z, river.MaxHalfWidth + 40f, out _, out Vec2 direction, out float width, out _);
                 if (d < best)
                 {
                     best = d;
                     dir = direction;
-                    halfWidth = river.HalfWidth;
+                    halfWidth = width;
                 }
             }
             float widthFactor = Mathf.Clamp(8f / halfWidth, 0.6f, 1.5f);

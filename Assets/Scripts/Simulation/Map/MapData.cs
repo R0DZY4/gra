@@ -36,6 +36,8 @@ namespace Osada.Simulation.Map
     {
         public readonly List<Vec2> Points = new List<Vec2>();
         public readonly List<float> FordPositions = new List<float>(); // 0..1 wzdłuż rzeki
+        public readonly List<float> HalfWidths = new List<float>();    // m, połowa szerokości w każdym punkcie
+        public readonly List<float> Levels = new List<float>();        // m, wysokość lustra wody w każdym punkcie
         public bool JoinsMainRiver;
     }
 
@@ -68,7 +70,8 @@ namespace Osada.Simulation.Map
         public readonly List<TreeData> Trees = new List<TreeData>();
         public readonly List<RiverPath> Rivers = new List<RiverPath>();
 
-        // Poziom wody w rzekach, w metrach. Wszystkie rzeki płyną w dolinach na tej samej wysokości.
+        // Poziom wody w miejscu, gdzie główna rzeka opuszcza mapę (m). Wyżej w biegu lustro rzek jest wyżej
+        // (RiverPath.Levels, a w komórkach: Heights + WaterDepth).
         public float WaterLevel { get; internal set; }
         public float MaxHeight { get; internal set; }
 

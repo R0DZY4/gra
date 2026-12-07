@@ -10,20 +10,26 @@ using Osada.Simulation.Core;
 
 namespace Osada.Simulation.Map
 {
-    // Rzeka jako łamana, pocięta na kawałki z prostokątami granicznymi (szybkie sprawdzanie odległości).
+    // Rzeka jako łamana z szerokością i wysokością lustra w każdym punkcie,
+    // pocięta na kawałki z prostokątami granicznymi (szybkie sprawdzanie odległości).
     public sealed class RiverLine
     {
         const int ChunkSize = 12;
 
         public readonly List<Vec2> Points;
-        public readonly float HalfWidth;
+        public readonly float[] HalfWidths;  // m
+        public readonly float[] Levels;      // m, lustro wody
+        public readonly float MaxHalfWidth;
         readonly List<(float minX, float minZ, float maxX, float maxZ, int from, int to)> chunks =
             new List<(float, float, float, float, int, int)>();
 
-        public RiverLine(List<Vec2> points, float halfWidth)
+        public RiverLine(List<Vec2> points, float[] halfWidths, float[] levels)
         {
             Points = points;
-            HalfWidth = halfWidth;
+            HalfWidths = halfWidths;
+            Levels = levels;
+            foreach (float w in halfWidths)
+                MaxHalfWidth = MathF.Max(MaxHalfWidth, w);
             for (int start = 0; start < points.Count - 1; start += ChunkSize)
             {
                 int end = Math.Min(start + ChunkSize, points.Count - 1);
@@ -39,15 +45,14 @@ namespace Osada.Simulation.Map
             }
         }
 
-        // Odległość od rzeki (w metrach) i najbliższy punkt rzeki. Dalej niż maxDistance: float.MaxValue.
-        public float Distance(float x, float z, float maxDistance, out Vec2 nearest) =>
-            Distance(x, z, maxDistance, out nearest, out _);
-
-        // To samo, plus kierunek rzeki w najbliższym miejscu (wektor jednostkowy, z biegiem punktów).
-        public float Distance(float x, float z, float maxDistance, out Vec2 nearest, out Vec2 direction)
+        // Odległość od rzeki (m), najbliższy punkt, kierunek biegu (wektor jednostkowy), szerokość i lustro w tym miejscu.
+        // Dalej niż maxDistance: float.MaxValue.
+        public float Sample(float x, float z, float maxDistance, out Vec2 nearest, out Vec2 direction,
+                            out float halfWidth, out float level)
         {
             float best = maxDistance * maxDistance;
-            bool found = false;
+            int bestSeg = -1;
+            float bestT = 0;
             nearest = default;
             direction = default;
             foreach (var c in chunks)
@@ -66,13 +71,21 @@ namespace Osada.Simulation.Map
                     if (d2 < best)
                     {
                         best = d2;
+                        bestSeg = i;
+                        bestT = t;
                         nearest = new Vec2(cx, cz);
                         direction = vv > 0 ? new Vec2(vx, vy) * (1f / MathF.Sqrt(vv)) : default;
-                        found = true;
                     }
                 }
             }
-            return found ? MathF.Sqrt(best) : float.MaxValue;
+            if (bestSeg < 0)
+            {
+                halfWidth = level = 0;
+                return float.MaxValue;
+            }
+            halfWidth = HalfWidths[bestSeg] + (HalfWidths[bestSeg + 1] - HalfWidths[bestSeg]) * bestT;
+            level = Levels[bestSeg] + (Levels[bestSeg + 1] - Levels[bestSeg]) * bestT;
+            return MathF.Sqrt(best);
         }
     }
 
@@ -126,22 +139,42 @@ namespace Osada.Simulation.Map
                 });
             }
 
-            // Rzeki z mapy płyną dalej, wijąc się (dopływy tylko od strony źródła).
+            // Rzeki z mapy płyną dalej, wijąc się (dopływy tylko od strony źródła). Wyżej w biegu lustro jest wyżej,
+            // niżej spada dalej, ale łagodniej (rzeka wypływa na równiny).
+            float baseLevel = map.WaterLevel;
             for (int k = 0; k < map.Rivers.Count; k++)
             {
-                var src = map.Rivers[k].Points;
+                var src = map.Rivers[k];
+                var rr = map.Recipe.Rivers[k];
                 var pts = new List<Vec2>();
-                var before = Meander(src[0], src[0] - src[1], s + 300 + k * 11);
+                var widths = new List<float>();
+                var levels = new List<float>();
+                var before = Continue(src.Points[0], src.Points[0] - src.Points[1], src.HalfWidths[0], rr.Sinuosity,
+                    s + 300 + k * 11);
                 for (int i = before.Count - 1; i > 0; i--)
-                    pts.Add(before[i]);
-                pts.AddRange(src);
-                if (!map.Rivers[k].JoinsMainRiver)
                 {
-                    var after = Meander(src[src.Count - 1], src[src.Count - 1] - src[src.Count - 2], s + 400 + k * 11);
-                    for (int i = 1; i < after.Count; i++)
-                        pts.Add(after[i]);
+                    float dist = i * RiverShape.Step;
+                    pts.Add(before[i]);
+                    widths.Add(src.HalfWidths[0] * MathF.Max(0.6f, 1 - dist / 8000f));
+                    levels.Add(src.Levels[0] + MathF.Min(UpstreamRise, dist * ContinuationSlope));
                 }
-                w.Rivers.Add(new RiverLine(pts, map.Recipe.Rivers[k].HalfWidthMeters));
+                pts.AddRange(src.Points);
+                widths.AddRange(src.HalfWidths);
+                levels.AddRange(src.Levels);
+                if (!src.JoinsMainRiver)
+                {
+                    int last = src.Points.Count - 1;
+                    var after = Continue(src.Points[last], src.Points[last] - src.Points[last - 1], src.HalfWidths[last],
+                        rr.Sinuosity, s + 400 + k * 11);
+                    for (int i = 1; i < after.Count; i++)
+                    {
+                        float dist = i * RiverShape.Step;
+                        pts.Add(after[i]);
+                        widths.Add(src.HalfWidths[last] * MathF.Min(1.3f, 1 + dist / 10000f));
+                        levels.Add(MathF.Max(baseLevel - DownstreamDrop, src.Levels[last] - dist * ContinuationSlope));
+                    }
+                }
+                w.Rivers.Add(new RiverLine(pts, widths.ToArray(), levels.ToArray()));
             }
 
             // 1–3 dodatkowe rzeki, które płyną obok mapy.
@@ -155,10 +188,27 @@ namespace Osada.Simulation.Map
                 var dir = new Vec2(-normal.Y, normal.X);
                 var mid = center + normal * offset;
                 var start = mid - dir * RiverExtension;
-                var line = Meander(start, dir, s + 500 + k * 13, RiverExtension * 2, startStraight: false);
-                w.Rivers.Add(new RiverLine(line, r.Range(6f, 11f)));
+                float half = r.Range(6f, 11f);
+                var valley = Meander(start, dir, s + 500 + k * 13, RiverExtension * 2, startStraight: false);
+                var line = RiverShape.Meanders(valley, half, r.Range(0.7f, 1.3f), s + 600 + k * 13, 0, 0);
+                var widths = new float[line.Count];
+                var levels = new float[line.Count];
+                Array.Fill(widths, half);
+                Array.Fill(levels, baseLevel);
+                w.Rivers.Add(new RiverLine(line, widths, levels));
             }
             return w;
+        }
+
+        const float ContinuationSlope = 0.003f; // spadek rzeki za mapą (m na m)
+        const float UpstreamRise = 14f;         // o ile najwyżej rośnie lustro w górę rzeki za mapą
+        const float DownstreamDrop = 4f;        // o ile najwyżej opada lustro w dół rzeki za mapą
+
+        // Dalszy bieg rzeki od brzegu mapy: dolina z dużymi łukami, a w niej meandrujące koryto.
+        static List<Vec2> Continue(Vec2 start, Vec2 dir, float halfWidth, float sinuosity, int s)
+        {
+            var valley = Meander(start, dir, s);
+            return RiverShape.Meanders(valley, halfWidth, sinuosity, s + 7, 300f, 0f);
         }
 
         // Punkt okolicy (we współrzędnych względnych mapy) w pierścieniu wokół mapy, z dala od jej brzegu.
@@ -196,8 +246,9 @@ namespace Osada.Simulation.Map
             return Noise.SmoothStep(0, FadeWidth, MathF.Sqrt(du * du + dv * dv));
         }
 
-        // Teren w punkcie poza mapą: wysokość (m), rodzaj i las. Liczony jak mapa, plus góry i rzeki okolicy.
-        public float Describe(float x, float z, out TerrainType type, out byte forest)
+        // Teren w punkcie poza mapą: wysokość (m), rodzaj, las i lustro wody (m, gdy to rzeka).
+        // Liczony jak mapa, plus góry i rzeki okolicy.
+        public float Describe(float x, float z, out TerrainType type, out byte forest, out float waterSurface)
         {
             var map = Map;
             var p = map.Recipe;
@@ -209,20 +260,31 @@ namespace Osada.Simulation.Map
                 h += fade * MapGenerator.MountainsHeight(Ranges, Massifs, s, u, v);
 
             float waterDepth = 0;
-            float landFloor = MapGenerator.LandMinN;
+            float landFloor = MapGenerator.LandMinN, floorDist = float.MaxValue;
             bool inRiver = false;
+            waterSurface = 0;
             foreach (var river in Rivers)
             {
-                float reach = river.HalfWidth + MapGenerator.MaxValleyReachMeters;
-                float d = river.Distance(x, z, reach, out Vec2 nearest);
+                float reach = river.MaxHalfWidth + MapGenerator.MaxValleyReachMeters;
+                float d = river.Sample(x, z, reach, out Vec2 nearest, out _, out float halfWidth, out float level);
                 if (d == float.MaxValue)
                     continue;
                 float gentle = MapGenerator.BankGentleness(s, nearest.X, nearest.Y);
-                MapGenerator.ShapeValley(gentle, d, river.HalfWidth, ref h, ref landFloor);
-                if (d < river.HalfWidth)
+                float floor = MapGenerator.ShapeValley(gentle, d, halfWidth, level / MapGenerator.HeightScale, ref h);
+                if (d < floorDist)
                 {
+                    floorDist = d;
+                    landFloor = floor;
+                }
+                if (d < halfWidth)
+                {
+                    float depth = 0.8f * MapGenerator.BankProfile(gentle, d, halfWidth);
+                    if (!inRiver || depth > waterDepth)
+                    {
+                        waterDepth = depth;
+                        waterSurface = level;
+                    }
                     inRiver = true;
-                    waterDepth = MathF.Max(waterDepth, 0.8f * MapGenerator.BankProfile(gentle, d, river.HalfWidth));
                 }
             }
 
@@ -230,7 +292,7 @@ namespace Osada.Simulation.Map
             {
                 type = waterDepth > 0.3f ? TerrainType.DeepWater : TerrainType.ShallowWater;
                 forest = 0;
-                return map.WaterLevel - MapGenerator.RiverDepthMeters(waterDepth);
+                return waterSurface - MapGenerator.RiverDepthMeters(waterDepth);
             }
 
             type = MapGenerator.ClassifyLand(h);
