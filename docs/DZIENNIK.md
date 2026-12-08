@@ -724,3 +724,41 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Pierwsza wersja samo spływanie, bez wyrównania gruntu, osuszała całe bagna na zboczu, np. na mapie 4 zostawało 0,3% wody. Dlatego zostało tylko jako zabezpieczenie.
 - Zrzut z gry (mapa 217900): płaskie oczka między kępami olch, bez ścian.
 - 30 map przechodzi sprawdzenie grywalności, 35 testów przechodzi.
+
+## 2026-12-08 · Naturalna woda i brzegi rzek
+
+**Prośba gracza:** na mapach 234225 i 277362 woda rzeki miała fałdy, rynny i przechylone płaty, a teren przy rzekach nienaturalne kształty: wąskie garby, rowy, paski w poprzek łach i drobne wysepki. Po naprawie trzeba sprawdzić, czy nadal powstają bagna.
+
+**Przyczyna:**
+- Siatka wody przycinała wysokość wierzchołków do najniższej mokrej komórki w okolicy. Ok. 30% wierzchołków wody leżało 0,1–2,5 m pod prawdziwym lustrem. Stąd fałdy i rynny. Same dane wody były poprawne.
+- Wał skarpy (ok. 2,5 m) na zewnątrz zakoli robił wąskie grzbiety i rowy wzdłuż brzegu (setki na mapę).
+- Przy wierzchołkach łamanej rzeki strona koryta (lewa/prawa) liczona była źle, więc przez łachy szły paski.
+- Wychylenie nurtu zmieniało się skokami między odcinkami, przez co na dnie robiły się poprzeczne rowki.
+- Wysepki powstawały z każdego drobnego szczytu szumu, także 1×3 m.
+
+**Co zrobiłem:**
+- Wierzchołek wody bierze lustro z własnej komórki. Tylko przy suchym brzegu schodzi tuż pod teren.
+- Usunąłem wał skarpy. Zakole jest strome tylko pod wodą (zmiana wcześniejszej decyzji, na prośbę gracza).
+- Strona koryta przy wierzchołku jest liczona względem stycznej.
+- Wychylenie nurtu jest uśrednione wzdłuż rzeki, na ok. 2 szerokości koryta.
+- Wysepka powstaje tylko tam, gdzie szum wyraźnie szczytuje.
+- Nowe testy:
+  - brak rowków na dnie (mapy 234225, 277362, 23758);
+  - brak wąskich garbów przy rzece (mapy 234225, 277362).
+
+**Sprawdzone:**
+
+| Mapa | Rowki na dnie (było → jest) | Garby przy rzece (było → jest) |
+|---|---|---|
+| 234225 | 13 → 1 | 370 → 3 |
+| 277362 | 40 → 0 | 594 → 1 |
+| 23758 | 59 → 2 | 685 → 69 |
+| 31677 | 27 → 12 | 333 → 8 |
+
+- Największy uskok brzegu spadł, np. na 277362 z 3,6 do 1,5 m.
+- Zrzut z gry (mapa 277362): płaskie, gładkie lustro, naturalne brzegi i żwirowa łacha.
+- Skan losowych map przerwany na prośbę gracza po 13 mapach:
+  - bagno ma 9 z 13, więc bagna nadal powstają;
+  - żadne jezioro ani oczko nie stoi wyżej niż ląd obok o więcej niż 0,65 m;
+  - zostało kilka słabszych miejsc: mapa 713655 ma 31 rowków na dnie, mapa 86346 ma 35 garbów przy rzece i uskok wody 1,6 m.
+- 40 testów przechodzi.

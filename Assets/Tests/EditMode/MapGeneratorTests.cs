@@ -185,6 +185,67 @@ namespace Osada.Simulation.Tests
         public void SwampWaterNeverStandsAboveShore([Values(217900, 4, 7)] int seed) =>
             AssertWaterHeldByShore(MapGenerator.Generate(seed), WetlandKind.Swamp);
 
+        // Dno rzeki bez wąskich rowów i progów: komórka nie różni się od obu sąsiadów w jednej osi o więcej niż 1,2 m.
+        // Wcześniej nurt przeskakiwał na drugi brzeg na kilku metrach (rów w poprzek dna), a komórki przy punktach
+        // załamania biegu trafiały na drugi brzeg koryta (pasy głębokiej wody w poprzek łach).
+        [Test]
+        public void RiverBedHasNoThinGrooves([Values(234225, 277362, 23758)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            int n = MapData.Resolution, grooves = 0;
+            for (int z = 1; z < n - 1; z++)
+            for (int x = 1; x < n - 1; x++)
+            {
+                int i = MapData.Index(x, z);
+                if (map.WaterDepth[i] <= 0 || NearWaterfall(map, x, z, 60f))
+                    continue;
+                float h = map.Heights[i];
+                foreach (int o in new[] { 1, n })
+                {
+                    float l = map.Heights[i - o], r = map.Heights[i + o];
+                    if ((h < l - 1.2f && h < r - 1.2f) || (h > l + 1.2f && h > r + 1.2f))
+                    {
+                        grooves++;
+                        break;
+                    }
+                }
+            }
+            Assert.LessOrEqual(grooves, 5, "wąskie rowy albo progi na dnie rzeki");
+        }
+
+        // Przy rzece nie ma wąskich wałów (garb wyższy o 0,6 m od terenu 2 m po obu stronach). Robiła je dawna
+        // skarpa na zewnątrz zakola: garb nad wodą, który dalej od rzeki opadał z powrotem.
+        [Test]
+        public void NoNarrowRidgesAlongRivers([Values(234225, 277362)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            int n = MapData.Resolution, ridges = 0;
+            for (int z = 12; z < n - 12; z++)
+            for (int x = 12; x < n - 12; x++)
+            {
+                int i = MapData.Index(x, z);
+                if (map.WaterDepth[i] > 0 || map.StillWater[i] > 0 || !NearRiver(map, x, z, 10))
+                    continue;
+                float h = map.Heights[i];
+                foreach (int o in new[] { 2, 2 * n })
+                    if (h > map.Heights[i - o] + 0.6f && h > map.Heights[i + o] + 0.6f)
+                    {
+                        ridges++;
+                        break;
+                    }
+            }
+            Assert.LessOrEqual(ridges, 20, "wąskie wały przy rzece");
+        }
+
+        static bool NearRiver(MapData map, int x, int z, int reach)
+        {
+            for (int dz = -reach; dz <= reach; dz += 2)
+            for (int dx = -reach; dx <= reach; dx += 2)
+                if (map.WaterDepth[MapData.Index(x + dx, z + dz)] > 0)
+                    return true;
+            return false;
+        }
+
         static void AssertWaterHeldByShore(MapData map, WetlandKind kind)
         {
             int n = MapData.Resolution;

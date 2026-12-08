@@ -77,8 +77,16 @@ namespace Osada.View
                 }
                 if (wettest < 0)
                     continue;
-                // Na zboczu najwyższe lustro z sąsiedztwa byłoby nad gruntem: nie wyżej niż grunt plus głębokość.
-                surface = Mathf.Min(surface, map.HeightAt(gx * MapStep, gz * MapStep) + WaterHere(map, wettest));
+                // Wierzchołek nad wodą ma dokładnie lustro swojej komórki (płaska tafla). Wcześniej brał lustro
+                // z sąsiedztwa, ale nie wyżej niż grunt plus głębokość płytkiej komórki przy brzegu, więc nad
+                // głębokim nurtem zapadał się o 1–3 m: na wodzie były fałdy, rynny i pochyłe płaty.
+                // Wierzchołek na brzegu (sucha komórka) zostaje tuż pod gruntem, żeby woda nie wisiała nad zboczem.
+                int own = MapData.Index(cx, cz);
+                float ownDepth = WaterHere(map, own);
+                if (ownDepth > 0)
+                    surface = map.Heights[own] + ownDepth;
+                else
+                    surface = Mathf.Min(surface, map.HeightAt(gx * MapStep, gz * MapStep) - 0.02f);
 
                 // W nurcie szybciej, przy brzegu (płytko) wolniej.
                 float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);

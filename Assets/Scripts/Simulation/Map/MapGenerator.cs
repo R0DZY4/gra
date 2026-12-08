@@ -217,10 +217,6 @@ namespace Osada.Simulation.Map
             // Suche miejsca w korycie: łacha żwirowa (1) albo wyspa (2) i ich wysokość nad lustrem (m).
             public readonly float[] Dry = new float[N * N];
             public readonly byte[] Feature = new byte[N * N];
-            // Skarpa: o ile podnieść brzeg (wysokość względna), największa ze wszystkich rzek, a nie z najbliższej.
-            // Dodawana do terenu, a nie jako podłoga na stałej wysokości: tak nie robi płaskich półek
-            // i uskoków tam, gdzie najbliższy punkt przeskakuje na inną rzekę albo inną pętlę.
-            public readonly float[] Scarp = new float[N * N];
 
             public RiverCells(float[] depth, float[] level, bool[] isRiver, float[] floor, float[] floorDist)
             {
@@ -715,7 +711,7 @@ namespace Osada.Simulation.Map
             foreach (float w in path.HalfWidths)
                 maxHalf = MathF.Max(maxHalf, w);
             float reach = maxHalf * 1.5f + MaxValleyReachMeters + 4;
-            var curvature = RiverShape.Curvature(pts);
+            var bends = SmoothBends(pts, path.HalfWidths, RiverShape.Curvature(pts));
 
             // Fragmenty rzeki z prostokątami granicznymi, żeby szybko pomijać te daleko.
             const int chunk = 16;
@@ -776,7 +772,8 @@ namespace Osada.Simulation.Map
                     for (int x = bx * block; x < bx * block + block; x++)
                     {
                         float px = x + 0.5f, pz = z + 0.5f;
-                        float d = float.MaxValue, seg = 0, side = 0;
+                        float d = float.MaxValue, seg = 0, side = 0, bestT = 0.5f;
+                        int bestI = 0;
                         foreach (int i in candidates)
                         {
                             float di = SegmentDistance(pts[i], pts[i + 1], px, pz, out float t, out float si);
@@ -785,11 +782,24 @@ namespace Osada.Simulation.Map
                                 d = di;
                                 seg = i + t;
                                 side = si;
+                                bestI = i;
+                                bestT = t;
                             }
                         }
                         if (d > reach)
                             continue;
-                        CarveCell(path, pts, segments, curvature, s, h, cells, x, z, d, seg, side);
+                        // Najbliższy jest punkt załamania biegu (koniec odcinka, od zewnątrz zakrętu): oba sąsiednie
+                        // odcinki są tak samo blisko, a strona liczona z kierunku jednego z nich bywała odwrotna.
+                        // Takie komórki trafiały na drugi brzeg koryta: wąskie pasy głębokiej wody w poprzek łachy,
+                        // garby skarpy i przerwy w łachach. Stronę bierzemy więc z kierunku rzeki w tym punkcie.
+                        int vertex = bestT <= 0f ? bestI : bestT >= 1f ? bestI + 1 : -1;
+                        if (vertex > 0 && vertex < pts.Count - 1)
+                        {
+                            var tangent = pts[vertex + 1] - pts[vertex - 1];
+                            float cross = tangent.X * (pz - pts[vertex].Y) - tangent.Y * (px - pts[vertex].X);
+                            side = cross >= 0 ? d : -d;
+                        }
+                        CarveCell(path, pts, segments, bends, s, h, cells, x, z, d, seg, side);
                     }
                 }
             });
@@ -806,7 +816,30 @@ namespace Osada.Simulation.Map
             return MathF.Sqrt(dx * dx + dz * dz);
         }
 
-        static void CarveCell(RiverPath path, List<Vec2> pts, int segments, float[] curvature, int s, float[] h,
+        // Zakole w każdym punkcie biegu (-1..1): z krzywizny, a potem uśrednione wzdłuż rzeki na ok. dwóch
+        // szerokościach koryta. Nurt przechodzi wtedy od jednego brzegu do drugiego na kilkudziesięciu metrach,
+        // jak w prawdziwej rzece. Wcześniej, gdy rzeka szybko zmieniała kierunek skrętu, nurt przeskakiwał
+        // na drugi brzeg na kilku metrach i w poprzek dna zostawał wąski, głęboki rów.
+        static float[] SmoothBends(List<Vec2> pts, List<float> halfWidths, float[] curvature)
+        {
+            int n = pts.Count;
+            var raw = new float[n];
+            for (int i = 0; i < n; i++)
+                raw[i] = Math.Clamp(curvature[i] * halfWidths[i] * 4f, -1f, 1f);
+            var sum = new float[n + 1];
+            for (int i = 0; i < n; i++)
+                sum[i + 1] = sum[i] + raw[i];
+            var smooth = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                int w = Math.Clamp((int)(halfWidths[i] * 2f / RiverShape.Step), 3, 12);
+                int a = Math.Max(0, i - w), b = Math.Min(n - 1, i + w);
+                smooth[i] = (sum[b + 1] - sum[a]) / (b - a + 1);
+            }
+            return smooth;
+        }
+
+        static void CarveCell(RiverPath path, List<Vec2> pts, int segments, float[] bends, int s, float[] h,
                               RiverCells cells, int x, int z, float d, float fi, float sideOffset)
         {
             int idx = MapData.Index(x, z);
@@ -823,8 +856,7 @@ namespace Osada.Simulation.Map
             // Przy wodospadzie próg jest ostry tylko w korycie. Poziom doliny wokół liczymy z położenia względem
             // linii progu (FallUpstream), a nie z najbliższego punktu rzeki: najbliższy punkt przeskakuje między
             // pętlami rzeki nad i pod progiem i robiłby ściany.
-            float kappa = curvature[si] + (curvature[si + 1] - curvature[si]) * ft;
-            float bend = Math.Clamp(kappa * halfWidth * 4f, -1f, 1f);
+            float bend = bends[si] + (bends[si + 1] - bends[si]) * ft;
             // Ujście dopływu (toEnd: ile metrów do końca jego biegu, za końcem ujemne). Łuk ujścia bywa ciaśniejszy
             // niż szerokość koryta: od wewnątrz najbliższy punkt rzeki przeskakuje wtedy między dwoma odcinkami,
             // a niesymetryczny profil zakola robił dwie linie nurtu i progi na dnie. Przy ujściu profil jest więc
@@ -847,12 +879,14 @@ namespace Osada.Simulation.Map
             foreach (int fall in path.FallIndices)
                 if (MathF.Abs(fi - fall) * RiverShape.Step < 70f)
                     nearFall = true;
-            // [decyzja gracza] Skarpa: na zewnątrz ostrego zakola brzeg jest stromy i wyższy (rzeka go podmywa),
-            // a od wewnątrz łagodny. sideOffset * bend < 0 to strona zewnętrzna.
+            // [decyzja gracza] Na zewnątrz ostrego zakola koryto jest strome i głębokie (rzeka podmywa brzeg),
+            // a od wewnątrz łagodne. sideOffset * bend < 0 to strona zewnętrzna.
+            // Dawniej brzeg nad wodą był tu jeszcze podnoszony garbem (skarpa ok. 2,5 m), ale garb opadał dalej
+            // od rzeki z powrotem i robił nienaturalne wały i rowy (decyzja gracza: usunąć), więc go nie ma.
             float cut = sideOffset * bend < 0 && !nearFall
                 ? Noise.SmoothStep(0.35f, 0.8f, MathF.Abs(bend)) * (1 - fordWeight) : 0;
             // Tylko w korycie: kształt doliny poza nim zależy od samego miejsca (gentle), inaczej na granicy,
-            // gdzie najbliższy punkt rzeki przeskakuje między pętlami, wyrastały uskoki. Skarpę robi niżej Scarp.
+            // gdzie najbliższy punkt rzeki przeskakuje między pętlami, wyrastały uskoki.
             float channelGentle = gentle * (1 - cut);
 
             float landLevelN = levelN;
@@ -864,13 +898,6 @@ namespace Osada.Simulation.Map
             }
 
             float floor = ShapeValley(gentle, d, halfWidth, d < halfWidth ? levelN : landLevelN, ref h[idx]);
-            if (cut > 0 && d >= halfWidth)
-            {
-                // Stroma ściana ok. 2,5 m tuż nad wodą, która dalej od rzeki łagodnie wraca do poziomu łąki.
-                float scarp = CutbankMeters / HeightScale * cut * Noise.SmoothStep(halfWidth + 0.5f, halfWidth + 4.5f, d)
-                              * (1 - Noise.SmoothStep(halfWidth + 8f, halfWidth + 35f, d));
-                cells.Scarp[idx] = MathF.Max(cells.Scarp[idx], scarp);
-            }
             if (d < cells.FloorDist[idx])
             {
                 cells.FloorDist[idx] = d;
@@ -942,7 +969,6 @@ namespace Osada.Simulation.Map
         // ostrym kątem sprawia, że dopływ płynie w korycie tamtej rzeki przez kilkadziesiąt metrów. [propozycja Claude]
         const float MouthZoneMeters = 40f;
         const float MouthFadeWidths = 1.8f; // na ilu połowach szerokości dopływ spłyca się przed końcem [propozycja Claude]
-        const float CutbankMeters = 2.5f; // wysokość skarpy na zewnątrz ostrego zakola [propozycja Claude]
 
         // [decyzja gracza] Wysokość suchego miejsca nad lustrem (m) albo 0, gdy tu jest woda.
         //  - Łacha żwirowa: od wewnątrz ostrego zakola płycizna wychodzi nad wodę (pas do ok. 45% szerokości koryta).
@@ -984,7 +1010,9 @@ namespace Osada.Simulation.Map
                 float soft = Noise.SmoothStep(0.6f, 0.8f, islandNoise) * wide;
                 float around = soft * (1 - Noise.SmoothStep(0, 0.35f + 0.3f * (1 - envelope), off - half));
                 shoal = MathF.Max(shoal, around);
-                if (envelope > 0.2f && off < half)
+                // Wyspa tylko tam, gdzie szum w pobliżu (±30 m wzdłuż rzeki) wyraźnie przekracza próg. Gdy ledwo
+                // go muska, powstawał skrawek lądu 1×3 m z drzewem w środku nurtu.
+                if (envelope > 0.2f && off < half && IslandPeak(along, salt) > 0.79f)
                 {
                     feature = 2;
                     float q = off / half;
@@ -992,6 +1020,15 @@ namespace Osada.Simulation.Map
                 }
             }
             return 0;
+        }
+
+        // Największa wartość szumu wysp w promieniu 30 m wzdłuż rzeki.
+        static float IslandPeak(float along, int salt)
+        {
+            float peak = 0;
+            for (int k = -6; k <= 6; k++)
+                peak = MathF.Max(peak, Noise.Fbm((along + k * 5f) / 70f, 4.7f, salt + 2, 2));
+            return peak;
         }
 
         // Łachy dostają ziemię żwirową i nie mają drzew, wyspy porastają wierzby (łęg).
@@ -1267,7 +1304,7 @@ namespace Osada.Simulation.Map
                 else if (rivers.Feature[i] != 0)
                     meters = rivers.Level[i] * HeightScale + rivers.Dry[i];
                 else
-                    meters = (MathF.Max(h[i], rivers.Floor[i]) + rivers.Scarp[i]) * HeightScale;
+                    meters = MathF.Max(h[i], rivers.Floor[i]) * HeightScale;
                 map.Heights[i] = meters;
                 if (meters > maxHeight)
                     maxHeight = meters;
