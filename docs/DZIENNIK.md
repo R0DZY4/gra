@@ -568,3 +568,19 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - 60 map: z dala od rzek leży 13 z 24 bagien i 18 z 54 olsów. Wszystkie mapy przechodzą sprawdzenie grywalności.
 - Bagno z dala od rzeki na mapie 4: mozaika wody w niecce ok. 8 m niżej niż okolica. Na zrzucie z góry płytka, ciemna woda słabo odróżnia się od terenu (tak samo jak przy bagnach nad rzeką).
 - 26 testów przechodzi.
+
+## 2026-12-08 · Zmienna szerokość koryta
+
+**Prośba gracza:** koryto nie ma mieć stałej szerokości, tylko naturalnie zmieniać się wzdłuż biegu.
+
+**Co było:** rzeka poszerzała się z biegiem i miała tylko lekkie wahania szerokości (±12%).
+
+**Co zrobiłem:** szerokość to iloczyn trzech płynnie zmiennych czynników (ograniczony do 0,65–1,4 zwykłej szerokości, żeby pętle się nie stykały):
+- dłuższe szersze i węższe odcinki, co kilkaset metrów;
+- drobne przewężenia i rozlewiska, co ok. 100 m;
+- charakter brzegu: przy łagodnych brzegach rzeka jest szersza, w stromej dolinie węższa.
+
+**Sprawdzone:**
+- 40 map przechodzi sprawdzenie grywalności. Na mapie 2 połowa szerokości rzeki głównej zmienia się wzdłuż biegu od ok. 7 do ok. 14 m.
+- Zrzut z gry (mapa 2): wąskie meandry przechodzą w wyraźnie szersze koryto.
+- 26 testów przechodzi.

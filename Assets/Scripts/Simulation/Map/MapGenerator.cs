@@ -268,7 +268,7 @@ namespace Osada.Simulation.Map
                 {
                     float t = i / (float)(points.Count - 1);
                     // Z biegiem rzeka jest szersza, a poniżej ujścia dopływu jeszcze trochę.
-                    float width = rr.HalfWidthMeters * (0.8f + 0.4f * t) * (0.88f + 0.24f * Noise.Fbm(t * 5, 1.7f, s + 7 + k));
+                    float width = rr.HalfWidthMeters * (0.8f + 0.4f * t) * WidthVariation(map, points[i], i * RiverShape.Step, s + k * 17);
                     if (k == 0 && hasTributary)
                         width *= 1 + 0.2f * Noise.SmoothStep(JoinAt - 0.02f, JoinAt + 0.03f, t);
                     path.HalfWidths.Add(width);
@@ -288,6 +288,20 @@ namespace Osada.Simulation.Map
                 CarveRiver(path, s + k * 13, h, cells);
             }
         }
+
+        // [decyzja gracza] Koryto nie ma stałej szerokości: są dłuższe szersze i węższe odcinki (co kilkaset metrów),
+        // drobne przewężenia i rozlewiska (co ok. 100 m), a przy łagodnych brzegach rzeka rozlewa się szerzej,
+        // w stromej dolinie jest węższa. Zmiany są płynne. [liczby: propozycja Claude]
+        static float WidthVariation(MapData map, Vec2 p, float dist, int s)
+        {
+            float reach = Noise.SmoothStep(0.25f, 0.75f, Noise.Fbm(dist / 420f, 3.3f, s + 71, 3));
+            float local = Noise.Fbm(dist / 110f, 6.1f, s + 73, 2);
+            float gentle = BankGentleness(map.NoiseSeed, p.X, p.Y);
+            float v = (0.72f + 0.56f * reach) * (0.88f + 0.24f * local) * (0.9f + 0.2f * gentle);
+            return Math.Clamp(v, MinWidthFactor, MaxWidthFactor);
+        }
+
+        const float MinWidthFactor = 0.65f, MaxWidthFactor = 1.4f;
 
         const float JoinAt = 0.55f; // w którym miejscu biegu głównej rzeki wpada dopływ
 
