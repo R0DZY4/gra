@@ -84,6 +84,7 @@ namespace Osada.Simulation.Map
         public readonly float[] StillWater = new float[Resolution * Resolution];  // m wody stojącej; lustro = Heights + StillWater
         public readonly List<WetlandData> Wetlands = new List<WetlandData>();
         public readonly List<TreeData> Trees = new List<TreeData>();
+        public readonly List<RockData> Rocks = new List<RockData>(); // kamienie, głazy i skałki (Rocks.cs)
         public readonly List<RiverPath> Rivers = new List<RiverPath>();
         public readonly List<WaterfallData> Waterfalls = new List<WaterfallData>();
 

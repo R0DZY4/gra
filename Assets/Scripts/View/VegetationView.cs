@@ -31,14 +31,20 @@ namespace Osada.View
         static readonly Color AlderColor = new Color32(54, 82, 42, 255);      // olcha: ciemna zieleń
         static readonly Color BushColor = new Color32(96, 126, 58, 255);
         static readonly Color JuniperColor = new Color32(66, 96, 62, 255);
+        static readonly Color StoneColor = new Color32(138, 134, 124, 255);   // kamień na łące: jasnoszary
+        static readonly Color MossyColor = new Color32(98, 104, 84, 255);     // głaz w lesie: szary z mchem
+        static readonly Color OutcropColor = new Color32(128, 122, 112, 255); // skałka: ciepła szarość
 
         // Odległości (m), do których rysujemy wersję 0, 1 i 2 bryły. Dalej rośliny nie ma.
         static readonly float[] TreeLods = { 160f, 650f, 100000f };
         static readonly float[] BushLods = { 70f, 260f };
+        static readonly float[] StoneLods = { 60f, 220f };
+        static readonly float[] BoulderLods = { 120f, 500f };
+        static readonly float[] OutcropLods = { 250f, 1500f, 100000f };
 
         readonly Material template;
         readonly List<Object> owned;
-        readonly Mesh[] coniferLods, deciduousLods, willowLods, alderLods, bushLods;
+        readonly Mesh[] coniferLods, deciduousLods, willowLods, alderLods, bushLods, rockLods, outcropLods;
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
 
@@ -51,6 +57,8 @@ namespace Osada.View
             willowLods = new[] { Own(BuildWillow(0)), Own(BuildWillow(1)), Own(BuildWillow(2)) };
             alderLods = new[] { Own(BuildAlder(0)), Own(BuildAlder(1)), Own(BuildAlder(2)) };
             bushLods = new[] { Own(BuildBush(0)), Own(BuildBush(1)) };
+            rockLods = new[] { Own(BuildRock(0)), Own(BuildRock(1)) };
+            outcropLods = new[] { Own(BuildOutcrop(0)), Own(BuildOutcrop(1)), Own(BuildOutcrop(2)) };
         }
 
         T Own<T>(T asset) where T : Object
@@ -151,6 +159,42 @@ namespace Osada.View
             }
             Finish(leafy);
             Finish(juniper);
+        }
+
+        // Kamienie, głazy i skałki z symulacji (Rocks.cs). Częściowo wkopane w ziemię,
+        // żeby na zboczu nie wisiały w powietrzu.
+        public void AddRocks(MapData map)
+        {
+            var stones = new Layer(rockLods, new[] { null, NewMaterial("Stone", StoneColor, 1f) }, StoneLods);
+            var boulders = new Layer(rockLods, new[] { null, NewMaterial("Boulder", MossyColor, 1f) }, BoulderLods);
+            var outcrops = new Layer(outcropLods, new[] { null, NewMaterial("Outcrop", OutcropColor, 1f) }, OutcropLods);
+            var random = new System.Random(map.Seed + 123);
+            foreach (var rock in map.Rocks)
+            {
+                float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
+                float s = rock.Size;
+                Vector3 scale;
+                Quaternion rotation;
+                if (rock.Kind == RockKind.Outcrop)
+                {
+                    scale = new Vector3(s * R(0.7f, 1f), s * R(0.8f, 1.4f), s * R(0.6f, 0.9f));
+                    rotation = Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f));
+                }
+                else
+                {
+                    scale = new Vector3(s, s * R(0.55f, 0.85f), s * R(0.75f, 1.1f));
+                    rotation = Quaternion.Euler(R(-8f, 8f), R(0f, 360f), R(-8f, 8f));
+                }
+                // Skałki wkopane głębiej (wyrastają ze zbocza), kamienie płycej, żeby nie ginęły w trawie.
+                float sink = rock.Kind == RockKind.Outcrop ? 0.25f : 0.12f;
+                var position = new Vector3(rock.X, map.HeightAt(rock.X, rock.Z) - scale.y * sink, rock.Z);
+                var m = Matrix4x4.TRS(position, rotation, scale);
+                var layer = rock.Kind == RockKind.Outcrop ? outcrops : rock.Kind == RockKind.Boulder ? boulders : stones;
+                layer.Add(position, m, Mathf.Max(scale.x, scale.y));
+            }
+            Finish(stones);
+            Finish(boulders);
+            Finish(outcrops);
         }
 
         static float Slope(MapData map, int x, int z)
@@ -349,7 +393,7 @@ namespace Osada.View
 
             // Nieregularna, kanciasta kula: dwudziestościan (20 ścian), a gdy subdivide, podzielony raz (80 ścian),
             // z lekko przesuniętymi wierzchołkami.
-            public void Blob(int submesh, Vector3 center, Vector3 radius, int seed, bool subdivide = true)
+            public void Blob(int submesh, Vector3 center, Vector3 radius, int seed, bool subdivide = true, float roughness = 0.3f)
             {
                 float p = (1 + Mathf.Sqrt(5)) / 2;
                 var v = new List<Vector3>
@@ -388,7 +432,7 @@ namespace Osada.View
                 var pts = new Vector3[v.Count];
                 for (int k = 0; k < v.Count; k++)
                 {
-                    float jitter = 0.85f + (float)random.NextDouble() * 0.3f;
+                    float jitter = 1 - roughness / 2 + (float)random.NextDouble() * roughness;
                     var d = v[k].normalized * jitter;
                     pts[k] = center + Vector3.Scale(d, radius);
                 }
@@ -494,6 +538,26 @@ namespace Osada.View
             else
                 b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.3f, 0.36f, 0.3f), 41, false);
             return b.Build("Alder" + lod);
+        }
+
+        // Kamień (i głaz): jedna kanciasta, nieregularna bryła, spłaszczona u dołu przez wkopanie w ziemię.
+        static Mesh BuildRock(int lod)
+        {
+            var b = new MeshBuilder();
+            b.Blob(1, new Vector3(0, 0.5f, 0), new Vector3(0.5f, 0.5f, 0.5f), 51, false, lod == 0 ? 0.55f : 0.4f);
+            return b.Build("Rock" + lod);
+        }
+
+        // Skałka: wysoka, ostra bryła z mniejszą, przytuloną do boku. Daleko jedna bryła.
+        static Mesh BuildOutcrop(int lod)
+        {
+            var b = new MeshBuilder();
+            b.Blob(1, new Vector3(0, 0.5f, 0), new Vector3(0.45f, 0.55f, 0.4f), 61, false, 0.6f);
+            if (lod < 2)
+                b.Blob(1, new Vector3(0.32f, 0.3f, 0.12f), new Vector3(0.3f, 0.32f, 0.28f), 62, false, 0.6f);
+            if (lod == 0)
+                b.Blob(1, new Vector3(-0.25f, 0.22f, -0.2f), new Vector3(0.24f, 0.22f, 0.26f), 63, false, 0.55f);
+            return b.Build("Outcrop" + lod);
         }
 
         // Krzak: kilka niskich brył przy ziemi.

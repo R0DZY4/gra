@@ -71,6 +71,7 @@ namespace Osada.View
             vegetation.AddTrees(map.Trees, map.HeightAt, map.Seed, 1f);
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
             vegetation.AddBushes(map);
+            vegetation.AddRocks(map);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
         }
 

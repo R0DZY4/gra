@@ -87,6 +87,7 @@ namespace Osada.Simulation.Map
             Wetlands.Build(map, waterDistance, WaterCell, new MapRandom(Noise.Hash(seed, attempt, 6161)));
             Wetlands.BuildPonds(map, new MapRandom(Noise.Hash(seed, attempt, 6363)));
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
+            Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
 
             map.Costs = new MovementCostGrid(map);
             map.Validation = MapValidator.Validate(map, new MapRandom(Noise.Hash(seed, attempt, 31337)));

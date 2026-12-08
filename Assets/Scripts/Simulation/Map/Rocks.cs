@@ -1,0 +1,163 @@
+// Głazy i skałki (decyzja gracza): pojedyncze kamienie na łąkach, większe głazy w lesie, skałki wystające ze wzgórz.
+// Na razie to tylko wygląd: nie zmieniają kosztów ruchu. Później mogą przeszkadzać w budowie i dawać kamień.
+//
+// [propozycja Claude] Ile i gdzie:
+//   - kamień: 0,6–1,5 m, na otwartej łące i wzgórzu, rzadko, a w „kamienistych” płatach w małych grupkach,
+//   - głaz: 1,2–2,6 m, w lesie, częściej na zboczach,
+//   - skałka: grupa 3–7 dużych, kanciastych brył (2–6 m) na wzgórzu, na stromszym zboczu albo przy szczycie.
+// Nie leżą w wodzie, na mokradłach, łachach ani tuż przy brzegu.
+using System;
+
+namespace Osada.Simulation.Map
+{
+    public enum RockKind : byte
+    {
+        Stone,   // kamień na łące
+        Boulder, // głaz w lesie
+        Outcrop  // bryła skałki na wzgórzu
+    }
+
+    // Jeden kamień. Pozycja w metrach, Size to średnica (m).
+    public struct RockData
+    {
+        public float X, Z, Size;
+        public RockKind Kind;
+    }
+
+    internal static class Rocks
+    {
+        const int N = MapData.Resolution;
+
+        public static void Place(MapData map, MapRandom r)
+        {
+            int s = map.NoiseSeed;
+            PlaceStones(map, r, s);
+            PlaceBoulders(map, r, s);
+            PlaceOutcrops(map, r, s);
+        }
+
+        static void PlaceStones(MapData map, MapRandom r, int s)
+        {
+            const int block = 12;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), size = r.Range(0.6f, 1.5f);
+                int i = Cell(x, z);
+                var t = map.Types[i];
+                if (map.Forest[i] != 0 || (t != TerrainType.Meadow && t != TerrainType.Hill) || !DryLand(map, x, z))
+                    continue;
+                // Kamieniste płaty (ok. 1/4 łąk) i pojedyncze kamienie gdzie indziej.
+                float stony = Noise.Fbm(x / 140f, z / 140f, s + 801, 3);
+                float probability = stony > 0.6f ? 0.45f : 0.06f;
+                if (t == TerrainType.Hill)
+                    probability *= 1.6f;
+                if (chance > probability)
+                    continue;
+                map.Rocks.Add(new RockData { X = x, Z = z, Size = size, Kind = RockKind.Stone });
+                // W kamienistym płacie obok leży często jeszcze 1–2 mniejszych.
+                if (stony > 0.6f)
+                {
+                    int more = r.Next(3);
+                    for (int k = 0; k < more; k++)
+                    {
+                        float a = r.NextFloat() * MathF.PI * 2, d = r.Range(0.8f, 2.5f);
+                        float sx = x + MathF.Cos(a) * d, sz = z + MathF.Sin(a) * d;
+                        if (Inside(sx, sz) && map.Forest[Cell(sx, sz)] == 0 && DryLand(map, sx, sz))
+                            map.Rocks.Add(new RockData { X = sx, Z = sz, Size = size * r.Range(0.4f, 0.8f), Kind = RockKind.Stone });
+                    }
+                }
+            }
+        }
+
+        static void PlaceBoulders(MapData map, MapRandom r, int s)
+        {
+            const int block = 14;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), size = r.Range(1.2f, 2.6f);
+                int i = Cell(x, z);
+                var t = map.Types[i];
+                if (map.Forest[i] == 0 || (t != TerrainType.Meadow && t != TerrainType.Hill) || !DryLand(map, x, z))
+                    continue;
+                float slope = MapGenerator.SlopeAt(map.Heights, Cell1(x), Cell1(z));
+                float probability = 0.05f + 0.25f * Math.Clamp(slope / 0.5f, 0f, 1f);
+                if (chance > probability)
+                    continue;
+                map.Rocks.Add(new RockData { X = x, Z = z, Size = size, Kind = RockKind.Boulder });
+            }
+        }
+
+        static void PlaceOutcrops(MapData map, MapRandom r, int s)
+        {
+            const int block = 48;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat();
+                int count = 3 + r.Next(5);
+                float spread = r.Range(3f, 7f);
+                int i = Cell(x, z);
+                if (map.Types[i] != TerrainType.Hill || !DryLand(map, x, z))
+                    continue;
+                // Skałka wystaje tam, gdzie zbocze jest stromsze albo teren wyżej niż okolica (grzbiet, szczyt wzgórza).
+                float slope = MapGenerator.SlopeAt(map.Heights, Cell1(x), Cell1(z));
+                float above = map.Heights[i] - AverageAround(map, x, z, 30f);
+                float rocky = Math.Clamp((slope - 0.12f) / 0.25f, 0f, 1f) + Math.Clamp((above - 0.5f) / 2.5f, 0f, 1f);
+                float mask = Noise.Fbm(x / 300f, z / 300f, s + 803, 2);
+                if (chance > 0.45f * Math.Min(rocky, 1f) * Noise.SmoothStep(0.4f, 0.6f, mask))
+                    continue;
+                for (int k = 0; k < count; k++)
+                {
+                    float a = r.NextFloat() * MathF.PI * 2, d = k == 0 ? 0 : r.Range(0.4f, 1f) * spread;
+                    float px = x + MathF.Cos(a) * d, pz = z + MathF.Sin(a) * d;
+                    float size = (k == 0 ? r.Range(4f, 6f) : r.Range(2f, 4.5f));
+                    if (Inside(px, pz) && DryLand(map, px, pz))
+                        map.Rocks.Add(new RockData { X = px, Z = pz, Size = size, Kind = RockKind.Outcrop });
+                }
+            }
+        }
+
+        static float AverageAround(MapData map, float x, float z, float radius)
+        {
+            float sum = 0;
+            int count = 0;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * MathF.PI / 4;
+                float px = x + MathF.Cos(a) * radius, pz = z + MathF.Sin(a) * radius;
+                if (!Inside(px, pz))
+                    continue;
+                sum += map.Heights[Cell(px, pz)];
+                count++;
+            }
+            return count > 0 ? sum / count : map.Heights[Cell(x, z)];
+        }
+
+        // Sucho w promieniu ok. 3 m: bez rzeki, wody stojącej, mokradeł, łach i dna; i nie w górach (tam jest skała).
+        static bool DryLand(MapData map, float x, float z)
+        {
+            int cx = Cell1(x), cz = Cell1(z);
+            for (int dz = -3; dz <= 3; dz += 3)
+            for (int dx = -3; dx <= 3; dx += 3)
+            {
+                int px = Math.Clamp(cx + dx, 0, N - 1), pz = Math.Clamp(cz + dz, 0, N - 1);
+                int i = MapData.Index(px, pz);
+                var t = map.Types[i];
+                if (t == TerrainType.DeepWater || t == TerrainType.ShallowWater || t == TerrainType.Peak || t == TerrainType.Mountain
+                    || map.WaterDepth[i] > 0 || map.StillWater[i] > 0 || map.Wetland[i] != WetlandKind.None
+                    || map.Ground[i] == GroundKind.Gravel || map.Ground[i] == GroundKind.RiverBed)
+                    return false;
+            }
+            return true;
+        }
+
+        static bool Inside(float x, float z) => x >= 0 && z >= 0 && x < N && z < N;
+        static int Cell1(float v) => Math.Clamp((int)v, 0, N - 1);
+        static int Cell(float x, float z) => MapData.Index(Cell1(x), Cell1(z));
+    }
+}

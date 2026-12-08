@@ -151,6 +151,28 @@ namespace Osada.Simulation.Tests
             Assert.Greater(total, 0, "na żadnej z map nie ma mokradeł");
         }
 
+        // Głazy i skałki (decyzja gracza): kamienie na łąkach, głazy w lesie, skałki na wzgórzach. Nigdy w wodzie.
+        [Test]
+        public void RocksLieOnDryLand([Values(1, 777, 475646)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            int stones = 0, boulders = 0, outcrops = 0;
+            foreach (var rock in map.Rocks)
+            {
+                int i = MapData.Index(System.Math.Min((int)rock.X, MapData.Resolution - 1),
+                                      System.Math.Min((int)rock.Z, MapData.Resolution - 1));
+                Assert.AreEqual(0f, map.WaterDepth[i], $"kamień w rzece ({rock.X}, {rock.Z})");
+                Assert.AreEqual(0f, map.StillWater[i], $"kamień w wodzie stojącej ({rock.X}, {rock.Z})");
+                Assert.That(map.Types[i], Is.EqualTo(TerrainType.Meadow).Or.EqualTo(TerrainType.Hill));
+                if (rock.Kind == RockKind.Stone) { stones++; Assert.AreEqual(0, map.Forest[i]); }
+                if (rock.Kind == RockKind.Boulder) { boulders++; Assert.AreNotEqual(0, map.Forest[i]); }
+                if (rock.Kind == RockKind.Outcrop) outcrops++;
+            }
+            Assert.Greater(stones, 0);
+            Assert.Greater(boulders, 0);
+            Assert.Greater(outcrops, 0);
+        }
+
         // Woda stojąca na mokradłach i w stawach ma płaską taflę (bez schodków), także gdy starorzecze
         // rozpada się na łańcuch oczek albo ols ma wiele płatów wody.
         [Test]

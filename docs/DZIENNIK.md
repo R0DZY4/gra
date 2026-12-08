@@ -607,3 +607,24 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - 26 testów przechodzi.
 
 **Zauważone, nie ruszane:** na mapie 6 w okolicy (915, 889) jest uskok 5,9 m na łące daleko od wody. Był już przed tym etapem.
+
+## 2026-12-08 · Głazy i skałki
+
+**Prośba gracza:** pojedyncze kamienie na łąkach, większe głazy w lesie, skałki wystające ze wzgórz.
+
+**Co zrobiłem:**
+- Nowy plik `Rocks.cs`. Kamienie są zapisane w symulacji (`MapData.Rocks`), tak jak drzewa. Na razie to tylko wygląd. Później mogą przeszkadzać w budowie i dawać kamień.
+- Kamień (0,6–1,5 m): na otwartej łące i wzgórzu, rzadko. W kamienistych płatach leży gęściej, po 1–3 obok siebie.
+- Głaz (1,2–2,6 m): w lesie, częściej na zboczach. Ma szary kolor z odcieniem mchu.
+- Skałka: grupa 3–7 kanciastych brył po 2–6 m. Stoi na wzgórzu tam, gdzie zbocze jest stromsze albo teren wyżej niż okolica.
+- Kamienie omijają wodę, mokradła, łachy i góry. Są częściowo wkopane w ziemię, żeby na zboczu nie wisiały w powietrzu.
+- Widok: kanciaste bryły w dwóch–trzech wersjach (dokładna blisko, prostsza dalej). Rysujemy je tak jak drzewa, hurtowo i tylko w kadrze.
+
+**Sprawdzone:**
+- Na mapę wypada ok. 5–6 tys. kamieni, 550–1000 głazów i ok. 40–60 skałek.
+- Zrzuty z gry (mapa 1):
+  - skałka na zboczu wzgórza wygląda jak ostra, szara bryła wystająca z ziemi;
+  - na łące kamienie są wyraźne, ale nie zasłaniają trawy.
+  - Pierwsza wersja kamieni ginęła w trawie: większe kamienie, płycej wkopane.
+- Nowy test „kamienie tylko na suchym lądzie”: kamienie na łące, głazy w lesie, nic w wodzie. Złapał kamienie dokładane obok siebie, które czasem lądowały już w lesie (poprawione).
+- 29 testów przechodzi.
