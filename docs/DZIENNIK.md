@@ -628,3 +628,20 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
   - Pierwsza wersja kamieni ginęła w trawie: większe kamienie, płycej wkopane.
 - Nowy test „kamienie tylko na suchym lądzie”: kamienie na łące, głazy w lesie, nic w wodzie. Złapał kamienie dokładane obok siebie, które czasem lądowały już w lesie (poprawione).
 - 29 testów przechodzi.
+
+## 2026-12-08 · Samotne drzewa, kępy i polany
+
+**Prośba gracza:** pojedyncze, rozłożyste drzewa na łąkach, małe kępy drzew i polany w lesie.
+
+**Co zrobiłem (nowy plik `Woodland.cs`):**
+- Polany: w gęstym lesie wycinamy nieregularne płaty łąki, a wokół nich zostaje pas rzadszego lasu. Polana powstaje tylko w głębi lasu. Im mniej lasu dookoła, tym trudniej o polanę, więc przy skraju lasu nie ma ostrych cięć.
+- Samotne drzewa: nowy rodzaj drzewa „samotne”. Ma krótki, gruby pień i szeroką, niską koronę z kilku brył, jaśniejszą niż w lesie, bo rośnie w pełnym słońcu. Stoi na łące co najmniej ok. 14 m od lasu. Na mokrej łące zamiast niego rośnie samotna wierzba.
+- Kępy: 3–7 drzew w promieniu 5–11 m. Rodzaj drzew jak w okolicznym lesie (liściaste, iglaste albo łęg).
+- Drzewa na łąkach mają własny los, więc zwykły las na mapie się nie zmienia.
+
+**Sprawdzone:**
+- Na mapę wypada 40–60 samotnych drzew i 40–140 drzew w kępach (ok. 15–25 kęp).
+- Zrzuty z gry (mapa 1):
+  - polana w lesie liściastym to nieregularny płat łąki z krzakami i kamieniami, przy skraju drzewa rzedną;
+  - samotne drzewo stoi na łące. W pierwszej wersji korona zaczynała się za wysoko, więc ją obniżyłem.
+- 30 map przechodzi sprawdzenie grywalności, 29 testów przechodzi.

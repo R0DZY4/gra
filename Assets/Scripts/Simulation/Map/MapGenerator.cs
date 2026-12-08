@@ -78,6 +78,7 @@ namespace Osada.Simulation.Map
             BuildRivers(map, recipe, r, s, h, rivers);
             ClassifyTerrain(map.Types, h, riverDepth, isRiver);
             BuildForest(map.Forest, map.Types, h, recipe, s);
+            Woodland.MakeClearings(map.Forest, s);
             ConvertToMeters(map, h, rivers);
             var waterDistance = BuildGround(map, isRiver);
             ApplyRiverFeatures(map, rivers);
@@ -87,6 +88,7 @@ namespace Osada.Simulation.Map
             Wetlands.Build(map, waterDistance, WaterCell, new MapRandom(Noise.Hash(seed, attempt, 6161)));
             Wetlands.BuildPonds(map, new MapRandom(Noise.Hash(seed, attempt, 6363)));
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
+            Woodland.PlaceMeadowTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4444)));
             Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
 
             map.Costs = new MovementCostGrid(map);

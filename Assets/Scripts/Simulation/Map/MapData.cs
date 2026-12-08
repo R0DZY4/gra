@@ -23,7 +23,8 @@ namespace Osada.Simulation.Map
         Deciduous, // liściaste (dąb, buk, olcha): niżej, w dolinach
         Conifer,   // iglaste (świerk, sosna): wyżej, na zboczach
         Riparian,  // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek, na mokrej łące
-        Alder      // ols: gęste olchy na mokradle
+        Alder,     // ols: gęste olchy na mokradle
+        Solitary   // samotne, rozłożyste drzewo liściaste na łące (Woodland.cs)
     }
 
     // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).

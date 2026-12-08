@@ -29,6 +29,7 @@ namespace Osada.View
         static readonly Color DeciduousColor = new Color32(76, 108, 48, 255);
         static readonly Color WillowColor = new Color32(104, 124, 78, 255);   // wierzba: srebrzysta, szarawa zieleń
         static readonly Color AlderColor = new Color32(54, 82, 42, 255);      // olcha: ciemna zieleń
+        static readonly Color SolitaryColor = new Color32(84, 114, 50, 255);  // samotne drzewo na łące: pełne słońce, jaśniejsze
         static readonly Color BushColor = new Color32(96, 126, 58, 255);
         static readonly Color JuniperColor = new Color32(66, 96, 62, 255);
         static readonly Color StoneColor = new Color32(138, 134, 124, 255);   // kamień na łące: jasnoszary
@@ -44,7 +45,7 @@ namespace Osada.View
 
         readonly Material template;
         readonly List<Object> owned;
-        readonly Mesh[] coniferLods, deciduousLods, willowLods, alderLods, bushLods, rockLods, outcropLods;
+        readonly Mesh[] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, bushLods, rockLods, outcropLods;
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
 
@@ -56,6 +57,7 @@ namespace Osada.View
             deciduousLods = new[] { Own(BuildDeciduous(0)), Own(BuildDeciduous(1)), Own(BuildDeciduous(2)) };
             willowLods = new[] { Own(BuildWillow(0)), Own(BuildWillow(1)), Own(BuildWillow(2)) };
             alderLods = new[] { Own(BuildAlder(0)), Own(BuildAlder(1)), Own(BuildAlder(2)) };
+            solitaryLods = new[] { Own(BuildSolitary(0)), Own(BuildSolitary(1)), Own(BuildSolitary(2)) };
             bushLods = new[] { Own(BuildBush(0)), Own(BuildBush(1)) };
             rockLods = new[] { Own(BuildRock(0)), Own(BuildRock(1)) };
             outcropLods = new[] { Own(BuildOutcrop(0)), Own(BuildOutcrop(1)), Own(BuildOutcrop(2)) };
@@ -83,6 +85,7 @@ namespace Osada.View
             var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness) }, TreeLods);
             var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness) }, TreeLods);
             var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness) }, TreeLods);
+            var solitary = new Layer(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness) }, TreeLods);
 
             var random = new System.Random(seed);
             foreach (var tree in trees)
@@ -95,6 +98,8 @@ namespace Osada.View
                     conifers.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Alder)
                     alders.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(5f, 12f * stretch, 5f) * tree.Size), 12f * tree.Size);
+                else if (tree.Kind == TreeKind.Solitary)
+                    solitary.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(12f * stretch, 11f, 12f) * tree.Size), 11f * tree.Size);
                 else if (tree.Kind == TreeKind.Riparian)
                 {
                     // Łęg: wierzby (niskie, szerokie) przemieszane z olchami (smukłe, wyższe).
@@ -110,6 +115,7 @@ namespace Osada.View
             Finish(deciduous);
             Finish(willows);
             Finish(alders);
+            Finish(solitary);
         }
 
         // [propozycja Claude] Krzaki: gęsto na skraju lasu, rzadziej w podszyciu i w kępach na łąkach,
@@ -518,6 +524,32 @@ namespace Osada.View
             else
                 b.Blob(1, new Vector3(0, 0.52f, 0), new Vector3(0.45f, 0.38f, 0.45f), 31, false);
             return b.Build("Willow" + lod);
+        }
+
+        // Samotne drzewo (dąb, lipa na łące): krótki, gruby pień, który rozwidla się nisko,
+        // i szeroka, spłaszczona korona z kilku brył, sięgająca daleko na boki.
+        static Mesh BuildSolitary(int lod)
+        {
+            var b = new MeshBuilder();
+            if (lod == 0)
+            {
+                b.Cone(0, 6, 0f, 0.36f, 0.07f, 0.04f);
+                b.Cone(0, 5, 0.25f, 0.5f, 0.035f, 0.015f, 0.1f);
+                b.Blob(1, new Vector3(0, 0.6f, 0), new Vector3(0.44f, 0.24f, 0.44f), 71);
+                b.Blob(1, new Vector3(0.28f, 0.5f, 0.12f), new Vector3(0.24f, 0.18f, 0.24f), 72);
+                b.Blob(1, new Vector3(-0.26f, 0.52f, -0.14f), new Vector3(0.24f, 0.19f, 0.24f), 73);
+                b.Blob(1, new Vector3(-0.06f, 0.52f, 0.3f), new Vector3(0.22f, 0.17f, 0.22f), 74);
+                b.Blob(1, new Vector3(0.05f, 0.76f, -0.04f), new Vector3(0.26f, 0.16f, 0.26f), 75);
+            }
+            else if (lod == 1)
+            {
+                b.Cone(0, 4, 0f, 0.4f, 0.07f, 0.04f, 0, false);
+                b.Blob(1, new Vector3(0, 0.58f, 0), new Vector3(0.48f, 0.26f, 0.48f), 71, false);
+                b.Blob(1, new Vector3(0.05f, 0.74f, 0), new Vector3(0.3f, 0.17f, 0.3f), 75, false);
+            }
+            else
+                b.Blob(1, new Vector3(0, 0.6f, 0), new Vector3(0.48f, 0.28f, 0.48f), 71, false);
+            return b.Build("Solitary" + lod);
         }
 
         // Olcha: prosty pień i wąska, jajowata korona.
