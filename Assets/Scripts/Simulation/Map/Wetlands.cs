@@ -248,7 +248,10 @@ namespace Osada.Simulation.Map
         // łączy się z rzeką na odcinku ok. 100 m. Lustro na wysokości rzeki w tym miejscu.
         const float LakeBlend = 40f; // m od brzegu koryta, na których lustro jeziora przechodzi w lustro rzeki
 
-        static float SurfaceNearRiver(RiverPath river, int at, float x, float z, float lake)
+        static float SurfaceNearRiver(RiverPath river, int at, float x, float z, float lake) =>
+            SurfaceNearRiver(river, at, x, z, lake, out _, out _);
+
+        static float SurfaceNearRiver(RiverPath river, int at, float x, float z, float lake, out int nearest, out float t)
         {
             int from = Math.Max(0, at - 120), to = Math.Min(river.Points.Count - 1, at + 120);
             float best = float.MaxValue;
@@ -264,8 +267,55 @@ namespace Osada.Simulation.Map
                 }
             }
             float hw = river.HalfWidths[bj];
-            float t = Noise.SmoothStep(hw, hw + LakeBlend, MathF.Sqrt(best));
+            nearest = bj;
+            t = Noise.SmoothStep(hw, hw + LakeBlend, MathF.Sqrt(best));
             return river.Levels[bj] + (lake - river.Levels[bj]) * t;
+        }
+
+        // Dno nurtu rzeki w punkcie biegu (m): najniższe dno w poprzek koryta wokół tego punktu.
+        static float RiverBed(MapData map, RiverPath river, int j)
+        {
+            var p = river.Points[j];
+            int r = (int)MathF.Ceiling(river.HalfWidths[j] * 0.5f);
+            float bed = float.MaxValue;
+            for (int dz = -r; dz <= r; dz++)
+            for (int dx = -r; dx <= r; dx++)
+            {
+                int x = Math.Clamp(Cell(p.X) + dx, 0, N - 1), z = Math.Clamp(Cell(p.Y) + dz, 0, N - 1);
+                int i = MapData.Index(x, z);
+                if (map.WaterDepth[i] > 0)
+                    bed = MathF.Min(bed, map.Heights[i]);
+            }
+            return bed == float.MaxValue ? map.Heights[MapData.Index(Cell(p.X), Cell(p.Y))] : bed;
+        }
+
+        static bool OtherSide(RiverPath river, int j, Vec2 center, float x, float z)
+        {
+            int a = Math.Max(0, j - 3), b = Math.Min(river.Points.Count - 1, j + 3);
+            var d = river.Points[b] - river.Points[a];
+            var p = river.Points[j];
+            // Tylko wąski pas tuż za korytem, dalej od środka jeziora niż sama rzeka. Szerzej, przy zakręcie
+            // rzeki, odcięlibyśmy kawałek jeziora (zostawałby ląd z drzewami w środku wody).
+            float dx = x - p.X, dz = z - p.Y;
+            if (dx * dx + dz * dz > Sq(river.HalfWidths[j] + 15f))
+                return false;
+            if (Vec2.Distance(new Vec2(x, z), center) < Vec2.Distance(p, center))
+                return false;
+            float cell = d.X * dz - d.Y * dx;
+            float lake = d.X * (center.Y - p.Y) - d.Y * (center.X - p.X);
+            return cell * lake < 0;
+        }
+
+        static float Sq(float v) => v * v;
+
+        // 1 z dala od brodów, 0 w brodzie (bród musi zostać płytki); między nimi płynnie, bez ostrej krawędzi dna.
+        static float AwayFromFords(RiverPath river, int j)
+        {
+            float bt = j / (float)Math.Max(1, river.Points.Count - 1);
+            float away = 1;
+            foreach (float ford in river.FordPositions)
+                away = MathF.Min(away, Noise.SmoothStep(0.03f, 0.08f, MathF.Abs(bt - ford)));
+            return away;
         }
 
         static bool TryLake(MapData map, MapRandom r)
@@ -318,6 +368,34 @@ namespace Osada.Simulation.Map
             }
 
             float maxDepth = r.Range(2f, 4f);
+            // Dno nurtu zapamiętujemy przed zmianami: przy jeziorze dno rzeki i jeziora łączą się płynnie.
+            var beds = new float[river.Points.Count];
+            for (int j = Math.Max(0, at - 120); j <= Math.Min(n - 1, at + 120); j++)
+                beds[j] = RiverBed(map, river, j);
+
+            // Koryto rzeki od strony jeziora schodzi do głębokości nurtu, żeby między nurtem a jeziorem
+            // nie zostawał płytki próg (poza brodami, które muszą zostać płytkie).
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int i = MapData.Index(x, z);
+                if (map.WaterDepth[i] <= 0)
+                    continue;
+                float px = x + 0.5f, pz = z + 0.5f;
+                float w = Noise.SmoothStep(1.15f, 0.95f, LakeShape(center, radius, px, pz, s));
+                if (w <= 0)
+                    continue;
+                SurfaceNearRiver(river, at, px, pz, surface, out int j, out _);
+                w *= AwayFromFords(river, j);
+                float target = map.Heights[i] + (beds[j] - map.Heights[i]) * w;
+                if (target >= map.Heights[i])
+                    continue;
+                map.WaterDepth[i] += map.Heights[i] - target;
+                map.Heights[i] = target;
+                if (map.WaterDepth[i] > MapGenerator.RiverDepthMeters(0.3f))
+                    map.Types[i] = TerrainType.DeepWater;
+            }
+
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
@@ -330,8 +408,14 @@ namespace Osada.Simulation.Map
                 {
                     // Tam, gdzie jezioro styka się z rzeką, lustro przechodzi płynnie w lustro rzeki
                     // (rzeka opada wzdłuż biegu, jezioro jest płaskie; bez tego na styku byłby schodek).
-                    float here = SurfaceNearRiver(river, at, px, pz, surface);
+                    float here = SurfaceNearRiver(river, at, px, pz, surface, out int j, out float t);
+                    // Jezioro leży tylko po swojej stronie rzeki: za rzeką zostaje jej brzeg (bez klina wody jeziora).
+                    if (t < 1 && OtherSide(river, j, center, px, pz))
+                        continue;
                     float ground = here - 0.15f - maxDepth * (1 - q * q);
+                    // Przy rzece dno jeziora schodzi do dna jej nurtu i dopiero dalej wraca do kształtu jeziora.
+                    float deep = MathF.Min(ground, beds[j] + (ground - beds[j]) * t);
+                    ground += (deep - ground) * AwayFromFords(river, j);
                     map.Heights[i] = MathF.Min(map.Heights[i], ground);
                     map.StillWater[i] = here - map.Heights[i];
                     map.Wetland[i] = WetlandKind.Lake;

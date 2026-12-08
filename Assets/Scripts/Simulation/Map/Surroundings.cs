@@ -149,7 +149,7 @@ namespace Osada.Simulation.Map
                 var pts = new List<Vec2>();
                 var widths = new List<float>();
                 var levels = new List<float>();
-                var before = Continue(src.Points[0], src.Points[0] - src.Points[1], src.HalfWidths[0], rr.Sinuosity,
+                var before = Continue(src.Points[0], src.Points[0] - src.Points[Math.Min(DirPoints, src.Points.Count - 1)], src.HalfWidths[0], rr.Sinuosity,
                     s + 300 + k * 11);
                 for (int i = before.Count - 1; i > 0; i--)
                 {
@@ -164,7 +164,7 @@ namespace Osada.Simulation.Map
                 if (!src.JoinsMainRiver)
                 {
                     int last = src.Points.Count - 1;
-                    var after = Continue(src.Points[last], src.Points[last] - src.Points[last - 1], src.HalfWidths[last],
+                    var after = Continue(src.Points[last], src.Points[last] - src.Points[Math.Max(last - DirPoints, 0)], src.HalfWidths[last],
                         rr.Sinuosity, s + 400 + k * 11);
                     for (int i = 1; i < after.Count; i++)
                     {
@@ -200,6 +200,9 @@ namespace Osada.Simulation.Map
             return w;
         }
 
+        // Kierunek dalszego biegu liczymy z kilku ostatnich punktów koryta: ostatni odcinek bywa bardzo krótki
+        // i ma przypadkowy kierunek, a wtedy rzeka za mapą potrafiła zawrócić na mapę.
+        const int DirPoints = 6;
         const float ContinuationSlope = 0.003f; // spadek rzeki za mapą (m na m)
         const float UpstreamRise = 14f;         // o ile najwyżej rośnie lustro w górę rzeki za mapą
         const float DownstreamDrop = 4f;        // o ile najwyżej opada lustro w dół rzeki za mapą
@@ -225,18 +228,52 @@ namespace Osada.Simulation.Map
 
         // Wijąca się linia rzeki od punktu start w kierunku dir. Przy starcie (na brzegu mapy) biegnie prosto,
         // żeby zgadzała się z rzeką na mapie, a dalej coraz mocniej meandruje.
+        // Rzeka wychodząca z mapy pod ostrym kątem do brzegu łagodnie skręca od mapy, żeby za granicą
+        // nie zawróciła na mapę (tam nie ma jej koryta i rzeka urywałaby się przy brzegu).
         static List<Vec2> Meander(Vec2 start, Vec2 dir, int s, float length = RiverExtension, bool startStraight = true)
         {
             var unit = dir * (1f / dir.Length);
-            var normal = new Vec2(-unit.Y, unit.X);
             var pts = new List<Vec2>();
+            if (!startStraight)
+            {
+                var normal = new Vec2(-unit.Y, unit.X);
+                for (float t = 0; t <= length; t += RiverStep)
+                {
+                    float off = 220f * (Noise.Fbm(t / 900f, 2.7f, s) * 2 - 1) * 1.6f;
+                    pts.Add(start + unit * t + normal * off);
+                }
+                return pts;
+            }
+
+            var outward = OutwardFrom(start);
+            var center = start;
             for (float t = 0; t <= length; t += RiverStep)
             {
-                float amplitude = startStraight ? 220f * Noise.SmoothStep(0, 600, t) : 220f;
+                // Kierunek doliny: najpierw zgodny z rzeką na mapie, po kilkuset metrach prosto od mapy.
+                float turn = Noise.SmoothStep(0, TurnOutMeters, t);
+                var heading = unit * (1 - turn) + outward * turn;
+                heading = heading * (1f / MathF.Max(heading.Length, 0.0001f));
+                var side = new Vec2(-heading.Y, heading.X);
+                float amplitude = 220f * Noise.SmoothStep(0, 600, t);
                 float off = amplitude * (Noise.Fbm(t / 900f, 2.7f, s) * 2 - 1) * 1.6f;
-                pts.Add(start + unit * t + normal * off);
+                pts.Add(center + side * off);
+                center += heading * RiverStep;
             }
             return pts;
+        }
+
+        const float TurnOutMeters = 500f; // na jakim odcinku dolina rzeki za mapą skręca prosto od mapy
+
+        // Kierunek od mapy w punkcie na jej brzegu (w narożniku po skosie).
+        static Vec2 OutwardFrom(Vec2 p)
+        {
+            float size = MapData.SizeMeters;
+            float dx = p.X < size / 2 ? -1 : 1, dz = p.Y < size / 2 ? -1 : 1;
+            float toX = MathF.Min(p.X, size - p.X), toZ = MathF.Min(p.Y, size - p.Y);
+            // Bliższy brzeg decyduje; przy narożniku (podobne odległości) wychodzimy po skosie.
+            float wx = Noise.SmoothStep(60f, -60f, toX - toZ), wz = 1 - wx;
+            var o = new Vec2(dx * wx, dz * wz);
+            return o * (1f / o.Length);
         }
 
         // Ile z okolicy wpływa na dany punkt: 0 na mapie i na samej granicy, 1 dalej od niej.

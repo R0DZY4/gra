@@ -532,3 +532,24 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Zrzuty z gry: ujścia na mapach 8 i 4 (dopływ wchodzi skośnie, z nurtem) oraz wpływ rzeki do jeziora na mapie 12345 (płynne przejście koloru, bez piany przy jeziorze).
 - Przy ujściu do jeziora na mapie 12345 widać mały jaśniejszy klin wody jeziora na drugim brzegu rzeki. To kształt jeziora, nie kolor. Nie poprawiałem go.
 - 26 testów przechodzi.
+
+## 2026-12-08 · Rzeka na granicy mapy i płynne połączenie rzeki z jeziorem
+
+**Co było nie tak (zrzuty gracza, mapa 226921):**
+- Rzeka urywała się na granicy mapy, a za nią był dziwny stok. Jej dalszy bieg za mapą zawracał na mapę, a tam nie ma jej koryta. Kierunek dalszego biegu był liczony z dwóch ostatnich punktów rzeki, a ostatni odcinek bywa bardzo krótki i ma przypadkowy kierunek.
+- Między rzeką a jeziorem był płytki próg: brzeg jeziora przy rzece miał ok. 15 cm wody, a nurt rzeki kilka metrów. Wzdłuż jeziora widać było ciemny pas nurtu.
+- Na styku rzeki i jeziora był widoczny pasek. Rzeka i jezioro miały osobne, półprzezroczyste siatki wody, które na styku nachodziły na siebie.
+- Za rzeką bywał mały klin wody jeziora na drugim brzegu.
+
+**Co zrobiłem:**
+- Kierunek dalszego biegu za mapą liczę z kilku ostatnich punktów koryta. Dodatkowo dolina rzeki za mapą przez ok. 500 m łagodnie skręca prosto od mapy.
+- Przy jeziorze koryto rzeki od strony jeziora schodzi do głębokości nurtu. Dno jeziora przy rzece też zaczyna się na głębokości nurtu i na ok. 40 m przechodzi w kształt jeziora. W pobliżu brodów (które muszą zostać płytkie) pogłębianie płynnie zanika.
+- Woda jezior jest w tej samej siatce co woda rzek, więc na styku nie ma szwu. Kolor i nurt rzeki płynnie przechodzą w spokojną wodę jeziora.
+- Jezioro nie przechodzi na drugą stronę rzeki: w pasie tuż za korytem zostaje brzeg.
+
+**Sprawdzone:**
+- 81 map (1–80 i 226921): wszystkie przechodzą sprawdzenie grywalności. Rzeka za mapą nie wraca już na mapę (zostały odchylenia 3–6 m tuż przy brzegu, mniej niż szerokość koryta).
+- Profil głębokości przy ujściu na mapie 226921: rzeka 2,6 m, jezioro przy rzece 2,5 m, dalej 1,7–3,1 m, bez progu.
+- Zrzuty z gry: granica mapy 226921 (rzeka płynie dalej za mapę), jeziora na mapach 226921 i 12345 (bez paska na styku i bez ostrej krawędzi dna).
+- Przy szybkim przełączaniu map w jednym poleceniu na drugim zrzucie rysowały się jeszcze drzewa poprzedniej mapy (drzewa w wodzie). To błąd mojego sposobu robienia zrzutów, nie mapy. W grze tego nie sprawdzałem.
+- 26 testów przechodzi.

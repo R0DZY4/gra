@@ -48,6 +48,7 @@ namespace Osada.View
         {
             int count = (int)(MapData.SizeMeters / MapStep) + 1;
             var grid = new WaterGrid(count, 0, MapStep, map.HeightAt);
+            var lakeLook = LakeLook(map, count, LakeStill);
             int n = MapData.Resolution;
             for (int gz = 0; gz < count; gz++)
             for (int gx = 0; gx < count; gx++)
@@ -64,9 +65,10 @@ namespace Osada.View
                     if (x < 0 || z < 0 || x >= n || z >= n)
                         continue;
                     int i = MapData.Index(x, z);
-                    if (map.WaterDepth[i] <= 0)
+                    float depth = WaterHere(map, i);
+                    if (depth <= 0)
                         continue;
-                    float s = map.Heights[i] + map.WaterDepth[i];
+                    float s = map.Heights[i] + depth;
                     if (s > surface)
                     {
                         surface = s;
@@ -76,19 +78,29 @@ namespace Osada.View
                 if (wettest < 0)
                     continue;
                 // Na zboczu najwyższe lustro z sąsiedztwa byłoby nad gruntem: nie wyżej niż grunt plus głębokość.
-                surface = Mathf.Min(surface, map.HeightAt(gx * MapStep, gz * MapStep) + map.WaterDepth[wettest]);
+                surface = Mathf.Min(surface, map.HeightAt(gx * MapStep, gz * MapStep) + WaterHere(map, wettest));
 
                 // W nurcie szybciej, przy brzegu (płytko) wolniej.
                 float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);
                 var flow = RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor;
                 flow += FallRush(map, gx * MapStep, gz * MapStep);
+                // Woda jeziora stoi: nurt rzeki zanika razem z jej kolorem.
+                flow *= 1 - lakeLook[gz * count + gx] / LakeStill;
                 // Gdzie rzeka wpada do jeziora, nie ma piany przy brzegu: woda rzeki przechodzi w wodę jeziora.
                 grid.SetWet(gx, gz, surface, flow, RiverFoam * (1 - NearLake(map, cx, cz)));
             }
+            // Jeziora są w tej samej siatce co rzeki: dwie nakładające się przezroczyste siatki
+            // dawały na styku rzeki z jeziorem widoczny pas podwójnej wody.
+            grid.Still = lakeLook;
             Build("MapWater", grid);
             AddStillWater(map);
             AddWaterfallMist(map);
         }
+
+        // Głębokość wody rzeki albo jeziora w komórce (m); 0 poza nimi.
+        static float WaterHere(MapData map, int i) =>
+            map.WaterDepth[i] > 0 ? map.WaterDepth[i]
+            : map.Wetland[i] == WetlandKind.Lake ? map.StillWater[i] : 0;
 
         // 1 tuż przy wodzie jeziora, 0 dalej niż ok. 10 m.
         static float NearLake(MapData map, int cx, int cz)
@@ -214,8 +226,7 @@ namespace Osada.View
 
         void AddStillWater(MapData map)
         {
-            AddStillWater(map, false, "StillWater", 1f);
-            AddStillWater(map, true, "LakeWater", LakeStill);
+            AddStillWater(map, false, "StillWater", 1f); // jeziora są w siatce rzek (AddMap)
         }
 
         void AddStillWater(MapData map, bool lakes, string name, float still)
