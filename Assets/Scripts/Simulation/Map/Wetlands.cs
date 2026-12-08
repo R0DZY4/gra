@@ -239,7 +239,7 @@ namespace Osada.Simulation.Map
                 float q = SwampShape(f, px, pz, s);
                 if (q > 1.3f || map.WaterDepth[i] > 0)
                     continue;
-                float c = Noise.SmoothStep(1.3f, 0.85f, q); // 1 w środku, 0 na granicy
+                float c = Noise.SmoothStep(1.3f, 0.95f, q); // 1 w środku, 0 na granicy
                 if (map.Wetland[i] == WetlandKind.None)
                     map.Wetland[i] = WetlandKind.Swamp;
                 map.Ground[i] = GroundKind.WetMeadow;
@@ -248,15 +248,20 @@ namespace Osada.Simulation.Map
                 float mosaic = 0.55f * Noise.Fbm(px / poolScale, pz / poolScale, s + 922, 3)
                              + 0.45f * Noise.Fbm(px / puddleScale, pz / puddleScale, s + 923, 2);
                 float wet = Noise.SmoothStep(threshold, threshold + 0.06f, mosaic)
-                            * Noise.SmoothStep(0.35f, 0.75f, c) * Noise.SmoothStep(10f, 22f, toRiver);
+                            * Noise.SmoothStep(0.95f, 0.995f, c) * Noise.SmoothStep(10f, 22f, toRiver);
                 float bumps = Noise.Fbm(px / 14f, pz / 14f, s + 921, 3);
                 float land = surface + 0.1f + 1.2f * MathF.Max(0, bumps - 0.35f);
                 float target = land + (surface - 0.08f - depth * wet - land) * Noise.SmoothStep(0f, 0.4f, wet);
                 float ground = map.Heights[i] + (target - map.Heights[i]) * c;
+                // Ląd przy oczkach trzyma wodę: tam, gdzie mogą być oczka (i pas tuż za nimi), suchy grunt
+                // nie leży niżej niż lustro. Na zboczu daje to niski wał (najwyżej ok. pół metra) na skraju wody.
+                bool pool = wet > 0 && surface - ground > 0.02f;
+                if (!pool && c >= 0.9f)
+                    ground = MathF.Max(ground, surface + 0.05f);
                 map.Heights[i] = ground;
                 if (map.Types[i] == TerrainType.Hill && ground < MapGenerator.HillMeters)
                     map.Types[i] = TerrainType.Meadow;
-                if (wet > 0 && surface - ground > 0.02f)
+                if (pool)
                 {
                     map.StillWater[i] = surface - ground;
                     map.Forest[i] = 0;
@@ -270,8 +275,58 @@ namespace Osada.Simulation.Map
                 }
                 // Na skraju (c ≤ 0,3) zostaje to, co rosło: bagno przechodzi w łąkę, łęg albo las.
             }
+            DrainSpills(map, x0, x1, z0, z1);
             map.Wetlands.Add(new WetlandData { Kind = WetlandKind.Swamp, X = f.X, Z = f.Z, Radius = f.A });
             return true;
+        }
+
+        // [decyzja gracza: naturalnie i realistycznie] Woda zostaje tylko w zagłębieniach, które ją trzymają.
+        // Oczko, które styka się z lądem (albo rzeką) niżej niż jego lustro, spływa całe: woda nie stoi ścianą
+        // nad niższym terenem. Zostaje po nim płytkie, suche zagłębienie. Spływanie idzie od brzegu w głąb:
+        // po osuszeniu komórki sprawdzamy jeszcze raz jej sąsiadów z wodą.
+        const float SpillSlack = 0.05f; // m, o ile lustro może być wyżej niż ląd obok (zaokrąglenia siatki)
+
+        static void DrainSpills(MapData map, int x0, int x1, int z0, int z1)
+        {
+            x0 = Math.Max(1, x0); z0 = Math.Max(1, z0);
+            x1 = Math.Min(N - 2, x1); z1 = Math.Min(N - 2, z1);
+            var queue = new Queue<int>();
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int i = MapData.Index(x, z);
+                if (map.StillWater[i] > 0)
+                    queue.Enqueue(i);
+            }
+            Span<int> near = stackalloc int[4];
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                if (map.StillWater[i] <= 0)
+                    continue;
+                int x = i % N, z = i / N;
+                if (x < 1 || z < 1 || x > N - 2 || z > N - 2)
+                    continue;
+                float surface = map.Heights[i] + map.StillWater[i];
+                near[0] = i + 1; near[1] = i - 1; near[2] = i + N; near[3] = i - N;
+                bool spills = false;
+                foreach (int j in near)
+                {
+                    float other = map.StillWater[j] > 0 ? float.MaxValue
+                                : map.Heights[j] + map.WaterDepth[j]; // ląd albo lustro rzeki
+                    if (other < surface - SpillSlack)
+                    {
+                        spills = true;
+                        break;
+                    }
+                }
+                if (!spills)
+                    continue;
+                map.StillWater[i] = 0;
+                foreach (int j in near)
+                    if (map.StillWater[j] > 0)
+                        queue.Enqueue(j);
+            }
         }
 
         // --- Jezioro i stawy ------------------------------------------------------------------------

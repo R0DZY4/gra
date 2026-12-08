@@ -176,22 +176,30 @@ namespace Osada.Simulation.Tests
         // Lustro jeziora nie stoi wyżej niż ląd obok (bez ściany wody nad łąką albo nad rzeką za wodospadem).
         // Mapy 6, 48 i 231425 miały wcześniej taką ścianę (do ok. 11 m).
         [Test]
-        public void LakeNeverStandsAboveShore([Values(6, 48, 231425)] int seed)
+        public void LakeNeverStandsAboveShore([Values(6, 48, 231425)] int seed) =>
+            AssertWaterHeldByShore(MapGenerator.Generate(seed), WetlandKind.Lake);
+
+        // To samo dla bagien: oczka nie stoją ścianą nad niższym lądem na skraju bagna (mapy 217900, 4 i 7
+        // miały wcześniej taką ścianę, do ok. 5 m).
+        [Test]
+        public void SwampWaterNeverStandsAboveShore([Values(217900, 4, 7)] int seed) =>
+            AssertWaterHeldByShore(MapGenerator.Generate(seed), WetlandKind.Swamp);
+
+        static void AssertWaterHeldByShore(MapData map, WetlandKind kind)
         {
-            var map = MapGenerator.Generate(seed);
             int n = MapData.Resolution;
             for (int z = 1; z < n - 1; z++)
             for (int x = 1; x < n - 1; x++)
             {
                 int i = MapData.Index(x, z);
-                if (map.Wetland[i] != WetlandKind.Lake || map.StillWater[i] <= 0)
+                if (map.Wetland[i] != kind || map.StillWater[i] <= 0)
                     continue;
                 float surface = map.Heights[i] + map.StillWater[i];
                 foreach (int j in new[] { i + 1, i - 1, i + n, i - n })
                 {
                     if (map.WaterDepth[j] > 0 || map.StillWater[j] > 0)
                         continue;
-                    Assert.LessOrEqual(surface - map.Heights[j], 0.6f, $"ściana wody jeziora przy ({x}, {z})");
+                    Assert.LessOrEqual(surface - (map.Heights[j] + map.WaterDepth[j]), 0.6f, $"ściana wody ({kind}) przy ({x}, {z})");
                 }
             }
         }

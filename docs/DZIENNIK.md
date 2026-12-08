@@ -703,3 +703,24 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Na 60 mapach jest teraz 15 jezior (wcześniej 21, z czego 9 złych); największa różnica między lustrem a brzegiem to ok. 0,5 m.
 - Na mapie 231425 nie ma już jeziora (nie znalazło dobrego miejsca), na mapie 6 jezioro leży w innym miejscu, płasko w dolinie (zrzut z gry).
 - 30 map przechodzi sprawdzenie grywalności, 32 testy przechodzą.
+
+## 2026-12-08 · Bagno bez ściany wody
+
+**Prośba gracza:** na mapie 217900 woda bagna stała ścianą nad trawą obok. Ma to wyglądać naturalnie i realistycznie.
+
+**Przyczyna:**
+- Bagno ma jedno płaskie lustro, liczone od niższej części jego terenu.
+- Na skraju bagna grunt stopniowo wraca do pierwotnego terenu. Gdy ten teren był niżej (bagno na łagodnym zboczu), oczka sięgające skraju miały lustro nawet 5 m nad lądem tuż obok.
+- Na próbie 11 bagien ścianę wyższą niż 0,3 m miało 9 (od 0,4 do 5,3 m).
+
+**Co zrobiłem:**
+- Oczka leżą tylko w środkowej części bagna, gdzie grunt jest w pełni wyrównany. Pas przejścia na skraju to mokra łąka bez wody stojącej.
+- Suchy grunt w części z oczkami nie leży niżej niż lustro. Na zboczu tworzy to niski wał na skraju wody, najwyżej ok. pół metra.
+- Zabezpieczenie: oczko, które mimo to styka się z niższym lądem albo z rzeką, spływa całe, jak prawdziwa woda. Zostaje po nim płytkie, suche zagłębienie.
+- Test sprawdzający, że lustro nie stoi wyżej niż ląd obok, obejmuje teraz też bagna (mapy 217900, 4 i 7).
+
+**Sprawdzone:**
+- Na 11 bagnach nie ma żadnej ściany wody. Wody jest prawie tyle samo co wcześniej (np. mapa 217900: 83 tys. komórek wody, wcześniej 84 tys.).
+- Pierwsza wersja samo spływanie, bez wyrównania gruntu, osuszała całe bagna na zboczu, np. na mapie 4 zostawało 0,3% wody. Dlatego zostało tylko jako zabezpieczenie.
+- Zrzut z gry (mapa 217900): płaskie oczka między kępami olch, bez ścian.
+- 30 map przechodzi sprawdzenie grywalności, 35 testów przechodzi.
