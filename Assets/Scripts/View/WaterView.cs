@@ -82,11 +82,30 @@ namespace Osada.View
                 float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);
                 var flow = RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor;
                 flow += FallRush(map, gx * MapStep, gz * MapStep);
-                grid.SetWet(gx, gz, surface, flow, RiverFoam);
+                // Gdzie rzeka wpada do jeziora, nie ma piany przy brzegu: woda rzeki przechodzi w wodę jeziora.
+                grid.SetWet(gx, gz, surface, flow, RiverFoam * (1 - NearLake(map, cx, cz)));
             }
             Build("MapWater", grid);
             AddStillWater(map);
             AddWaterfallMist(map);
+        }
+
+        // 1 tuż przy wodzie jeziora, 0 dalej niż ok. 10 m.
+        static float NearLake(MapData map, int cx, int cz)
+        {
+            int n = MapData.Resolution;
+            float best = float.MaxValue;
+            for (int dz = -10; dz <= 10; dz += 2)
+            for (int dx = -10; dx <= 10; dx += 2)
+            {
+                int x = cx + dx, z = cz + dz;
+                if (x < 0 || z < 0 || x >= n || z >= n)
+                    continue;
+                int i = MapData.Index(x, z);
+                if (map.StillWater[i] > 0 && map.Wetland[i] == WetlandKind.Lake)
+                    best = Mathf.Min(best, dx * dx + dz * dz);
+            }
+            return best == float.MaxValue ? 0 : 1 - Mathf.SmoothStep(0, 1, Mathf.Sqrt(best) / 10f);
         }
 
         // --- Wodospad --------------------------------------------------------------------------
@@ -225,8 +244,69 @@ namespace Osada.View
                 grid.SetWet(gx, gz, surface, Vector2.zero, 0);
                 any = true;
             }
-            if (any)
-                Build(name, grid, still);
+            if (!any)
+                return;
+            if (lakes)
+                grid.Still = LakeLook(map, count, still);
+            Build(name, grid, still);
+        }
+
+        // Gdzie rzeka wpada do jeziora, woda jeziora ma najpierw kolor rzeki, a dalej od ujścia płynnie
+        // przechodzi w spokojną wodę jeziora (na ok. 50 m).
+        const float LakeMixMeters = 50f;
+
+        static float[] LakeLook(MapData map, int count, float lakeStill)
+        {
+            int n = MapData.Resolution;
+            var dist = new float[count * count];
+            for (int gz = 0; gz < count; gz++)
+            for (int gx = 0; gx < count; gx++)
+            {
+                int cx = Mathf.Min((int)(gx * MapStep), n - 1), cz = Mathf.Min((int)(gz * MapStep), n - 1);
+                bool river = false;
+                for (int dz = -1; dz <= 1 && !river; dz++)
+                for (int dx = -1; dx <= 1 && !river; dx++)
+                {
+                    int x = cx + dx, z = cz + dz;
+                    if (x >= 0 && z >= 0 && x < n && z < n && map.WaterDepth[MapData.Index(x, z)] > 0)
+                        river = true;
+                }
+                dist[gz * count + gx] = river ? 0 : float.MaxValue;
+            }
+            // Odległość od wody rzeki (dwa przejścia po siatce, kroki proste i ukośne).
+            float straight = MapStep, diagonal = MapStep * 1.4142f;
+            for (int z = 0; z < count; z++)
+            for (int x = 0; x < count; x++)
+            {
+                int i = z * count + x;
+                float v = dist[i];
+                if (x > 0) v = Mathf.Min(v, dist[i - 1] + straight);
+                if (z > 0)
+                {
+                    v = Mathf.Min(v, dist[i - count] + straight);
+                    if (x > 0) v = Mathf.Min(v, dist[i - count - 1] + diagonal);
+                    if (x < count - 1) v = Mathf.Min(v, dist[i - count + 1] + diagonal);
+                }
+                dist[i] = v;
+            }
+            for (int z = count - 1; z >= 0; z--)
+            for (int x = count - 1; x >= 0; x--)
+            {
+                int i = z * count + x;
+                float v = dist[i];
+                if (x < count - 1) v = Mathf.Min(v, dist[i + 1] + straight);
+                if (z < count - 1)
+                {
+                    v = Mathf.Min(v, dist[i + count] + straight);
+                    if (x < count - 1) v = Mathf.Min(v, dist[i + count + 1] + diagonal);
+                    if (x > 0) v = Mathf.Min(v, dist[i + count - 1] + diagonal);
+                }
+                dist[i] = v;
+            }
+            var look = new float[count * count];
+            for (int i = 0; i < look.Length; i++)
+                look[i] = lakeStill * Mathf.SmoothStep(0, 1, Mathf.Clamp01(dist[i] / LakeMixMeters));
+            return look;
         }
 
         // --- Okolica ---------------------------------------------------------------------------
@@ -283,6 +363,7 @@ namespace Osada.View
             public readonly float[] Foam;    // ile piany przy brzegu 0..1
             public readonly bool[] Wet;      // prawdziwa woda (a nie brzeg dodany wokół niej)
             public readonly bool[] Blocked;  // pod dokładniejszym terenem
+            public float[] Still;            // wygląd wody stojącej w wierzchołku (null: jeden dla całej siatki)
             readonly System.Func<float, float, float> ground;
 
             public WaterGrid(int count, float origin, float spacing, System.Func<float, float, float> groundAt)
@@ -323,7 +404,7 @@ namespace Osada.View
                         continue;
                     float s = float.MinValue;
                     Vector2 flow = default;
-                    float foam = 0;
+                    float foam = 0, still = 0;
                     for (int dz = -1; dz <= 1; dz++)
                     for (int dx = -1; dx <= 1; dx++)
                     {
@@ -336,6 +417,7 @@ namespace Osada.View
                             s = Surface[j];
                             flow = Flow[j];
                             foam = Foam[j];
+                            still = Still != null ? Still[j] : 0;
                         }
                     }
                     if (s > float.MinValue)
@@ -343,6 +425,8 @@ namespace Osada.View
                         Surface[i] = Mathf.Min(s, ground(Origin + x * Spacing, Origin + z * Spacing) - 0.05f);
                         Flow[i] = flow;
                         Foam[i] = foam;
+                        if (Still != null)
+                            Still[i] = still;
                     }
                 }
             }
@@ -379,7 +463,8 @@ namespace Osada.View
                     flows.Add(grid.Flow[i]);
                     byte shade = (byte)(MapView.OutsideShade(wx, wz) * 255);
                     byte foam = (byte)(grid.Foam[i] * 255);
-                    colors.Add(new Color32(shade, foam, (byte)(still * 255), grid.Wet[i] ? (byte)255 : (byte)0));
+                    float look = grid.Still != null ? grid.Still[i] : still;
+                    colors.Add(new Color32(shade, foam, (byte)(look * 255), grid.Wet[i] ? (byte)255 : (byte)0));
                     index.Add(i, v);
                     return v;
                 }

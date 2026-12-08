@@ -515,3 +515,20 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Na 1 z tych map zostało miejsce, gdzie pętle są bliżej niż w moim pomiarze (mierzę z największą szerokością rzeki, ostrzej niż generator). Nie sprawdziłem tego miejsca na zrzucie.
 - 26 testów przechodzi.
 - Zrzut z gry (mapa 4): dopływ wpada do rzeki głównej i się kończy.
+
+## 2026-12-08 · Ujście dopływów pod ostrym kątem i kolor wody przy jeziorze
+
+**Co było nie tak (zrzuty gracza):**
+- Dopływ wpadał do rzeki prostopadle (ujście w kształcie litery T). W naturze dopływ skręca z nurtem i wpada pod ostrym kątem.
+- Tam, gdzie rzeka wpływa do jeziora, kolor wody zmieniał się nagle na granicy: jasna rzeka obok ciemnego jeziora.
+
+**Co zrobiłem:**
+- Ostatni odcinek dopływu jest budowany od nowa: łagodny łuk, a na końcu prosty odcinek, który wchodzi do rzeki głównej pod kątem ok. 25° z jej nurtem.
+- Generator sprawdza kąt tam, gdzie brzegi naprawdę się stykają. Jeśli wychodzi za duży (np. dopływ trafia na ciasny zakręt rzeki), próbuje zacząć łuk wcześniej albo wpaść kawałek dalej w dół rzeki. Wybiera pierwszy wariant z kątem do ok. 50°, a gdy takiego nie ma, najostrzejszy.
+- Woda jeziora przy ujściu rzeki ma wygląd rzeki i na ok. 50 m płynnie przechodzi w wygląd jeziora. Piana przy brzegach rzeki zanika w odległości ok. 10 m od jeziora.
+
+**Sprawdzone:**
+- 20 map: wszystkie przechodzą sprawdzenie grywalności, nie ma schodków wody. Kąty ujść wynoszą 30–51°. Wcześniej na jednej mapie (8) było 89°, teraz jest 40°.
+- Zrzuty z gry: ujścia na mapach 8 i 4 (dopływ wchodzi skośnie, z nurtem) oraz wpływ rzeki do jeziora na mapie 12345 (płynne przejście koloru, bez piany przy jeziorze).
+- Przy ujściu do jeziora na mapie 12345 widać mały jaśniejszy klin wody jeziora na drugim brzegu rzeki. To kształt jeziora, nie kolor. Nie poprawiałem go.
+- 26 testów przechodzi.

@@ -253,10 +253,11 @@ namespace Osada.Simulation.Map
                 // Rzeki nie przechodzą przez siebie: rzeka kończy się tam, gdzie pierwszy raz dotyka wcześniejszej
                 // rzeki (wpada do niej). Dalszy bieg znika, a rzeka staje się dopływem (za mapą nie płynie dalej).
                 bool joins = rr.JoinsMainRiver;
-                int mouth = MouthAtEarlierRiver(map, points, rr.HalfWidthMeters * 1.4f);
+                int mouth = MouthAtEarlierRiver(map, points, rr.HalfWidthMeters * 1.4f, out var into, out int intoAt);
                 if (mouth >= 0)
                 {
                     points.RemoveRange(mouth + 1, points.Count - mouth - 1);
+                    ShapeMouth(points, into, intoAt, rr.HalfWidthMeters * 1.3f);
                     joins = true;
                 }
                 var path = new RiverPath { JoinsMainRiver = joins };
@@ -290,16 +291,19 @@ namespace Osada.Simulation.Map
 
         const float JoinAt = 0.55f; // w którym miejscu biegu głównej rzeki wpada dopływ
 
-        // Indeks punktu, w którym rzeka wpada do wcześniejszej rzeki: od pierwszego styku koryt idziemy jeszcze
-        // kawałek, dopóki zbliżamy się do nurtu tamtej rzeki, żeby ujście było w jej korycie. -1, gdy styku nie ma.
-        static int MouthAtEarlierRiver(MapData map, List<Vec2> pts, float halfWidth)
+        // Indeks pierwszego styku koryta z wcześniejszą rzeką (into, jej punkt intoAt). -1, gdy styku nie ma.
+        static int MouthAtEarlierRiver(MapData map, List<Vec2> pts, float halfWidth, out RiverPath into, out int intoAt)
         {
+            into = null;
+            intoAt = 0;
             if (map.Rivers.Count == 0)
                 return -1;
-            float Nearest(int i, out float otherHalfWidth)
+            float Nearest(int i, out float otherHalfWidth, out RiverPath river, out int at)
             {
                 float best = float.MaxValue;
                 otherHalfWidth = 0;
+                river = null;
+                at = 0;
                 foreach (var other in map.Rivers)
                     for (int j = 0; j < other.Points.Count; j++)
                     {
@@ -309,21 +313,146 @@ namespace Osada.Simulation.Map
                         {
                             best = d;
                             otherHalfWidth = other.HalfWidths[j];
+                            river = other;
+                            at = j;
                         }
                     }
                 return MathF.Sqrt(best);
             }
             for (int i = 0; i < pts.Count; i++)
             {
-                float d = Nearest(i, out float ohw);
+                float d = Nearest(i, out float ohw, out into, out intoAt);
                 if (d > ohw + halfWidth + 2f)
                     continue;
-                int end = i;
-                while (end + 1 < pts.Count && end < i + 20 && Nearest(end + 1, out _) < d)
-                    d = Nearest(++end, out _);
-                return Math.Max(end, 2);
+                return Math.Max(i, 2); // pierwszy styk; łuk ujścia (ShapeMouth) doprowadzi dopływ do nurtu
             }
             return -1;
+        }
+
+        // Ujście dopływu: rzeki nie łączą się pod kątem prostym, tylko dopływ skręca z prądem rzeki, do której wpada,
+        // i wchodzi do niej pod ostrym kątem (ok. 25°). Przebudowujemy ostatnie ok. 160 m dopływu: płynny łuk
+        // (krzywa Hermite'a) od jego dotychczasowego biegu do punktu w nurcie trochę niżej w biegu tamtej rzeki.
+        const float MouthAngle = 0.45f;   // rad, ok. 25°
+        const int MouthPoints = 40;       // ok. 160 m przebudowanego biegu
+
+        static void ShapeMouth(List<Vec2> pts, RiverPath into, int at, float halfWidth)
+        {
+            if (into == null)
+                return;
+            // Widać tylko kąt w miejscu, gdzie brzegi naprawdę się spotykają: łuk może wejść w koryto wcześniej,
+            // niż zakładaliśmy (prosto na rzekę albo przed jej zakrętem). Próbujemy więc kilku początków łuku
+            // i miejsc ujścia i bierzemy pierwszy wariant z ostrym kątem (albo najostrzejszy).
+            List<Vec2> best = null;
+            float bestAngle = float.MaxValue;
+            for (int back = MouthPoints; back <= MouthPoints + 90 && bestAngle > MouthMaxAngle; back += 15)
+                for (int extra = 0; extra <= 24 && bestAngle > MouthMaxAngle; extra += 6)
+                {
+                    var candidate = MouthCurve(pts, into, at + extra, halfWidth, back);
+                    float angle = AngleWhereBanksMeet(into, candidate, halfWidth);
+                    if (angle < bestAngle)
+                    {
+                        bestAngle = angle;
+                        best = candidate;
+                    }
+                }
+            pts.Clear();
+            pts.AddRange(best);
+        }
+
+        const float MouthMaxAngle = 0.9f; // rad, ok. 50°: ostrzejszy kąt ujścia wystarcza
+
+        // Kąt między biegiem dopływu a biegiem rzeki into w pierwszym punkcie, w którym ich koryta się stykają.
+        static float AngleWhereBanksMeet(RiverPath into, List<Vec2> pts, float halfWidth)
+        {
+            for (int i = 3; i < pts.Count; i++)
+            {
+                float best = float.MaxValue;
+                int bj = 0;
+                for (int j = 0; j < into.Points.Count; j++)
+                {
+                    float dx = into.Points[j].X - pts[i].X, dz = into.Points[j].Y - pts[i].Y;
+                    float d = dx * dx + dz * dz;
+                    if (d < best)
+                    {
+                        best = d;
+                        bj = j;
+                    }
+                }
+                if (MathF.Sqrt(best) > into.HalfWidths[bj] + halfWidth)
+                    continue;
+                var a = pts[i] - pts[i - 3];
+                var b = into.Points[Math.Min(bj + 3, into.Points.Count - 1)] - into.Points[Math.Max(bj - 3, 0)];
+                float cos = (a.X * b.X + a.Y * b.Y) / MathF.Max(a.Length * b.Length, 0.0001f);
+                return MathF.Acos(Math.Clamp(cos, -1f, 1f));
+            }
+            return 0;
+        }
+
+        static List<Vec2> MouthCurve(List<Vec2> original, RiverPath into, int at, float halfWidth, int back)
+        {
+            var pts = new List<Vec2>(original);
+            int n = into.Points.Count;
+            Vec2 DirAt(int j)
+            {
+                var v = into.Points[Math.Min(j + 3, n - 1)] - into.Points[Math.Max(j - 3, 0)];
+                return v * (1f / MathF.Max(v.Length, 0.001f));
+            }
+            int startIndex = Math.Max(2, pts.Count - 1 - back);
+            var start = pts[startIndex];
+            var inDir = pts[startIndex] - pts[startIndex - 2];
+            inDir = inDir * (1f / MathF.Max(inDir.Length, 0.001f));
+
+            // Ostatni odcinek jest prosty i przecina brzeg rzeki pod kątem MouthAngle, z prądem. Zaczyna się w punkcie
+            // entry poza jej korytem, po stronie dopływu. Punkt ujścia przesuwamy w dół biegu rzeki tak daleko,
+            // żeby entry leżał niżej w jej biegu niż początek przebudowy (inaczej łuk zawracałby pod prąd).
+            int target = Math.Min(at + 6, n - 1);
+            Vec2 end, endDir, entry;
+            float straight;
+            while (true)
+            {
+                var d = DirAt(target);
+                var normal = new Vec2(-d.Y, d.X);
+                end = into.Points[target];
+                float side = MathF.Sign((start.X - end.X) * normal.X + (start.Y - end.Y) * normal.Y);
+                if (side == 0)
+                    side = 1;
+                endDir = d * MathF.Cos(MouthAngle) - normal * (side * MathF.Sin(MouthAngle));
+                straight = (into.HalfWidths[target] + halfWidth + 12f) / MathF.Sin(MouthAngle);
+                entry = end - endDir * straight;
+                var ahead = entry - start;
+                if (ahead.X * d.X + ahead.Y * d.Y > 20f || target >= n - 1)
+                    break;
+                target = Math.Min(target + 3, n - 1);
+            }
+
+            // Łuk (krzywa Hermite'a) od dotychczasowego biegu do entry, potem prosty odcinek do ujścia.
+            float span = Vec2.Distance(start, entry);
+            var t0 = inDir * (span * 0.6f);
+            var t1 = endDir * (span * 0.6f);
+            var dense = new List<Vec2>();
+            for (int k = 0; k <= 200; k++)
+            {
+                float u = k / 200f, u2 = u * u, u3 = u2 * u;
+                dense.Add(start * (2 * u3 - 3 * u2 + 1) + t0 * (u3 - 2 * u2 + u) + entry * (-2 * u3 + 3 * u2) + t1 * (u3 - u2));
+            }
+            for (int k = 1; k <= 40; k++)
+                dense.Add(entry + (end - entry) * (k / 40f));
+            pts.RemoveRange(startIndex + 1, pts.Count - startIndex - 1);
+            float walked = 0, next = RiverShape.Step;
+            for (int k = 1; k < dense.Count; k++)
+            {
+                float seg = Vec2.Distance(dense[k - 1], dense[k]);
+                while (walked + seg >= next)
+                {
+                    float f = (next - walked) / MathF.Max(seg, 0.0001f);
+                    pts.Add(dense[k - 1] + (dense[k] - dense[k - 1]) * f);
+                    next += RiverShape.Step;
+                }
+                walked += seg;
+            }
+            if (Vec2.Distance(pts[pts.Count - 1], end) > 0.5f)
+                pts.Add(end);
+            return pts;
         }
 
         // Gdzie koryto rzeki styka się z korytem wcześniejszej (dopływ przy ujściu, rzeka przecinająca inną), lustro
