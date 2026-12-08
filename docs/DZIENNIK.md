@@ -645,3 +645,22 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
   - polana w lesie liściastym to nieregularny płat łąki z krzakami i kamieniami, przy skraju drzewa rzedną;
   - samotne drzewo stoi na łące. W pierwszej wersji korona zaczynała się za wysoko, więc ją obniżyłem.
 - 30 map przechodzi sprawdzenie grywalności, 29 testów przechodzi.
+
+## 2026-12-08 · Brzozy
+
+**Prośba gracza:** brzozy z białymi pniami na skraju lasu i na wrzosowiskach.
+
+**Co zrobiłem:**
+- Nowy rodzaj drzewa „brzoza”.
+- Na skraju lasu część drzew liściastych i iglastych to brzozy: płatami od 15 do 75%. W głębi lasu rosną pojedynczo (3% liściastych). Brzozę wybiera hash położenia, więc pozostałe drzewa w lesie stoją tam, gdzie stały.
+- Na wrzosowiskach brzozy rosną rzadko rozsiane, a w płatach gęściej (brzezina na wrzosowisku).
+- Widok:
+  - smukły biały pień z kilkoma czarnymi plamami prawie do czubka, przez lekką koronę widać pień;
+  - korona z kilku małych, jasnych brył;
+  - dalej od kamery bez plam, daleko prostsza bryła.
+  - Bryły roślin mają teraz trzecią część na drobne znaki, czyli plamy na korze.
+
+**Sprawdzone:**
+- Na mapę wypada ok. 5–6 tys. brzóz (ok. 11% drzew): ok. 3,8–5 tys. na skraju lasu i 350–740 na wrzosowiskach.
+- Zrzut z gry (mapa 1): na skraju lasu białe pnie brzóz wyraźnie odcinają się od ciemnych świerków.
+- 30 map przechodzi sprawdzenie grywalności, 29 testów przechodzi.

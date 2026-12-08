@@ -24,7 +24,8 @@ namespace Osada.Simulation.Map
         Conifer,   // iglaste (świerk, sosna): wyżej, na zboczach
         Riparian,  // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek, na mokrej łące
         Alder,     // ols: gęste olchy na mokradle
-        Solitary   // samotne, rozłożyste drzewo liściaste na łące (Woodland.cs)
+        Solitary,  // samotne, rozłożyste drzewo liściaste na łące (Woodland.cs)
+        Birch      // brzoza: białe pnie, na skraju lasu i na wrzosowiskach
     }
 
     // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).

@@ -89,6 +89,7 @@ namespace Osada.Simulation.Map
             Wetlands.BuildPonds(map, new MapRandom(Noise.Hash(seed, attempt, 6363)));
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
             Woodland.PlaceMeadowTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4444)));
+            Woodland.PlaceHeathBirches(map, new MapRandom(Noise.Hash(seed, attempt, 4545)));
             Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
 
             map.Costs = new MovementCostGrid(map);
@@ -1097,6 +1098,15 @@ namespace Osada.Simulation.Map
                 var kind = map.Wetland[i] == WetlandKind.AlderCarr ? TreeKind.Alder
                     : map.Wetland[i] == WetlandKind.Swamp && Noise.Fbm(x / 40f, z / 40f, map.NoiseSeed + 925, 2) > 0.5f ? TreeKind.Alder
                     : ChooseTreeKind(map.NoiseSeed, x, z, map.Heights[i], t, map.Ground[i]);
+                // [decyzja gracza] Brzozy: na skraju lasu (płatami, z liściastymi i iglastymi), pojedynczo w głębi.
+                // Los z hasha pozycji, a nie z r: reszta lasu zostaje taka sama jak bez brzóz.
+                if (kind == TreeKind.Deciduous || (kind == TreeKind.Conifer && f == 1))
+                {
+                    float roll = (Noise.Hash(map.NoiseSeed + 977, (int)(x * 8), (int)(z * 8)) & 0xFFFFFF) / 16777216f;
+                    float patch = Noise.Fbm(x / 90f, z / 90f, map.NoiseSeed + 978, 2);
+                    if (roll < (f == 1 ? 0.15f + 0.6f * patch : 0.03f))
+                        kind = TreeKind.Birch;
+                }
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }

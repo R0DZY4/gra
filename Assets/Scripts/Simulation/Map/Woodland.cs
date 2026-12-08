@@ -1,7 +1,8 @@
 // Drzewa poza zwartym lasem i polany w lesie (decyzja gracza):
 //   - polany: w głębi dużych lasów otwarte, nieregularne płaty łąki (ok. 20–60 m), na skraju rzadszy las,
 //   - samotne drzewa: pojedyncze, rozłożyste drzewa na łąkach, z dala od lasu (na mokrej łące samotna wierzba),
-//   - kępy: małe grupki 3–7 drzew na łące.
+//   - kępy: małe grupki 3–7 drzew na łące,
+//   - brzozy na wrzosowiskach (te na skraju lasu wybiera PlaceTrees).
 // [propozycja Claude: liczby] Kilkadziesiąt samotnych drzew i ok. 15–30 kęp na mapę; polany tylko tam,
 // gdzie las ciągnie się co najmniej ok. 50 m w każdą stronę.
 using System;
@@ -101,6 +102,25 @@ namespace Osada.Simulation.Map
                     var kind = MapGenerator.ChooseTreeKind(s, px, pz, map.Heights[i], map.Types[i], map.Ground[i]);
                     map.Trees.Add(new TreeData { X = px, Z = pz, Size = size, Kind = kind });
                 }
+            }
+        }
+
+        // [decyzja gracza] Brzozy na wrzosowiskach: rzadko rozsiane, gęściej w płatach (brzezina na wrzosowisku).
+        public static void PlaceHeathBirches(MapData map, MapRandom r)
+        {
+            int s = map.NoiseSeed;
+            const int block = 16;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), size = r.Range(0.8f, 1.15f);
+                if (map.GroundAt(x, z) != GroundKind.Heath || !OpenMeadow(map, x, z, 0f))
+                    continue;
+                float patch = Noise.Fbm(x / 150f, z / 150f, s + 980, 2);
+                if (chance > (patch > 0.55f ? 0.4f : 0.05f))
+                    continue;
+                map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = TreeKind.Birch });
             }
         }
 
