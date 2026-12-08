@@ -684,3 +684,22 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Na mapie 12 jest skok ok. 1,5 m, a na mapie 17 ok. 1,9 m, ale oba leżą w korycie rzeki głównej, nie przy ujściu, i były tam już wcześniej.
 - Zrzut z gry (mapa 4): dopływ wpada do rzeki bez ciemnej plamy, a kolor wody przechodzi płynnie.
 - 30 map przechodzi sprawdzenie grywalności, 29 testów przechodzi.
+
+## 2026-12-08 · Jezioro bez ściany wody
+
+**Prośba gracza:** na mapie 231425 jezioro stało jak ściana wody ok. 10 m nad rzeką i łąką obok; takie sytuacje nie mogą się zdarzać.
+
+**Przyczyna:**
+- Jezioro dostaje płaskie lustro na poziomie rzeki w miejscu, przy którym powstaje. Przy wyborze miejsca odrzucaliśmy tylko teren za wysoki, a nigdy za niski.
+- Na tej mapie jezioro powstało tuż nad wodospadem (21 m), a jego dolna część sięgała poniżej wodospadu, gdzie rzeka i łąka leżą na ok. 10–11 m. Woda „wisiała” nad nimi.
+- Na próbie 60 map aż 9 z 21 jezior miało taką ścianę (od 1,6 do 10,9 m).
+
+**Co zrobiłem:**
+- Jezioro powstaje tylko przy odcinku rzeki, który na długości jeziora opada najwyżej o ok. 1,5 m, więc nie przy wodospadzie ani progu.
+- Brzeg wokół jeziora musi trzymać wodę: jeśli gdzieś leży niżej niż lustro o więcej niż 0,3 m, generator szuka innego miejsca.
+- Nowy test: lustro jeziora nie stoi wyżej niż ląd obok (mapy 6, 48 i 231425, które wcześniej miały ścianę).
+
+**Sprawdzone:**
+- Na 60 mapach jest teraz 15 jezior (wcześniej 21, z czego 9 złych); największa różnica między lustrem a brzegiem to ok. 0,5 m.
+- Na mapie 231425 nie ma już jeziora (nie znalazło dobrego miejsca), na mapie 6 jezioro leży w innym miejscu, płasko w dolinie (zrzut z gry).
+- 30 map przechodzi sprawdzenie grywalności, 32 testy przechodzą.

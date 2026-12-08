@@ -297,6 +297,10 @@ namespace Osada.Simulation.Map
         // Jezioro przytulone do rzeki: okrągławe, jego brzeg od strony rzeki zachodzi na koryto, więc woda jeziora
         // łączy się z rzeką na odcinku ok. 100 m. Lustro na wysokości rzeki w tym miejscu.
         const float LakeBlend = 40f; // m od brzegu koryta, na których lustro jeziora przechodzi w lustro rzeki
+        // [propozycja Claude] Jezioro tylko przy rzece, która na jego długości opada najwyżej o tyle (m),
+        // i tylko tam, gdzie brzeg nie leży niżej niż lustro o więcej niż ShoreSlack (m).
+        const float MaxLakeRiverDrop = 1.5f;
+        const float ShoreSlack = 0.3f;
 
         static float SurfaceNearRiver(RiverPath river, int at, float x, float z, float lake) =>
             SurfaceNearRiver(river, at, x, z, lake, out _, out _);
@@ -393,6 +397,17 @@ namespace Osada.Simulation.Map
             int s = map.NoiseSeed;
 
             float reach = (radius + bank) * 1.3f;
+            // Rzeka wzdłuż jeziora musi płynąć prawie płasko: przy wodospadzie albo progu poniżej jezioro
+            // (płaskie, na poziomie rzeki w punkcie „at”) stałoby jak ściana wody nad niższą rzeką i łąką.
+            float lowLevel = surface, highLevel = surface;
+            for (int j = Math.Max(0, at - 120); j <= Math.Min(n - 1, at + 120); j++)
+                if (Vec2.Distance(river.Points[j], center) < reach + river.HalfWidths[j])
+                {
+                    lowLevel = MathF.Min(lowLevel, river.Levels[j]);
+                    highLevel = MathF.Max(highLevel, river.Levels[j]);
+                }
+            if (highLevel - lowLevel > MaxLakeRiverDrop)
+                return false;
             int x0 = Cell(center.X - reach), x1 = Cell(center.X + reach), z0 = Cell(center.Y - reach), z1 = Cell(center.Y + reach);
             for (int z = z0; z <= z1; z += 3)
             for (int x = x0; x <= x1; x += 3)
@@ -414,6 +429,10 @@ namespace Osada.Simulation.Map
                 }
                 // Za wysoko: jezioro leży w dolinie, nie na zboczu (brzeg ma zostać łagodny).
                 if (map.Heights[i] - surface > 14f + 0.4f * MathF.Max(0, (q - 1) * radius))
+                    return false;
+                // Za nisko: brzeg wokół jeziora musi trzymać wodę (lustro nie może stać wyżej niż ląd obok).
+                if (q > 1 && map.Heights[i] < surface - ShoreSlack
+                    && map.Heights[i] < SurfaceNearRiver(river, at, x + 0.5f, z + 0.5f, surface) - ShoreSlack)
                     return false;
             }
 
