@@ -57,9 +57,11 @@ namespace Osada.Simulation.Map
                 for (int attempt = 0; attempt < 60; attempt++)
                     if (TryOxbow(map, r))
                         break;
+            // [decyzja gracza] Olsy nie tylko przy rzece: co drugi szukamy z dala od niej (w zagłębieniu
+            // na łące albo na skraju lasu).
             for (int k = 0; k < carrs; k++)
-                for (int attempt = 0; attempt < 80; attempt++)
-                    if (TryCarr(map, waterDistance, waterCell, r))
+                for (int attempt = 0; attempt < 200; attempt++)
+                    if (TryCarr(map, waterDistance, waterCell, r, awayFromRiver: k % 2 == 1))
                         break;
         }
 
@@ -93,6 +95,32 @@ namespace Osada.Simulation.Map
             return d + (big * 0.8f + fine * 0.35f) * f.Ragged;
         }
 
+        // O ile punkt leży niżej niż średnio teren w promieniu reach (m).
+        static float Hollowness(MapData map, float x, float z, float reach)
+        {
+            float sum = 0;
+            int count = 0;
+            for (float dz = -reach; dz <= reach; dz += reach / 4)
+            for (float dx = -reach; dx <= reach; dx += reach / 4)
+            {
+                sum += map.Heights[MapData.Index(Cell(x + dx), Cell(z + dz))];
+                count++;
+            }
+            return sum / count - map.Heights[MapData.Index(Cell(x), Cell(z))];
+        }
+
+
+        // Rozrzut wysokości terenu (m) w promieniu reach: różnica między wyższymi a niższymi miejscami.
+        static float Spread(MapData map, float x, float z, float reach)
+        {
+            var hs = new List<float>();
+            for (float dz = -reach; dz <= reach; dz += reach / 4)
+            for (float dx = -reach; dx <= reach; dx += reach / 4)
+                hs.Add(map.Heights[MapData.Index(Cell(x + dx), Cell(z + dz))]);
+            hs.Sort();
+            return hs[hs.Count * 9 / 10] - hs[hs.Count / 10];
+        }
+
         static bool TrySwamp(MapData map, float[] water, int wc, MapRandom r)
         {
             int wn = N / wc;
@@ -101,7 +129,8 @@ namespace Osada.Simulation.Map
             var f = new SwampForm { A = size * 0.5f, B = size * 0.5f / aspect, Bend = r.Range(-0.5f, 0.5f), Ragged = r.Range(0.7f, 1f) };
             float angle;
             Vec2 center;
-            if (map.Rivers.Count > 0 && r.NextFloat() < 0.7f)
+            bool byRiver = map.Rivers.Count > 0 && r.NextFloat() < 0.45f;
+            if (byRiver)
             {
                 // W szerokiej dolinie przy rzece, wydłużone wzdłuż rzeki.
                 var river = map.Rivers[r.Next(map.Rivers.Count)];
@@ -120,9 +149,28 @@ namespace Osada.Simulation.Map
             }
             else
             {
-                // Rozległe zagłębienie gdzieś na mapie.
-                center = new Vec2(r.Range(EdgeMargin + f.A * 0.7f, N - EdgeMargin - f.A * 0.7f),
-                                  r.Range(EdgeMargin + f.A * 0.7f, N - EdgeMargin - f.A * 0.7f));
+                // [decyzja gracza] Rozległe zagłębienie gdzieś na mapie, z dala od rzek: spośród kilku
+                // losowych miejsc bierzemy najniżej położone względem okolicy (tam zbiera się woda).
+                center = default;
+                float bestHollow = float.MinValue;
+                for (int k = 0; k < 10; k++)
+                {
+                    var c = new Vec2(r.Range(EdgeMargin + f.A * 0.7f, N - EdgeMargin - f.A * 0.7f),
+                                     r.Range(EdgeMargin + f.A * 0.7f, N - EdgeMargin - f.A * 0.7f));
+                    int ci = MapData.Index(Cell(c.X), Cell(c.Y));
+                    float toWater = water[Math.Min(Cell(c.Y) / wc, wn - 1) * wn + Math.Min(Cell(c.X) / wc, wn - 1)];
+                    if (map.Types[ci] != TerrainType.Meadow || toWater < f.A * 0.6f + 80f)
+                        continue;
+                    // Najlepiej nisko i płasko: zagłębienie liczy się na plus, pofałdowanie terenu na minus.
+                    float hollow = Hollowness(map, c.X, c.Y, f.A) - Spread(map, c.X, c.Y, f.A * 0.8f);
+                    if (hollow > bestHollow)
+                    {
+                        bestHollow = hollow;
+                        center = c;
+                    }
+                }
+                if (bestHollow == float.MinValue)
+                return false;
                 angle = r.Range(0f, MathF.PI);
             }
             if (!Inside(center, f.A * 0.7f + 40f))
@@ -165,15 +213,17 @@ namespace Osada.Simulation.Map
                     hills++;
                 core.Add(map.Heights[i]);
             }
-            if (cells < 40 || hills > cells * 0.15f)
+            // Z dala od rzeki teren jest zwykle bardziej pofałdowany: tam pozwalamy na trochę więcej
+            // (grunt i tak schodzi do lustra bagna).
+            if (cells < 40 || hills > cells * (byRiver ? 0.15f : 0.3f))
                 return false;
             core.Sort();
             float baseHeight = core[core.Count / 10];
             int high = 0;
             foreach (float h in core)
-                if (h - baseHeight > 6f)
+                if (h - baseHeight > (byRiver ? 6f : 9f))
                     high++;
-            if (high > core.Count * 0.1f)
+            if (high > core.Count * (byRiver ? 0.1f : 0.15f))
                 return false;
 
             // Jedno płaskie lustro dla całego bagna. Woda tam, gdzie grunt (z kępami) jest niżej niż lustro.
@@ -766,7 +816,7 @@ namespace Osada.Simulation.Map
 
         // --- Ols -------------------------------------------------------------------------------
 
-        static bool TryCarr(MapData map, float[] water, int wc, MapRandom r)
+        static bool TryCarr(MapData map, float[] water, int wc, MapRandom r, bool awayFromRiver)
         {
             int wn = N / wc;
             float cx = r.Range(EdgeMargin, N - EdgeMargin), cz = r.Range(EdgeMargin, N - EdgeMargin);
@@ -779,7 +829,13 @@ namespace Osada.Simulation.Map
             // Wilgotne miejsce: przy rzece albo na skraju lasu.
             float toWater = water[Math.Min(Cell(cz) / wc, wn - 1) * wn + Math.Min(Cell(cx) / wc, wn - 1)];
             bool nearForest = NearForest(map, cx, cz, 60f);
-            if (toWater > 160f && !nearForest)
+            if (awayFromRiver)
+            {
+                // Z dala od rzeki: wilgotne zagłębienie, czyli miejsce niższe niż teren wokół, albo skraj lasu.
+                if (toWater < CarrAwayMeters || (!nearForest && !InHollow(map, cx, cz, 80f, 0.5f)))
+                    return false;
+            }
+            else if (toWater > 160f && !nearForest)
                 return false;
 
             float radius = r.Range(25f, 65f);
@@ -804,7 +860,7 @@ namespace Osada.Simulation.Map
                     high = MathF.Max(high, map.Heights[i]);
                 }
             }
-            if (high - low > 2.5f)
+            if (high - low > (awayFromRiver ? 4f : 2.5f))
                 return false;
 
             float surface = low + 0.15f;
@@ -892,6 +948,12 @@ namespace Osada.Simulation.Map
             nearWater = wet > 0 || blob > f.PoolThreshold - 0.06f;
             return wet;
         }
+
+        const float CarrAwayMeters = 300f; // ols "z dala od rzeki" leży co najmniej tyle od wody
+
+        // Czy punkt leży w zagłębieniu: wyraźnie niżej niż średnio teren w promieniu reach.
+        static bool InHollow(MapData map, float x, float z, float reach, float meters) =>
+            Hollowness(map, x, z, reach) > meters;
 
         static bool NearForest(MapData map, float x, float z, float reach)
         {

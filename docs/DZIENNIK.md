@@ -553,3 +553,18 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Zrzuty z gry: granica mapy 226921 (rzeka płynie dalej za mapę), jeziora na mapach 226921 i 12345 (bez paska na styku i bez ostrej krawędzi dna).
 - Przy szybkim przełączaniu map w jednym poleceniu na drugim zrzucie rysowały się jeszcze drzewa poprzedniej mapy (drzewa w wodzie). To błąd mojego sposobu robienia zrzutów, nie mapy. W grze tego nie sprawdzałem.
 - 26 testów przechodzi.
+
+## 2026-12-08 · Bagna i olsy także z dala od rzek
+
+**Prośba gracza:** bagna o nieregularnych kształtach (nie starorzecza) mają się pojawiać nie tylko przy rzekach.
+
+**Co było:** na 60 mapach z dala od rzeki leżało 1 z 21 bagien i 3 z 38 olsów. Losowanie „zagłębienia gdzieś na mapie” prawie zawsze odpadało, bo teren z dala od rzek jest pofałdowany.
+
+**Co zrobiłem:**
+- Bagno: mniej więcej w połowie gier szukamy miejsca z dala od rzek. Spośród 10 losowych miejsc na łące wybieramy to, które leży najniżej względem okolicy i jest najmniej pofałdowane. Dla takiego bagna warunki płaskości są trochę łagodniejsze (grunt i tak schodzi do jego lustra).
+- Ols: co drugi ols szukamy co najmniej 300 m od wody, w zagłębieniu na łące albo na skraju lasu, z trochę łagodniejszym warunkiem płaskości.
+
+**Sprawdzone:**
+- 60 map: z dala od rzek leży 13 z 24 bagien i 18 z 54 olsów. Wszystkie mapy przechodzą sprawdzenie grywalności.
+- Bagno z dala od rzeki na mapie 4: mozaika wody w niecce ok. 8 m niżej niż okolica. Na zrzucie z góry płytka, ciemna woda słabo odróżnia się od terenu (tak samo jak przy bagnach nad rzeką).
+- 26 testów przechodzi.
