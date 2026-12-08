@@ -825,6 +825,18 @@ namespace Osada.Simulation.Map
             // pętlami rzeki nad i pod progiem i robiłby ściany.
             float kappa = curvature[si] + (curvature[si + 1] - curvature[si]) * ft;
             float bend = Math.Clamp(kappa * halfWidth * 4f, -1f, 1f);
+            // Ujście dopływu (toEnd: ile metrów do końca jego biegu, za końcem ujemne). Łuk ujścia bywa ciaśniejszy
+            // niż szerokość koryta: od wewnątrz najbliższy punkt rzeki przeskakuje wtedy między dwoma odcinkami,
+            // a niesymetryczny profil zakola robił dwie linie nurtu i progi na dnie. Przy ujściu profil jest więc
+            // symetryczny i liczony z samej odległości od rzeki (ona się nie urywa).
+            float toEnd = float.MaxValue, mouthZone = 0;
+            if (path.JoinsMainRiver)
+            {
+                float beyond = MathF.Sqrt(MathF.Max(0, d * d - sideOffset * sideOffset));
+                toEnd = (segments - fi) * RiverShape.Step - beyond;
+                mouthZone = 1 - Noise.SmoothStep(MouthZoneMeters, 2 * MouthZoneMeters, toEnd);
+                bend *= 1 - mouthZone;
+            }
             float fordWeight = 0;
             foreach (float ford in path.FordPositions)
             {
@@ -875,13 +887,25 @@ namespace Osada.Simulation.Map
                 if (below > -4f && below < 40f)
                     depth *= 1 + 1.2f * MathF.Exp(-(below - 10f) * (below - 10f) / 200f);
             }
-            float profile = RiverShape.CrossProfile(channelGentle, Math.Clamp(sideOffset / halfWidth, -1f, 1f), bend);
+            float across = (MathF.Abs(sideOffset) + (d - MathF.Abs(sideOffset)) * mouthZone) * MathF.Sign(sideOffset) / halfWidth;
+            float profile = RiverShape.CrossProfile(channelGentle, Math.Clamp(across, -1f, 1f), bend);
             depth *= profile;
             // Bród: płaskie, płytkie dno (ok. 1 m wody) na prawie całej szerokości, przy brzegach jak wszędzie.
             // Wcześniej mnożyliśmy całą głębokość przez 0,2 i prawie cały bród miał po 20–40 cm wody:
             // piana przy brzegu wychodziła wtedy na środek rzeki, a brzeg był poszarpany.
             float fordBed = FordDepth * MathF.Pow(profile, 0.35f);
             depth += (MathF.Min(depth, fordBed) - depth) * fordWeight;
+            // Ujście: dopływ kończy się w nurcie rzeki, do której wpada. Na ostatnich ok. 2 szerokościach jego nurt
+            // płynnie się spłyca, a za ostatnim punktem znika, i zostaje dno tamtej rzeki (głębokości łączy max).
+            // Wcześniej za końcem dopływu liczyła się głębokość jak w jego nurcie (odległość w poprzek ≈ 0),
+            // aż do promienia koryta, i na styku było urwane, ciemne „wgłębienie”.
+            if (path.JoinsMainRiver)
+            {
+                depth *= Noise.SmoothStep(0, MouthFadeWidths * halfWidth, toEnd);
+                // Za końcem dopływu woda jest tylko tam, gdzie płynie tamta rzeka (nie wystaje za jej brzeg).
+                if (toEnd <= 0 && !cells.IsRiver[idx])
+                    return;
+            }
 
             // Łacha i wyspa: suche miejsca w korycie (nie przy brodach i wodospadach).
             byte feature = 0;
@@ -914,6 +938,10 @@ namespace Osada.Simulation.Map
             cells.IsRiver[idx] = true;
         }
 
+        // Strefa ujścia (m przed końcem dopływu): pełna do tej odległości, zanika do dwa razy dalszej. Ujście pod
+        // ostrym kątem sprawia, że dopływ płynie w korycie tamtej rzeki przez kilkadziesiąt metrów. [propozycja Claude]
+        const float MouthZoneMeters = 40f;
+        const float MouthFadeWidths = 1.8f; // na ilu połowach szerokości dopływ spłyca się przed końcem [propozycja Claude]
         const float CutbankMeters = 2.5f; // wysokość skarpy na zewnątrz ostrego zakola [propozycja Claude]
 
         // [decyzja gracza] Wysokość suchego miejsca nad lustrem (m) albo 0, gdy tu jest woda.
@@ -946,12 +974,15 @@ namespace Osada.Simulation.Map
             if (wide > 0)
             {
                 // Rzadko (pojedyncze wyspy co kilkaset metrów), z zaokrąglonymi końcami: bez drobnych wysepek z 1–2 drzew.
-                float envelope = Noise.SmoothStep(0.74f, 0.8f, Noise.Fbm(along / 70f, 4.7f, salt + 2, 2)) * wide;
+                float islandNoise = Noise.Fbm(along / 70f, 4.7f, salt + 2, 2);
+                float envelope = Noise.SmoothStep(0.74f, 0.8f, islandNoise) * wide;
                 float center = (Noise.Fbm(along / 80f, 7.7f, salt + 3, 2) - 0.5f) * 0.3f;
                 float half = 0.32f * MathF.Pow(envelope, 0.35f);
                 float off = MathF.Abs(across - center);
-                // Płycizna wokół wyspy: ok. 1/3 szerokości połowy koryta, także przed jej zaokrąglonymi końcami.
-                float around = Noise.SmoothStep(0.05f, 0.2f, envelope) * (1 - Noise.SmoothStep(0, 0.35f, off - half));
+                // Płycizna wokół wyspy: ok. 1/3 szerokości połowy koryta, a przed jej zaokrąglonymi końcami dłuższa
+                // i łagodna (szersze progi szumu niż sama wyspa). Inaczej dno za końcem wyspy urywało się o ok. 2 m.
+                float soft = Noise.SmoothStep(0.6f, 0.8f, islandNoise) * wide;
+                float around = soft * (1 - Noise.SmoothStep(0, 0.35f + 0.3f * (1 - envelope), off - half));
                 shoal = MathF.Max(shoal, around);
                 if (envelope > 0.2f && off < half)
                 {

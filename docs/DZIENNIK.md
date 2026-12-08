@@ -664,3 +664,23 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - Na mapę wypada ok. 5–6 tys. brzóz (ok. 11% drzew): ok. 3,8–5 tys. na skraju lasu i 350–740 na wrzosowiskach.
 - Zrzut z gry (mapa 1): na skraju lasu białe pnie brzóz wyraźnie odcinają się od ciemnych świerków.
 - 30 map przechodzi sprawdzenie grywalności, 29 testów przechodzi.
+
+## 2026-12-08 · Płynne łączenie rzek
+
+**Prośba gracza:** żeby miejsca, gdzie rzeki się łączą, też przechodziły płynnie. Przy ujściu dopływu było widać ciemną, głęboką plamę.
+
+**Przyczyna:**
+- Koniec dopływu był „zaokrąglony”: jego koryto kończyło się kołem o promieniu szerokości rzeki i całe to koło miało pełną głębokość nurtu (do ok. 3 m), choć dno rzeki głównej obok było płytsze.
+- Na ostatnim łuku dopływu (tym, który skręca w nurt rzeki głównej) nurt wychylał się na zewnątrz zakola, więc przy ujściu dno się „składało” i robił się dół.
+- Koniec wysepki tuż przy ujściu dopływu dawał dodatkowy próg na dnie (ok. 2 m).
+
+**Co zrobiłem:**
+- Głębokość dopływu wygasa w ostatnich ok. 1,8 szerokości koryta przed jego końcem, a za końcem dopływ niczego już nie kopie. Dno przechodzi płynnie w dno rzeki głównej.
+- Na ostatnich ok. 40–80 m dopływu nurt przestaje się wychylać na zakolach, a przekrój koryta jest symetryczny i liczony od odległości do osi, więc na krzywej ujścia dno się nie składa.
+- Wypłycenie dna wokół wysepki zaczyna się łagodniej, bez progu na jej końcu.
+
+**Sprawdzone:**
+- Największy skok dna w promieniu 60 m od ujścia spadł do ok. 0,55–1 m na większości map (wcześniej ok. 3 m).
+- Na mapie 12 jest skok ok. 1,5 m, a na mapie 17 ok. 1,9 m, ale oba leżą w korycie rzeki głównej, nie przy ujściu, i były tam już wcześniej.
+- Zrzut z gry (mapa 4): dopływ wpada do rzeki bez ciemnej plamy, a kolor wody przechodzi płynnie.
+- 30 map przechodzi sprawdzenie grywalności, 29 testów przechodzi.
