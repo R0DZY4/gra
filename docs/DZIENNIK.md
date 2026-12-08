@@ -584,3 +584,26 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
 - 40 map przechodzi sprawdzenie grywalności. Na mapie 2 połowa szerokości rzeki głównej zmienia się wzdłuż biegu od ok. 7 do ok. 14 m.
 - Zrzut z gry (mapa 2): wąskie meandry przechodzą w wyraźnie szersze koryto.
 - 26 testów przechodzi.
+
+## 2026-12-08 · Łachy, wyspy i skarpy nad rzeką
+
+**Prośba gracza:** żwirowe łachy na zakolach, małe wysepki z wierzbami na szerokich odcinkach, stroma ziemista skarpa na zewnątrz zakola i łagodny brzeg po drugiej stronie.
+
+**Co zrobiłem:**
+- Łacha: od wewnątrz ostrego zakola płycizna wychodzi nad wodę (0,1–0,45 m). Ziemia to nowy rodzaj „żwir” (jasny, beżowoszary), bez drzew.
+- Wyspa: rzadko, na szerokich i prostych odcinkach, wydłużona, z zaokrąglonymi końcami. Wyższy środek porastają wierzby.
+- Wokół łach i wysp dno łagodnie się wypłyca. Wcześniej tuż przy wyspie było 1,8 m wody i wyspa wyglądała jak dziura w rzece.
+- Skarpa: na zewnątrz ostrego zakola brzeg wyrasta o ok. 2,5 m i dalej od rzeki łagodnie wraca do poziomu łąki. Przy brodach i wodospadach skarp, łach i wysp nie ma.
+
+**Po drodze:**
+- Pierwsza wersja skarpy robiła uskoki do 6,8 m daleko od wody: test „bez pionowych ścian” nie przechodził na 2 mapach.
+- Przyczyna: skarpa zmieniała kształt całej doliny zależnie od najbliższego punktu rzeki, a ten przeskakuje między pętlami meandrów.
+- Teraz kształt doliny zostaje jak był, a skarpa jest dodawana do terenu tylko przy brzegu.
+
+**Sprawdzone:**
+- 30 map przechodzi sprawdzenie grywalności.
+- Żwiru jest 1–7 tys. m² na mapę, wysp 0–2 na mapę (40–190 m²). Na mapie 4 przy wyspie zostaje ok. 0,4 m wody, na wyspie rosną 4 drzewa, w wodzie nie stoi żadne drzewo.
+- Największy uskok na lądzie wzrósł najwyżej o ok. 0,3 m względem poprzedniej wersji.
+- 26 testów przechodzi.
+
+**Zauważone, nie ruszane:** na mapie 6 w okolicy (915, 889) jest uskok 5,9 m na łące daleko od wody. Był już przed tym etapem.

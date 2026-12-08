@@ -21,7 +21,8 @@ namespace Osada.Simulation.Map
         Scree,         // piarg
         Rock,          // skała (urwiska w górach)
         Snow,          // śnieg na szczytach
-        RiverBed       // dno rzeki
+        RiverBed,      // dno rzeki
+        Gravel         // żwirowa łacha na zakolu rzeki (sucha)
     }
 
     public static class Ground

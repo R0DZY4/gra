@@ -345,6 +345,10 @@ namespace Osada.View
                     }
                     material = Weights(0, 0, 0, 1);
                     return Color.Lerp(new Color32(170, 160, 126, 255), new Color32(146, 138, 112, 255), fine);
+                case GroundKind.Gravel:
+                    // Łacha: jasny żwir i piasek, jak dno na płyciźnie, tylko suchy (trochę jaśniejszy).
+                    material = Weights(0, 0, 0, 1);
+                    return Color.Lerp(new Color32(186, 176, 146, 255), new Color32(160, 152, 128, 255), fine);
                 case GroundKind.Snow:
                 case GroundKind.Rock:
                 case GroundKind.Scree when type == TerrainType.Mountain || type == TerrainType.Peak:
