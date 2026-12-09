@@ -359,8 +359,26 @@ namespace Osada.Simulation.Map
                 if (r.NextFloat() < 0.6f)
                     for (int attempt = 0; attempt < 200 && !placed; attempt++)
                         placed = TryLake(map, r);
-                for (int attempt = 0; attempt < 150 && !placed; attempt++)
+                // Próby jeziora osobnego sprawdzamy po kilkanaście naraz (tylko czytają mapę). Każda zaczyna od
+                // stanu losowania, jaki miałaby po kolei, więc wychodzi to samo jezioro co przy próbach jedna po drugiej.
+                for (int attempt = 0; attempt < BasinAttempts && !placed;)
+                {
+                    int batch = Math.Min(BasinBatch, BasinAttempts - attempt);
+                    uint start = r.State;
+                    var fits = new bool[batch];
+                    System.Threading.Tasks.Parallel.For(0, batch, j =>
+                        fits[j] = TryBasinLake(map, new MapRandom(MapRandom.Advance(start, j * BasinDraws)), check: true));
+                    int first = Array.IndexOf(fits, true);
+                    if (first < 0)
+                    {
+                        r.State = MapRandom.Advance(start, batch * BasinDraws);
+                        attempt += batch;
+                        continue;
+                    }
+                    r.State = MapRandom.Advance(start, first * BasinDraws);
                     placed = TryBasinLake(map, r);
+                    attempt += first + 1;
+                }
             }
         }
 
@@ -492,6 +510,13 @@ namespace Osada.Simulation.Map
             for (int x = x0; x <= x1; x += 3)
             {
                 int i = MapData.Index(x, z);
+                // Kształt (drogi szum) liczymy tylko tam, gdzie komórka mogłaby odrzucić jezioro; zwykła łąka
+                // na wysokości bliskiej lustra przechodzi każde sprawdzenie niezależnie od kształtu.
+                float dh = map.Heights[i] - surface;
+                var tt = map.Types[i];
+                if (map.Wetland[i] == WetlandKind.None && tt != TerrainType.Mountain && tt != TerrainType.Peak
+                    && map.WaterDepth[i] <= 0 && dh <= 14f && dh >= -ShoreSlack)
+                    continue;
                 float q = LakeShape(center, radius, x + 0.5f, z + 0.5f, s);
                 if (q > 1 + bank / radius)
                     continue;
@@ -600,7 +625,11 @@ namespace Osada.Simulation.Map
         const float BasinRiverGap = 60f;   // m: tyle co najmniej od rzeki (inaczej to jezioro przy rzece)
         const float BasinMaxCut = 7f;      // m: o tyle najwyżej teren w misie jeziora leży nad lustrem
 
-        static bool TryBasinLake(MapData map, MapRandom r)
+        const int BasinAttempts = 150, BasinBatch = 16;
+        const int BasinDraws = 8; // tyle losowań robi każda próba przed pierwszym sprawdzeniem (wszystkie na początku)
+
+        // check: tylko sprawdza, czy jezioro by się zmieściło (nic nie zmienia na mapie).
+        static bool TryBasinLake(MapData map, MapRandom r, bool check = false)
         {
             int s = map.NoiseSeed;
             float radius = r.Range(60f, 170f);
@@ -650,26 +679,37 @@ namespace Osada.Simulation.Map
 
             int x0 = Cell(center.X - reach - BasinRiverGap), x1 = Cell(center.X + reach + BasinRiverGap);
             int z0 = Cell(center.Y - reach - BasinRiverGap), z1 = Cell(center.Y + reach + BasinRiverGap);
-            // Lustro: najniższy ląd tuż za brzegiem (pas ok. 8 m).
+            // Najpierw szybkie odrzucenie (większość prób odpada): kształt liczymy tylko w komórkach, które by
+            // przeszkadzały (rzeka, mokradło, góry, skała). Wynik jest taki sam jak przy liczeniu wszędzie.
+            int cols = (x1 - x0) / 2 + 1, rows = (z1 - z0) / 2 + 1;
+            for (int z = z0; z <= z1; z += 2)
+            for (int x = x0; x <= x1; x += 2)
+            {
+                int i = MapData.Index(x, z);
+                bool river = map.WaterDepth[i] > 0;
+                var t = map.Types[i];
+                var g = map.Ground[i];
+                bool bad = map.Wetland[i] != WetlandKind.None || map.StillWater[i] > 0
+                           || t == TerrainType.Mountain || t == TerrainType.Peak
+                           || g == GroundKind.Rock || g == GroundKind.Scree || g == GroundKind.Snow;
+                if (!river && !bad)
+                    continue;
+                float outside = (Shape(x + 0.5f, z + 0.5f) - 1) * b;
+                if (river && outside < bank + BasinRiverGap)
+                    return false; // za blisko rzeki
+                if (bad && outside <= bank)
+                    return false;
+            }
+            // Lustro: najniższy ląd tuż za brzegiem (pas ok. 8 m). Kształt zapamiętujemy do następnego sprawdzenia.
+            var shape = new float[cols * rows];
             float surface = float.MaxValue;
             for (int z = z0; z <= z1; z += 2)
             for (int x = x0; x <= x1; x += 2)
             {
                 int i = MapData.Index(x, z);
                 float q = Shape(x + 0.5f, z + 0.5f);
+                shape[(z - z0) / 2 * cols + (x - x0) / 2] = q;
                 float outside = (q - 1) * b;
-                if (map.WaterDepth[i] > 0 && outside < bank + BasinRiverGap)
-                    return false; // za blisko rzeki
-                if (outside > bank)
-                    continue;
-                if (map.Wetland[i] != WetlandKind.None || map.StillWater[i] > 0)
-                    return false;
-                var t = map.Types[i];
-                if (t == TerrainType.Mountain || t == TerrainType.Peak)
-                    return false;
-                var g = map.Ground[i];
-                if (g == GroundKind.Rock || g == GroundKind.Scree || g == GroundKind.Snow)
-                    return false;
                 if (outside > 0 && outside <= 8f)
                     surface = MathF.Min(surface, map.Heights[i]);
             }
@@ -681,7 +721,7 @@ namespace Osada.Simulation.Map
             for (int x = x0; x <= x1; x += 2)
             {
                 int i = MapData.Index(x, z);
-                float q = Shape(x + 0.5f, z + 0.5f);
+                float q = shape[(z - z0) / 2 * cols + (x - x0) / 2];
                 float outside = (q - 1) * b;
                 if (outside > bank)
                     continue;
@@ -690,6 +730,8 @@ namespace Osada.Simulation.Map
                 if (outside <= 0 && map.Heights[i] - surface > BasinMaxCut)
                     return false;
             }
+            if (check)
+                return true;
 
             float maxDepth = r.Range(1.5f, 3.5f);
             bool inForest = NearForest(map, center.X, center.Y, radius);

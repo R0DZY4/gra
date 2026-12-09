@@ -842,3 +842,55 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 - Drzewa (mapa 977): na skraju lasu średnio 0,79, w gęstym lesie 0,91 (do 1,2), ponad 20 m nad progiem wzgórz 0,59 i niższe o 20%.
 - 46 testów przechodzi (dotnet, poza Unity).
 - Unity było wyłączone, więc barwy rzeki przy bagnie, pochylenia drzew i nowych gór nie widziałem jeszcze w grze.
+
+## 2026-12-09 · Nierówne brzegi rzek, szybsze generowanie mapy
+
+**Prośba gracza:** rzeka miała fragmenty idealnie równe, a generowanie mapy ma być szybsze.
+
+**Przyczyna równych fragmentów:**
+- Szerokość koryta zmieniała się tylko wzdłuż biegu i to łagodnie (co ponad 100 m).
+- Oba brzegi były zawsze tak samo daleko od osi.
+- Na krótszym odcinku brzegi wychodziły więc jako dwie równoległe, gładkie linie.
+
+**Co zrobiłem:**
+- Każdy brzeg osobno ma płytkie zatoczki i cyple (co ok. 10–30 m, do ok. 1/5 szerokości rzeki).
+- Zmiana działa tylko przy korycie, więc dolina dalej od rzeki zostaje bez zmian.
+
+**Przyspieszenie:** każdą zmianę sprawdzałem odciskiem 20 map i okolicy za mapą. Mapy wychodzą dokładnie takie same jak przed przyspieszeniem, to samo ziarno daje tę samą mapę.
+- Jeziora osobne:
+  - próba najpierw szybko sprawdza, czy w pobliżu nie ma rzeki, gór albo mokradła, a kształt jeziora liczy dopiero potem;
+  - kolejne próby są sprawdzane po kilkanaście naraz, na wielu rdzeniach.
+- Jezioro przy rzece: kształt liczony tylko tam, gdzie komórka mogłaby jezioro odrzucić.
+- Rzeźba stoku, falowanie brzegu i granica skał: szum liczony tylko tam, gdzie może coś zmienić.
+- Rodzaj terenu liczony na wielu rdzeniach.
+- Rzeki:
+  - brody, wodospady, podmyty brzeg i ujście liczone tylko w korycie, a nie w całej szerokiej dolinie;
+  - dane rzeki w tablicach zamiast list.
+- Ogranicznik ostrych zakrętów sprawdza na nowo tylko punkty, które się ruszyły.
+- Rzeki okolicy za mapą (kilka kilometrów każda) liczone naraz.
+- Szum bez jawnego konstruktora statycznego i bez funkcji lokalnej (w Mono, którego używa Unity, to było drogie).
+- Erozja bez wywołań z `out` w najgorętszej pętli.
+
+**Wynik (mapa 977):**
+
+| Gdzie | Przed | Po |
+|---|---|---|
+| .NET, mapa + okolica (średnio z 5 map) | ok. 3,4 s | ok. 2,4 s |
+| Edytor Unity, samo generowanie mapy | ok. 11,2 s | ok. 9,3 s |
+
+- Cała nowa gra w edytorze, z budową widoku, trwa nadal ok. 16–18 s.
+- W edytorze Unity ten sam kod jest ok. 4–5 razy wolniejszy niż w .NET, bo Unity używa Mono.
+- Najwięcej czasu w edytorze zajmują teraz:
+  - rzeźbienie dolin rzek, ok. 2,5–3 s;
+  - erozja, ok. 1,9 s;
+  - wysokości terenu, ok. 1,1 s;
+  - budowa widoku (ok. 3 s) i okolicy za mapą (ok. 3,5 s).
+- Dalsze duże przyspieszenie wymaga większej zmiany:
+  - liczenie mapy w tle, z ekranem ładowania;
+  - przeniesienie najcięższych pętli na Burst (Unity Jobs);
+  - albo budowa gry z IL2CPP zamiast Mono.
+
+**Sprawdzone:**
+- 46 testów przechodzi.
+- Skan 100 map: wszystkie przechodzą sprawdzenie grywalności, zero zawrotek, 46 jezior (15 przy rzece, 31 osobno), bagno na 50 mapach.
+- Zrzut z gry (mapa 977): brzegi rzeki mają zatoczki i cyple zamiast dwóch równych linii.

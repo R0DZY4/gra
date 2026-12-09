@@ -30,7 +30,7 @@ namespace Osada.Simulation.Map
 
         public static float Value(float x, float y, int s)
         {
-            int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
+            int ix = FloorToInt(x), iy = FloorToInt(y);
             float fx = x - ix, fy = y - iy;
             float u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
             float a = Hash01(ix, iy, s), b = Hash01(ix + 1, iy, s);
@@ -66,31 +66,44 @@ namespace Osada.Simulation.Map
 
         // Szum gradientowy (jak Perlina), ok. -1..1. W przeciwieństwie do Value jego poziomice nie układają się wzdłuż
         // osi siatki, więc grzbiety z niego nie są prostymi liniami ani prostokątami.
-        static readonly float[] GradX = new float[64], GradY = new float[64];
+        // Tablice wypełniane inicjatorem pól, a nie jawnym konstruktorem statycznym: przy jawnym konstruktorze
+        // Mono (Unity) przed każdym wywołaniem funkcji szumu sprawdza, czy klasa jest już zainicjowana,
+        // a szum liczymy dziesiątki milionów razy na mapę.
+        static readonly float[] GradX = Directions(cos: true), GradY = Directions(cos: false);
 
-        static Noise()
+        static float[] Directions(bool cos)
         {
+            var d = new float[64];
             for (int k = 0; k < 64; k++)
             {
                 float a = (k + 0.5f) / 64 * MathF.PI * 2;
-                GradX[k] = MathF.Cos(a);
-                GradY[k] = MathF.Sin(a);
+                d[k] = cos ? MathF.Cos(a) : MathF.Sin(a);
             }
+            return d;
+        }
+
+        // To samo co (int)MathF.Floor(v) dla zwykłych liczb, bez wywołania funkcji (w Mono to dużo szybsze).
+        static int FloorToInt(float v)
+        {
+            int i = (int)v;
+            return v < i ? i - 1 : i;
         }
 
         public static float Gradient(float x, float y, int s)
         {
-            int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
+            int ix = FloorToInt(x), iy = FloorToInt(y);
             float fx = x - ix, fy = y - iy;
-            float Corner(int cx, int cy)
-            {
-                uint h = Hash(ix + cx, iy + cy, s) & 63;
-                return GradX[h] * (fx - cx) + GradY[h] * (fy - cy);
-            }
+            float fx1 = fx - 1, fy1 = fy - 1;
+            var gx = GradX;
+            var gy = GradY;
+            uint h00 = Hash(ix, iy, s) & 63, h10 = Hash(ix + 1, iy, s) & 63;
+            uint h01 = Hash(ix, iy + 1, s) & 63, h11 = Hash(ix + 1, iy + 1, s) & 63;
             float u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-            float a = Corner(0, 0), b = Corner(1, 0), c = Corner(0, 1), d = Corner(1, 1);
+            float a = gx[h00] * fx + gy[h00] * fy, b = gx[h10] * fx1 + gy[h10] * fy;
+            float c = gx[h01] * fx + gy[h01] * fy1, d = gx[h11] * fx1 + gy[h11] * fy1;
             float g = a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-            return Math.Clamp(g * GradientGain, -1f, 1f);
+            g *= GradientGain;
+            return g < -1f ? -1f : g > 1f ? 1f : g;
         }
 
         // Wzmocnienie, przy którym grzbiety z szumu gradientowego są mniej więcej tak samo częste jak dawniej

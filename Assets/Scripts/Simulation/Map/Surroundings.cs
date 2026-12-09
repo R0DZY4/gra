@@ -139,6 +139,10 @@ namespace Osada.Simulation.Map
                 });
             }
 
+            // Każda rzeka okolicy to długa łamana (kilka tysięcy punktów) liczona niezależnie od pozostałych:
+            // liczymy je naraz (losowania robimy wcześniej, po kolei, więc wynik jest ten sam co po jednej).
+            var jobs = new List<Func<RiverLine>>();
+
             // Rzeki z mapy płyną dalej, wijąc się (dopływy tylko od strony źródła). Wyżej w biegu lustro jest wyżej,
             // niżej spada dalej, ale łagodniej (rzeka wypływa na równiny).
             float baseLevel = map.WaterLevel;
@@ -146,35 +150,39 @@ namespace Osada.Simulation.Map
             {
                 var src = map.Rivers[k];
                 var rr = map.Recipe.Rivers[k];
-                var pts = new List<Vec2>();
-                var widths = new List<float>();
-                var levels = new List<float>();
-                var before = Continue(src.Points[0], src.Points[0] - src.Points[Math.Min(DirPoints, src.Points.Count - 1)], src.HalfWidths[0], rr.Sinuosity,
-                    s + 300 + k * 11);
-                for (int i = before.Count - 1; i > 0; i--)
+                int kk = k;
+                jobs.Add(() =>
                 {
-                    float dist = i * RiverShape.Step;
-                    pts.Add(before[i]);
-                    widths.Add(src.HalfWidths[0] * MathF.Max(0.6f, 1 - dist / 8000f));
-                    levels.Add(src.Levels[0] + MathF.Min(UpstreamRise, dist * ContinuationSlope));
-                }
-                pts.AddRange(src.Points);
-                widths.AddRange(src.HalfWidths);
-                levels.AddRange(src.Levels);
-                if (!src.JoinsMainRiver)
-                {
-                    int last = src.Points.Count - 1;
-                    var after = Continue(src.Points[last], src.Points[last] - src.Points[Math.Max(last - DirPoints, 0)], src.HalfWidths[last],
-                        rr.Sinuosity, s + 400 + k * 11);
-                    for (int i = 1; i < after.Count; i++)
+                    var pts = new List<Vec2>();
+                    var widths = new List<float>();
+                    var levels = new List<float>();
+                    var before = Continue(src.Points[0], src.Points[0] - src.Points[Math.Min(DirPoints, src.Points.Count - 1)], src.HalfWidths[0], rr.Sinuosity,
+                        s + 300 + kk * 11);
+                    for (int i = before.Count - 1; i > 0; i--)
                     {
                         float dist = i * RiverShape.Step;
-                        pts.Add(after[i]);
-                        widths.Add(src.HalfWidths[last] * MathF.Min(1.3f, 1 + dist / 10000f));
-                        levels.Add(MathF.Max(baseLevel - DownstreamDrop, src.Levels[last] - dist * ContinuationSlope));
+                        pts.Add(before[i]);
+                        widths.Add(src.HalfWidths[0] * MathF.Max(0.6f, 1 - dist / 8000f));
+                        levels.Add(src.Levels[0] + MathF.Min(UpstreamRise, dist * ContinuationSlope));
                     }
-                }
-                w.Rivers.Add(new RiverLine(pts, widths.ToArray(), levels.ToArray()));
+                    pts.AddRange(src.Points);
+                    widths.AddRange(src.HalfWidths);
+                    levels.AddRange(src.Levels);
+                    if (!src.JoinsMainRiver)
+                    {
+                        int last = src.Points.Count - 1;
+                        var after = Continue(src.Points[last], src.Points[last] - src.Points[Math.Max(last - DirPoints, 0)], src.HalfWidths[last],
+                            rr.Sinuosity, s + 400 + kk * 11);
+                        for (int i = 1; i < after.Count; i++)
+                        {
+                            float dist = i * RiverShape.Step;
+                            pts.Add(after[i]);
+                            widths.Add(src.HalfWidths[last] * MathF.Min(1.3f, 1 + dist / 10000f));
+                            levels.Add(MathF.Max(baseLevel - DownstreamDrop, src.Levels[last] - dist * ContinuationSlope));
+                        }
+                    }
+                    return new RiverLine(pts, widths.ToArray(), levels.ToArray());
+                });
             }
 
             // 1–3 dodatkowe rzeki, które płyną obok mapy.
@@ -189,14 +197,22 @@ namespace Osada.Simulation.Map
                 var mid = center + normal * offset;
                 var start = mid - dir * RiverExtension;
                 float half = r.Range(6f, 11f);
-                var valley = Meander(start, dir, s + 500 + k * 13, RiverExtension * 2, startStraight: false);
-                var line = RiverShape.Meanders(valley, half, r.Range(0.7f, 1.3f), s + 600 + k * 13, 0, 0);
-                var widths = new float[line.Count];
-                var levels = new float[line.Count];
-                Array.Fill(widths, half);
-                Array.Fill(levels, baseLevel);
-                w.Rivers.Add(new RiverLine(line, widths, levels));
+                float sinuosity = r.Range(0.7f, 1.3f);
+                int kk = k;
+                jobs.Add(() =>
+                {
+                    var valley = Meander(start, dir, s + 500 + kk * 13, RiverExtension * 2, startStraight: false);
+                    var line = RiverShape.Meanders(valley, half, sinuosity, s + 600 + kk * 13, 0, 0);
+                    var widths = new float[line.Count];
+                    var levels = new float[line.Count];
+                    Array.Fill(widths, half);
+                    Array.Fill(levels, baseLevel);
+                    return new RiverLine(line, widths, levels);
+                });
             }
+            var lines = new RiverLine[jobs.Count];
+            System.Threading.Tasks.Parallel.For(0, jobs.Count, j => lines[j] = jobs[j]());
+            w.Rivers.AddRange(lines);
             return w;
         }
 

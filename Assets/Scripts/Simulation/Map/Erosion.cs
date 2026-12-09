@@ -90,7 +90,12 @@ namespace Osada.Simulation.Map
             {
                 int cx = (int)px, cz = (int)pz;
                 float ox = px - cx, oz = pz - cz;
-                float height = HeightAndGradient(g, n, px, pz, out float gx, out float gz);
+                // Jak HeightAndGradient, wpisane w miejscu (w Mono wywołanie z „out” w tej pętli było drogie).
+                int ci = cz * n + cx;
+                float nw = g[ci], ne = g[ci + 1], sw = g[ci + n], se = g[ci + n + 1];
+                float gx = (ne - nw) * (1 - oz) + (se - sw) * oz;
+                float gz = (sw - nw) * (1 - ox) + (se - ne) * ox;
+                float height = nw * (1 - ox) * (1 - oz) + ne * ox * (1 - oz) + sw * (1 - ox) * oz + se * ox * oz;
 
                 dirX = dirX * Inertia - gx * (1 - Inertia);
                 dirZ = dirZ * Inertia - gz * (1 - Inertia);
@@ -104,7 +109,13 @@ namespace Osada.Simulation.Map
                 if (px < 0 || pz < 0 || px >= n - 1 || pz >= n - 1)
                     break;
 
-                float newHeight = HeightAndGradient(g, n, px, pz, out _, out _);
+                float newHeight;
+                {
+                    int qx = (int)px, qz = (int)pz;
+                    float x = px - qx, z = pz - qz;
+                    int qi = qz * n + qx;
+                    newHeight = g[qi] * (1 - x) * (1 - z) + g[qi + 1] * x * (1 - z) + g[qi + n] * (1 - x) * z + g[qi + n + 1] * x * z;
+                }
                 float dh = newHeight - height;
                 float capacity = MathF.Max(-dh, MinSlope) * speed * water * Capacity;
 
@@ -125,16 +136,29 @@ namespace Osada.Simulation.Map
                     // Niżej (u podnóży, na łąkach) kropla żłobi coraz słabiej: tam teren trzyma trawa i las.
                     float hold = Noise.SmoothStep(startHeight * 0.75f, startHeight * 1.15f, height);
                     float amount = MathF.Min((capacity - sediment) * ErodeSpeed, -dh) * hold;
-                    for (int b = 0; b < brushW.Length; b++)
+                    if (cx >= Radius && cz >= Radius && cx < n - Radius && cz < n - Radius)
                     {
-                        int x = cx + brushX[b], z = cz + brushZ[b];
-                        if (x < 0 || z < 0 || x >= n || z >= n)
-                            continue;
-                        int j = z * n + x;
-                        float take = amount * brushW[b];
-                        g[j] -= take;
-                        sediment += take;
+                        // Cały pędzel w siatce: bez sprawdzania brzegów (ta sama kolejność, ten sam wynik).
+                        int i0 = cz * n + cx;
+                        for (int b = 0; b < brushW.Length; b++)
+                        {
+                            int j = i0 + brushZ[b] * n + brushX[b];
+                            float take = amount * brushW[b];
+                            g[j] -= take;
+                            sediment += take;
+                        }
                     }
+                    else
+                        for (int b = 0; b < brushW.Length; b++)
+                        {
+                            int x = cx + brushX[b], z = cz + brushZ[b];
+                            if (x < 0 || z < 0 || x >= n || z >= n)
+                                continue;
+                            int j = z * n + x;
+                            float take = amount * brushW[b];
+                            g[j] -= take;
+                            sediment += take;
+                        }
                 }
                 speed = MathF.Sqrt(MathF.Max(0, speed * speed - dh * Gravity));
                 water *= 1 - Evaporate;

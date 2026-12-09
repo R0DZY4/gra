@@ -96,35 +96,66 @@ namespace Osada.Simulation.Map
             var pts = Resample(points);
             float maxCurv = 1f / minRadius;
             int[] scales = { 1, 2, 4, 8 };
+            // Wynik sprawdzenia każdego punktu w każdej skali pamiętamy. Między przepróbkowaniami przesuwają się
+            // tylko wygładzane punkty, więc sprawdzamy na nowo tylko punkty, których trójka (i−k, i, i+k) się ruszyła;
+            // po przepróbkowaniu (ruszają się wszystkie) sprawdzamy całość. Wynik jak przy sprawdzaniu wszystkiego
+            // za każdym razem, tylko wielokrotnie szybciej (rzeki za mapą mają po kilka tysięcy punktów).
+            var tooSharp = new bool[scales.Length][];
+            bool[] moved = null;
             for (int iter = 0; iter < 1500; iter++)
             {
                 int n = pts.Count;
+                for (int si = 0; si < scales.Length; si++)
+                {
+                    int k = scales[si];
+                    if (moved == null)
+                        tooSharp[si] = new bool[n];
+                    for (int i = k; i < n - k; i++)
+                        if (moved == null || moved[i] || moved[i - k] || moved[i + k])
+                            tooSharp[si][i] = TooSharp(pts, i, k, maxCurv);
+                }
                 var active = new bool[n];
                 bool any = false;
-                foreach (int k in scales)
+                for (int si = 0; si < scales.Length; si++)
+                {
+                    int k = scales[si];
                     for (int i = k; i < n - k; i++)
                     {
-                        var d0 = pts[i] - pts[i - k];
-                        var d1 = pts[i + k] - pts[i];
-                        float turn = MathF.Abs(MathF.Atan2(d0.X * d1.Y - d0.Y * d1.X, d0.X * d1.X + d0.Y * d1.Y));
-                        float chord = 0.5f * (d0.Length + d1.Length);
-                        if (turn <= maxCurv * chord * 1.02f)
+                        if (!tooSharp[si][i])
                             continue;
                         any = true;
                         for (int j = Math.Max(0, i - k - 1); j <= Math.Min(n - 1, i + k + 1); j++)
                             active[j] = true;
                     }
+                }
                 if (!any)
                     break;
                 var next = new List<Vec2>(pts);
+                var nowMoved = new bool[n];
                 for (int i = Math.Max(1, fixedEnds); i < n - Math.Max(1, fixedEnds); i++)
                     if (active[i])
+                    {
                         next[i] = pts[i] + ((pts[i - 1] + pts[i + 1]) * 0.5f - pts[i]) * 0.5f;
+                        nowMoved[i] = true;
+                    }
                 pts = next;
+                moved = nowMoved;
                 if (iter % 8 == 7)
+                {
                     pts = Resample(pts);
+                    moved = null; // wszystkie punkty przesunięte: następne sprawdzenie od nowa
+                }
             }
             return Resample(pts);
+        }
+
+        static bool TooSharp(List<Vec2> pts, int i, int k, float maxCurv)
+        {
+            var d0 = pts[i] - pts[i - k];
+            var d1 = pts[i + k] - pts[i];
+            float turn = MathF.Abs(MathF.Atan2(d0.X * d1.Y - d0.Y * d1.X, d0.X * d1.X + d0.Y * d1.Y));
+            float chord = 0.5f * (d0.Length + d1.Length);
+            return turn > maxCurv * chord * 1.02f;
         }
 
         // Łamana z punktami co Step metrów (ostatni punkt zostaje dokładnie na końcu).

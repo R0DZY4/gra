@@ -887,18 +887,39 @@ namespace Osada.Simulation.Map
             const int block = 8;
             const float halfDiagonal = block * 0.7072f;
             int blocks = N / block;
+            // Dane rzeki w zwykłych tablicach, a odcinki z gotowym wektorem i długością: pętla niżej przechodzi
+            // przez miliony komórek, a w Mono (Unity) dostęp przez List i wywołania z „out” są dużo wolniejsze.
+            // Rachunki są te same co w SegmentDistance, więc wynik się nie zmienia.
+            var ax = new float[segments];
+            var az = new float[segments];
+            var vxs = new float[segments];
+            var vzs = new float[segments];
+            var vvs = new float[segments];
+            var lens = new float[segments];
+            for (int i = 0; i < segments; i++)
+            {
+                ax[i] = pts[i].X;
+                az[i] = pts[i].Y;
+                vxs[i] = pts[i + 1].X - pts[i].X;
+                vzs[i] = pts[i + 1].Y - pts[i].Y;
+                vvs[i] = vxs[i] * vxs[i] + vzs[i] * vzs[i];
+                lens[i] = MathF.Sqrt(vvs[i]);
+            }
+            var levels = path.Levels.ToArray();
+            var halves = path.HalfWidths.ToArray();
+            var fallAt = path.FallIndices.ToArray();
+            var fallHeight = path.FallHeights.ToArray();
             Parallel.For(0, blocks, bz =>
             {
-                var candidates = new List<int>();
-                var nearDist = new List<float>();
-                var cellDist = new List<float>();
-                var cellT = new List<float>();
+                var candidates = new int[64];
+                var nearDist = new float[64];
+                var cellDist = new float[64];
+                var cellT = new float[64];
                 for (int bx = 0; bx < blocks; bx++)
                 {
                     float cx = bx * block + block * 0.5f, cz = bz * block + block * 0.5f;
                     float best = float.MaxValue;
-                    candidates.Clear();
-                    nearDist.Clear();
+                    int count = 0;
                     for (int c = 0; c < chunks; c++)
                     {
                         var bb = box[c];
@@ -910,18 +931,28 @@ namespace Osada.Simulation.Map
                             float d = SegmentDistance(pts[i], pts[i + 1], cx, cz, out _, out _);
                             if (d > reach + halfDiagonal)
                                 continue;
-                            candidates.Add(i);
-                            nearDist.Add(d);
+                            if (count == candidates.Length)
+                            {
+                                Array.Resize(ref candidates, count * 2);
+                                Array.Resize(ref nearDist, count * 2);
+                                Array.Resize(ref cellDist, count * 2);
+                                Array.Resize(ref cellT, count * 2);
+                            }
+                            candidates[count] = i;
+                            nearDist[count] = d;
+                            count++;
                             best = MathF.Min(best, d);
                         }
                     }
-                    if (candidates.Count == 0)
+                    if (count == 0)
                         continue;
                     // Odcinek dalej od środka kratki niż najbliższy + przekątna (+ pas uśredniania doliny) nie może
                     // mieć znaczenia dla żadnej komórki.
-                    for (int k = candidates.Count - 1; k >= 0; k--)
-                        if (nearDist[k] > best + 2 * halfDiagonal + ValleyBlendMeters)
-                            candidates.RemoveAt(k);
+                    int kept = 0;
+                    for (int k = 0; k < count; k++)
+                        if (!(nearDist[k] > best + 2 * halfDiagonal + ValleyBlendMeters))
+                            candidates[kept++] = candidates[k];
+                    count = kept;
 
                     for (int z = bz * block; z < bz * block + block; z++)
                     for (int x = bx * block; x < bx * block + block; x++)
@@ -929,18 +960,21 @@ namespace Osada.Simulation.Map
                         float px = x + 0.5f, pz = z + 0.5f;
                         float d = float.MaxValue, seg = 0, side = 0, bestT = 0.5f;
                         int bestI = 0;
-                        cellDist.Clear();
-                        cellT.Clear();
-                        foreach (int i in candidates)
+                        for (int k = 0; k < count; k++)
                         {
-                            float di = SegmentDistance(pts[i], pts[i + 1], px, pz, out float t, out float si);
-                            cellDist.Add(di);
-                            cellT.Add(t);
+                            // Jak SegmentDistance: odległość od odcinka, położenie na nim i strona.
+                            int i = candidates[k];
+                            float vx = vxs[i], vz = vzs[i], vv = vvs[i];
+                            float t = vv > 0 ? Clamp01(((px - ax[i]) * vx + (pz - az[i]) * vz) / vv) : 0;
+                            float dx = px - (ax[i] + vx * t), dz = pz - (az[i] + vz * t);
+                            float di = MathF.Sqrt(dx * dx + dz * dz);
+                            cellDist[k] = di;
+                            cellT[k] = t;
                             if (di < d)
                             {
                                 d = di;
                                 seg = i + t;
-                                side = si;
+                                side = vv > 0 ? (vx * dz - vz * dx) / lens[i] : 0;
                                 bestI = i;
                                 bestT = t;
                             }
@@ -952,7 +986,7 @@ namespace Osada.Simulation.Map
                         // najbliższego odcinka przeskakiwały tam, gdzie dwie pętle rzeki są tak samo daleko,
                         // i na zboczu wyrastał prosty uskok wysoki na kilka metrów.
                         float wsum = 0, valleyLevel = 0, valleyHalf = 0;
-                        for (int k = 0; k < candidates.Count; k++)
+                        for (int k = 0; k < count; k++)
                         {
                             float w = Noise.SmoothStep(ValleyBlendMeters, 0, cellDist[k] - d);
                             if (w <= 0)
@@ -961,11 +995,11 @@ namespace Osada.Simulation.Map
                             float t = cellT[k];
                             wsum += w;
                             // Lustro bez progów wodospadów (próg dokłada potem płynnie FallUpstream w CarveCell).
-                            float level = path.Levels[i] + (path.Levels[i + 1] - path.Levels[i]) * t;
-                            for (int f = 0; f < path.FallIndices.Count; f++)
-                                level -= path.FallHeights[f] * Clamp01((path.FallIndices[f] - (i + t)) / FallRamp);
+                            float level = levels[i] + (levels[i + 1] - levels[i]) * t;
+                            for (int f = 0; f < fallAt.Length; f++)
+                                level -= fallHeight[f] * Clamp01((fallAt[f] - (i + t)) / FallRamp);
                             valleyLevel += w * level;
-                            valleyHalf += w * (path.HalfWidths[i] + (path.HalfWidths[i + 1] - path.HalfWidths[i]) * t);
+                            valleyHalf += w * (halves[i] + (halves[i + 1] - halves[i]) * t);
                         }
                         valleyLevel /= wsum;
                         valleyHalf /= wsum;
@@ -988,6 +1022,7 @@ namespace Osada.Simulation.Map
 
         const float ValleyBlendMeters = 40f; // [propozycja Claude] pas, na którym dolina uśrednia sąsiednie odcinki rzeki
         const float FloorBlendMeters = 30f;  // [propozycja Claude] jak szybko maleje waga rzeki przy łączeniu dna dolin
+        const float BankWobble = 0.3f;       // [propozycja Claude] jak mocno faluje linia brzegu (część półszerokości)
 
         // Odległość punktu od odcinka a–b, położenie najbliższego punktu na odcinku (0..1)
         // i odległość ze znakiem w poprzek (dodatnia po lewej stronie, patrząc od a do b).
@@ -1033,6 +1068,19 @@ namespace Osada.Simulation.Map
             float bt = fi / segments;
             float halfWidth = path.HalfWidths[si] + (path.HalfWidths[si + 1] - path.HalfWidths[si]) * ft;
             float levelN = (path.Levels[si] + (path.Levels[si + 1] - path.Levels[si]) * ft) / HeightScale;
+            // [decyzja gracza] Brzeg nie jest równą linią: każdy brzeg osobno ma płytkie zatoczki i cyple
+            // (co ok. 10–30 m, do ok. 1/5 szerokości). Przesuwamy odległość od osi tylko przy korycie, dalej od
+            // rzeki zmiana zanika, więc dolina zostaje bez zmian. [liczby: propozycja Claude]
+            if (d < 2.5f * halfWidth) // dalej zmiana i tak wynosi zero (szumu nie liczymy)
+            {
+                float n = (Noise.Fbm((x + 0.5f) / 28f, (z + 0.5f) / 28f, s + 75, 3) - 0.5f) * 2f
+                        + (Noise.Fbm((x + 0.5f) / 9f, (z + 0.5f) / 9f, s + 76, 2) - 0.5f) * 0.6f;
+                float near = 1 - Noise.SmoothStep(1.2f * halfWidth, 2.5f * halfWidth, d);
+                float shifted = MathF.Max(0, d - BankWobble * n * halfWidth * near);
+                if (d > 1e-4f)
+                    sideOffset *= shifted / d;
+                d = shifted;
+            }
             // Charakter brzegu liczymy w samym punkcie terenu (szum zmienia się powoli, więc przekrój doliny
             // i tak jest prawie jednolity). Brany z najbliższego punktu rzeki przeskakiwał między pętlami meandrów
             // i robił pionowe ściany.
@@ -1041,6 +1089,32 @@ namespace Osada.Simulation.Map
             // Przy wodospadzie próg jest ostry tylko w korycie. Poziom doliny wokół liczymy z położenia względem
             // linii progu (FallUpstream), a nie z najbliższego punktu rzeki: najbliższy punkt przeskakuje między
             // pętlami rzeki nad i pod progiem i robiłby ściany.
+            // valleyLevel jest już bez progów wodospadów: dokładamy je płynnie z położenia względem linii progu.
+            float landLevelN = valleyLevel / HeightScale;
+            for (int f = 0; f < path.FallIndices.Count; f++)
+                landLevelN += path.FallHeights[f] * FallUpstream(path, f, x + 0.5f, z + 0.5f) / HeightScale;
+
+            float floor = d < halfWidth
+                ? ShapeValley(gentle, d, halfWidth, levelN, ref h[idx])
+                : ShapeValley(gentle, d, valleyHalfWidth, landLevelN, ref h[idx],
+                              // Rzeźba działa dopiero przy stoku ponad 8 m nad doliną: niżej szumu nie liczymy.
+                              MathF.Max(0, h[idx] - landLevelN) * HeightScale > 8f ? ValleyRelief(s, x + 0.5f, z + 0.5f) : 1f);
+            // Najniższa wysokość lądu: średnia z rzek ważona odległością (bliższa rzeka liczy się dużo bardziej).
+            // Brana z samej najbliższej rzeki przeskakiwała tam, gdzie dwie rzeki o różnym lustrze są tak samo
+            // daleko, i między nimi stała prosta ściana (do ok. 10 m). Floor/FloorDist to tu suma i suma wag.
+            float weight = MathF.Exp(-d / FloorBlendMeters);
+            if (cells.FloorDist[idx] == float.MaxValue)
+            {
+                cells.FloorDist[idx] = 0;
+                cells.Floor[idx] = 0;
+            }
+            cells.FloorDist[idx] += weight;
+            cells.Floor[idx] += weight * floor;
+            if (d >= halfWidth)
+                return;
+
+            // Dalej już tylko koryto (komórki doliny skończyły powyżej), więc brody, wodospady, podmyty brzeg
+            // zakola i ujście liczymy dopiero tutaj.
             float bend = bends[si] + (bends[si + 1] - bends[si]) * ft;
             // Ujście dopływu (toEnd: ile metrów do końca jego biegu, za końcem ujemne). Łuk ujścia bywa ciaśniejszy
             // niż szerokość koryta: od wewnątrz najbliższy punkt rzeki przeskakuje wtedy między dwoma odcinkami,
@@ -1055,14 +1129,14 @@ namespace Osada.Simulation.Map
                 bend *= 1 - mouthZone;
             }
             float fordWeight = 0;
-            foreach (float ford in path.FordPositions)
+            for (int k0 = 0; k0 < path.FordPositions.Count; k0++)
             {
-                float k = (bt - ford) / 0.02f;
+                float k = (bt - path.FordPositions[k0]) / 0.02f;
                 fordWeight = MathF.Max(fordWeight, MathF.Exp(-k * k));
             }
             bool nearFall = false;
-            foreach (int fall in path.FallIndices)
-                if (MathF.Abs(fi - fall) * RiverShape.Step < 70f)
+            for (int f = 0; f < path.FallIndices.Count; f++)
+                if (MathF.Abs(fi - path.FallIndices[f]) * RiverShape.Step < 70f)
                     nearFall = true;
             // [decyzja gracza] Na zewnątrz ostrego zakola koryto jest strome i głębokie (rzeka podmywa brzeg),
             // a od wewnątrz łagodne. sideOffset * bend < 0 to strona zewnętrzna.
@@ -1070,31 +1144,9 @@ namespace Osada.Simulation.Map
             // od rzeki z powrotem i robił nienaturalne wały i rowy (decyzja gracza: usunąć), więc go nie ma.
             float cut = sideOffset * bend < 0 && !nearFall
                 ? Noise.SmoothStep(0.35f, 0.8f, MathF.Abs(bend)) * (1 - fordWeight) : 0;
-            // Tylko w korycie: kształt doliny poza nim zależy od samego miejsca (gentle), inaczej na granicy,
-            // gdzie najbliższy punkt rzeki przeskakuje między pętlami, wyrastały uskoki.
+            // Kształt koryta zależy od zakola; kształt doliny poza nim od samego miejsca (gentle), inaczej na
+            // granicy, gdzie najbliższy punkt rzeki przeskakuje między pętlami, wyrastały uskoki.
             float channelGentle = gentle * (1 - cut);
-
-            // valleyLevel jest już bez progów wodospadów: dokładamy je płynnie z położenia względem linii progu.
-            float landLevelN = valleyLevel / HeightScale;
-            for (int f = 0; f < path.FallIndices.Count; f++)
-                landLevelN += path.FallHeights[f] * FallUpstream(path, f, x + 0.5f, z + 0.5f) / HeightScale;
-
-            float floor = d < halfWidth
-                ? ShapeValley(gentle, d, halfWidth, levelN, ref h[idx])
-                : ShapeValley(gentle, d, valleyHalfWidth, landLevelN, ref h[idx], ValleyRelief(s, x + 0.5f, z + 0.5f));
-            // Najniższa wysokość lądu: średnia z rzek ważona odległością (bliższa rzeka liczy się dużo bardziej).
-            // Brana z samej najbliższej rzeki przeskakiwała tam, gdzie dwie rzeki o różnym lustrze są tak samo
-            // daleko, i między nimi stała prosta ściana (do ok. 10 m). Floor/FloorDist to tu suma i suma wag.
-            float weight = MathF.Exp(-d / FloorBlendMeters);
-            if (cells.FloorDist[idx] == float.MaxValue)
-            {
-                cells.FloorDist[idx] = 0;
-                cells.Floor[idx] = 0;
-            }
-            cells.FloorDist[idx] += weight;
-            cells.Floor[idx] += weight * floor;
-            if (d >= halfWidth)
-                return;
 
             float depth = (0.6f + 0.4f * Noise.Fbm(bt * 7, 3.1f, s + 11)) * (0.85f + 0.3f * bt);
             // Kocioł pod wodospadem: głębiej przez ok. 30 m poniżej progu.
@@ -1297,13 +1349,17 @@ namespace Osada.Simulation.Map
 
         static void ClassifyTerrain(TerrainType[] types, float[] h, float[] riverDepth, bool[] isRiver, int s)
         {
-            for (int i = 0; i < types.Length; i++)
+            Parallel.For(0, N, z =>
             {
-                if (isRiver[i])
-                    types[i] = riverDepth[i] > DeepWaterThreshold ? TerrainType.DeepWater : TerrainType.ShallowWater;
-                else
-                    types[i] = ClassifyLand(h[i], s, (i % N + 0.5f) / N, (i / N + 0.5f) / N);
-            }
+                for (int x = 0; x < N; x++)
+                {
+                    int i = MapData.Index(x, z);
+                    if (isRiver[i])
+                        types[i] = riverDepth[i] > DeepWaterThreshold ? TerrainType.DeepWater : TerrainType.ShallowWater;
+                    else
+                        types[i] = ClassifyLand(h[i], s, (x + 0.5f) / N, (z + 0.5f) / N);
+                }
+            });
         }
 
         // Granica skał (i śniegu) nie leży na jednej poziomicy: zmienia się z miejscem o kilka metrów (co ok. 100 m).
@@ -1311,7 +1367,9 @@ namespace Osada.Simulation.Map
         internal static TerrainType ClassifyLand(float hN, int s, float u, float v)
         {
             // +0,008 (ok. 1 m): wahania progu nie powiększają gór (na wklęsłym podnóżu niższy próg zyskuje więcej niż wyższy traci).
-            float jitter = (Noise.Fbm(u * 20f, v * 20f, s + 67, 3) - 0.5f) * 0.22f + 0.008f;
+            // Szum liczymy tylko blisko progów (wahania sięgają najwyżej ok. 0,12): dalej wynik i tak ten sam.
+            bool nearEdge = MathF.Abs(hN - MountainN) < 0.13f || MathF.Abs(hN - PeakN) < 0.13f;
+            float jitter = nearEdge ? (Noise.Fbm(u * 20f, v * 20f, s + 67, 3) - 0.5f) * 0.22f + 0.008f : 0f;
             return hN > PeakN + jitter ? TerrainType.Peak
                 : hN > MountainN + jitter ? TerrainType.Mountain
                 : hN > HillN ? TerrainType.Hill

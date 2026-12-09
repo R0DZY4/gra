@@ -23,6 +23,12 @@ namespace Osada.Simulation.Map
             }
         }
 
+        // Stan generatora: pozwala sprawdzać kilka prób naraz (każda od swojego stanu), z wynikiem jak po kolei.
+        internal uint State { get => state; set => state = value; }
+
+        // Stan po `draws` kolejnych losowaniach (każde przesuwa stan o tyle samo).
+        internal static uint Advance(uint state, int draws) => unchecked(state + (uint)draws * 0x6D2B79F5u);
+
         // Liczba z przedziału [0, 1).
         public float NextFloat() => (NextUInt() >> 8) / 16777216f;
 
