@@ -921,3 +921,57 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 - 47 testów przechodzi, w tym nowy: na mapie z bagnem są wszystkie cztery rodzaje, większość na bagnie, żaden w rzece ani w głębokiej wodzie.
 - Skan 100 map: wszystkie przechodzą sprawdzenie grywalności.
 - Zrzuty z gry (mapa 254): woda jeziora przy ujściu przechodzi płynnie w barwę rzeki; na bagnie stoją pnie i pniaki, a w oczkach leżą kłody.
+
+## 2026-12-09 · Kwiatki na łąkach i rośliny mokradeł
+
+**Prośby gracza:**
+- Kolorowe kwiatki (z listy pomysłów):
+  - widać je tylko z bliska, jak trawę, do ok. 140 m;
+  - drobne, w skupiskach;
+  - rodzaj zależy od ziemi.
+- Rośliny mokradeł według tabeli gracza: grzybienie i grążele, rzęsa wodna, pałka wodna, trzcina, kępy turzyc, paprocie, każda w swoim miejscu i głębokości.
+
+**Co zrobiłem:**
+- Kwiaty rysuje karta graficzna wokół kamery, tak jak trawę.
+  - Każdy kwiat to łodyżka i główka z płatkami.
+  - Mapa trawy niesie gęstość i rodzaj kwiatów w każdym metrze.
+  - Z daleka łąka zostaje zielona, z drobnymi plamkami do ok. 140 m.
+- Skupiska kwiatów mają trzy skale:
+  - duże obszary z kwiatami albo bez (ok. 150 m);
+  - plamy (ok. 30 m);
+  - kępki (ok. 5 m).
+- Rodzaje kwiatów według ziemi:
+
+  | Ziemia | Kwiaty |
+  |---|---|
+  | Żyzna łąka | białe rumianki i żółte mniszki, każde w swoich płatach |
+  | Mokra łąka i bagno | żółte kaczeńce, niższe |
+  | Sucha murawa | niebiesko-fioletowe dzwonki |
+  | Hala | drobne kwiaty w różnych kolorach |
+  | Wrzosowisko | niskie, fioletowe kępki wrzosu |
+  | Las, piarg, woda, skała | brak |
+
+- Rośliny mokradeł to bryły jak krzaki, liczone z mapy bez zmian w symulacji:
+
+  | Roślina | Gdzie rośnie |
+  |---|---|
+  | Trzcina | Pas z przerwami od płytkiej wody przy brzegu po mokry grunt (3–15 m) przy starorzeczach, jeziorach i oczkach bagna; w jeziorze tylko w płytkiej wodzie; brunatne wiechy |
+  | Pałka | Kępy w płytkiej wodzie tuż przy brzegu starorzeczy, stawów i oczek bagna; brązowe kolby |
+  | Grzybienie i grążele | Płaty liści z wcięciem na spokojnej, głębszej wodzie, z dala od brzegu; czasem biały lub żółty kwiat; nie na rzekach ani jeziorach |
+  | Rzęsa | Jasnozielone płaty na oczkach w olsach, przy brzegu oczek bagna i czasem w zakątkach stawów |
+  | Turzyce | Kępy na mokrym gruncie bagna, najgęściej tuż przy oczkach, trochę na skraju starorzeczy |
+  | Paprocie | Pod olchami w olsach |
+
+**Sprawdzone:**
+- 47 testów przechodzi; symulacja się nie zmieniła.
+- Zrzuty z gry (mapa 254):
+  - kwiaty na żyznej łące, hali i wrzosowisku, z daleka łąka zielona;
+  - trzcina w płytkiej zatoce jeziora;
+  - pałka i trzcina przy starorzeczu;
+  - grzybienie z kwiatami na oczkach bagna;
+  - rzęsa i paprocie w olsie.
+
+**Uwaga:**
+- Na zrzutach robionych przeze mnie (kamera przestawiana skryptem) czasem coś wisi w powietrzu.
+- Bez nowych roślin dzieje się to samo, więc to wada sposobu robienia zrzutów, nie mapy.
+- Warto spojrzeć w grze.

@@ -21,7 +21,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace Osada.View
 {
-    public sealed class VegetationView
+    public sealed partial class VegetationView
     {
         const int PerBatch = 1023;  // limit jednego wywołania rysowania wielu kopii
         const float CellSize = 64f; // m, bok kwadratu roślin

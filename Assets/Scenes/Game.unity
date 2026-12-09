@@ -393,6 +393,7 @@ MonoBehaviour:
   waterMaterial: {fileID: 2100000, guid: 602be72b13ab19e42b1fa4c7adb83574, type: 2}
   groundMaterial: {fileID: 2100000, guid: 69abcdbb2c3577a4cb7539c7808d474d, type: 2}
   grassMaterial: {fileID: 2100000, guid: 2da7d8949d1acf3478fe5c6d4753384d, type: 2}
+  flowerMaterial: {fileID: 2100000, guid: bad09f64b7f82f4418dcf2983ac4c35c, type: 2}
   cameraController: {fileID: 326026399}
 --- !u!4 &1262566473
 Transform:

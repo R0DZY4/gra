@@ -34,9 +34,10 @@ namespace Osada.View
         readonly List<Object> ownedAssets = new List<Object>();
         readonly VegetationView vegetation;
         readonly GrassView grass;
+        readonly FlowerView flowers;
 
         public MapView(MapData map, Transform parent, Material treeMaterial, Material waterMaterial, Material groundMaterial,
-                       Material grassMaterial)
+                       Material grassMaterial, Material flowerMaterial)
         {
             this.map = map;
             groundTemplate = groundMaterial;
@@ -77,7 +78,9 @@ namespace Osada.View
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
             vegetation.AddBushes(map);
             vegetation.AddRocks(map);
+            vegetation.AddWetlandPlants(map);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
+            flowers = new FlowerView(flowerMaterial, map.HeightAt, ownedAssets);
         }
 
         public bool ShowingCostOverlay { get; private set; }
@@ -95,6 +98,7 @@ namespace Osada.View
         {
             vegetation.Draw(camera);
             grass.Draw(camera);
+            flowers.Draw(camera);
         }
 
         // Trawa bierze z kart graficznej wysokość ziemi, gęstość trawy i kolor ziemi.
@@ -225,6 +229,7 @@ namespace Osada.View
                     colors[i] = GroundColor(map.Types[i], map.Ground[i], map.Forest[i], map.Heights[i], x, z, slope,
                         out materials[i]);
                     grasses[i] = Grass(map.Types[i], map.Forest[i], materials[i], x, z);
+                    grasses[i] = WithFlowers(grasses[i], map.Ground[i], map.Forest[i], map.Wetland[i], x, z);
                     if (map.StillWater[i] > 0)
                     {
                         // Dno wody stojącej: ciemny muł.
@@ -261,6 +266,53 @@ namespace Osada.View
             if (mountain || forestDensity > 0)
                 tall *= 0.4f;
             return new Color32((byte)(cover * 255), (byte)(tall * 255), 0, 0);
+        }
+
+        // Rodzaje kwiatów w mapie trawy (kanał A = rodzaj * FlowerKindStep; shader Osada/Flowers).
+        const int FlowerKindStep = 36;
+        const byte Chamomile = 1, Dandelion = 2, Marigold = 3, Bellflower = 4, Alpine = 5, Heather = 6;
+
+        // [decyzja gracza] Kwiaty: pojedyncze kwiaty między trawą, tylko blisko kamery (do ok. 140 m).
+        // [propozycja Claude, przyjęta przez gracza] Drobne, w skupiskach, niezbyt gęsto: gdzieniegdzie większa
+        // plama, gdzie indziej prawie żadnych. Rodzaj zależy od ziemi: żyzna łąka: rumianki i mniszki,
+        // mokra łąka: kaczeńce, sucha murawa: dzwonki, hala: drobne kwiaty w różnych kolorach,
+        // wrzosowisko: kępki wrzosu; w lesie, na piargu, w wodzie i na skale nic.
+        // Gęstość (kanał B) to szansa na kwiat w oczku siatki kwiatów (ok. 0,6 m); rośnie tylko tam, gdzie trawa.
+        static Color32 WithFlowers(Color32 grass, GroundKind ground, byte forest, WetlandKind wetland, int x, int z)
+        {
+            byte kind = ground switch
+            {
+                GroundKind.FertileMeadow => Chamomile,
+                GroundKind.WetMeadow => Marigold,
+                GroundKind.DryGrassland => Bellflower,
+                GroundKind.AlpineMeadow => Alpine,
+                GroundKind.Heath => Heather,
+                _ => 0
+            };
+            if (kind == 0 || forest != 0 || grass.r < 40 || (wetland != WetlandKind.None && wetland != WetlandKind.Swamp))
+                return grass;
+            // Region: na części łąk prawie nie ma kwiatów (szum co ok. 150 m).
+            float region = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.7f, Noise.Fbm(x / 150f, z / 150f, 41, 2)));
+            if (region <= 0)
+                return grass;
+            // Plamy (ok. 30 m) i drobne skupiska (ok. 5 m) w nich; poza plamami pojedyncze skupiska.
+            float patch = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.5f, 0.75f, Noise.Fbm(x / 30f, z / 30f, 42, 2)));
+            float clump = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.4f, 0.65f, Noise.Fbm(x / 5f, z / 5f, 43, 2)));
+            float density = region * clump * (0.2f + 0.8f * patch) * (grass.r / 255f);
+            // Wrzos rośnie gęstymi kępkami, reszta to pojedyncze kwiaty.
+            density *= kind == Heather ? 1f : 0.7f;
+            if (density < 0.02f)
+                return grass;
+            // Na żyznej łące płaty rumianków i mniszków, na granicy przemieszane.
+            if (kind == Chamomile)
+            {
+                float mix = Noise.Fbm(x / 45f, z / 45f, 44, 2) + (Noise.Hash(45, x, z) & 0xFF) / 255f * 0.16f - 0.08f;
+                if (mix > 0.5f)
+                    kind = Dandelion;
+            }
+            grass.b = (byte)(density * 255);
+            grass.a = (byte)(kind * FlowerKindStep);
+            return grass;
         }
 
         static void BuildBackdropMaps(MapBackdrop backdrop, out Texture2D color, out Texture2D material)
