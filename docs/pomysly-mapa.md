@@ -14,11 +14,11 @@ Oznaczenia:
 - [x] Łęg nadrzeczny (wierzby, olchy): wąski pas przy rzekach. *(Zrobiony jako wygląd.)* Na później: wiklina na kosze, a wiosną łęg może być zalewany.
 - [x] Brzozy: białe pnie na skraju lasu i na wrzosowiskach.
 - [x] Polany w środku dużych lasów.
-- [ ] **Różna wielkość drzew** (pomysł autora z 2026-12-09). Wielkość ma zależeć od miejsca, a nie tylko od losu:
+- [x] **Różna wielkość drzew** (pomysł autora z 2026-12-09). Wielkość zależy od miejsca, a nie tylko od losu:
   - w dolinach i w środku lasu rosną najwyższe, stare drzewa,
   - na skraju lasu rosną młodsze i niższe,
   - im wyżej w górach, tym drzewa niższe i bardziej karłowate.
-  Do tego lekkie różnice w pochyleniu i obrocie, żeby żadne dwa drzewa nie stały identycznie.
+  Do tego lekkie różnice w pochyleniu i obrocie, żeby żadne dwa drzewa nie stały identycznie. *(Zrobione. Doszły też wiatrołomy, czyli płaty młodych, niskich drzew w głębi lasu. Drzewa na skraju lasu pochylają się ku otwartej stronie, a wysoko w górach mocniej, z wiatrem. Samotne drzewa na łąkach zostają duże.)*
 
 ## Tereny otwarte
 
@@ -38,7 +38,7 @@ Oznaczenia:
 
 Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają się różnić wyglądem.
 
-- [x] **A. Góry wysokie, skaliste** (jak Tatry): ostre granie, nagie skały, śnieg na szczytach, piargi i kosodrzewina. *(To jedyny typ, który jest teraz w grze.)* **Autor wybrał go do gry.**
+- [x] **A. Góry wysokie, skaliste** (jak Tatry): ostre granie, nagie skały, śnieg na szczytach, piargi i kosodrzewina. *(To jedyny typ, który jest teraz w grze. 2026-12-09 jego wygląd poprawiono: grań się wije, ma szczyty, przełęcze i boczne żebra, masywy mają nieregularny zarys, nie ma już prostych grzbietów i schodków.)* **Autor wybrał go do gry.**
 - [ ] **B. Góry zaokrąglone, zalesione** (jak Beskidy): łagodne, okrągłe szczyty i długie grzbiety, prawie po sam wierzchołek porośnięte lasem iglastym, na szczytach polany i hale, prawie bez śniegu i z niewielką ilością skał. Spokojne i zielone, ale wciąż duże. **Autor wybrał go do gry: dodajemy teraz.**
 - [ ] **C. Skałki wapienne** (jak Jura Krakowsko-Częstochowska): niższe, ale charakterystyczne. Z lasu wyrastają jasne, prawie białe skalne baszty i turnie o pionowych ścianach, dużo obok siebie, z wąskimi przejściami między nimi. **Na przyszłość, decyzja autora.**
 - [ ] Różny kolor skały niezależnie od rodzaju góry: szary granit, jasny wapień, rudawy piaskowiec. *(Autor jeszcze się nie wypowiedział.)*
@@ -59,6 +59,8 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 ## Rzeki
 
 - [x] Łachy żwirowe na zakolach i wysepki z wierzbami.
+- [x] Nierówne brzegi rzek: każdy brzeg ma osobno płytkie zatoczki i cyple, bez idealnie równych odcinków. Rzeki mają też większy rozrzut szerokości.
+- [x] Rzeka płynąca obok bagna płynnie nabiera trochę jego ciemnej, zielonej barwy.
 - [x] Skarpy na zakolach. *(Zmienione: stromo i głębiej jest tylko pod wodą na zewnątrz zakola. Garb skarpy nad wodą usunięto, bo robił nienaturalne grzbiety.)*
 - [x] Naturalny bród, czyli płycizna, przez którą da się przejść. *(Brody są w każdej rzece jako mechanika.)*
 - [ ] Brody wyglądające jak prawdziwe: szersza, jaśniejsza woda, kamieniste dno, zmarszczki i piana na kamieniach.
