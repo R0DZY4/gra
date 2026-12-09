@@ -42,7 +42,6 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 
 - [x] **A. Góry wysokie, skaliste** (jak Tatry): ostre granie, nagie skały, śnieg na szczytach, piargi i kosodrzewina. *(To jedyny typ, który jest teraz w grze. 2026-12-09 jego wygląd poprawiono: grań się wije, ma szczyty, przełęcze i boczne żebra, masywy mają nieregularny zarys, nie ma już prostych grzbietów i schodków.)* **Autor wybrał go do gry.**
 - [x] **B. Góry zaokrąglone, zalesione** (jak Beskidy): łagodne, okrągłe szczyty i długie grzbiety, prawie po sam wierzchołek porośnięte lasem iglastym, na szczytach polany i hale, prawie bez śniegu i z niewielką ilością skał. Spokojne i zielone, ale wciąż duże. **Autor wybrał go do gry.** *(Zrobione. Rodzaj gór jest losowany dla całej mapy, więc wszystkie góry na mapie i w okolicy są takie same. Mniej więcej co druga mapa ma Beskidy, a co druga Tatry. Beskidy nadal są górami: nie da się po nich chodzić ani na nich budować.)*
-- [ ] **C. Skałki wapienne** (jak Jura Krakowsko-Częstochowska): niższe, ale charakterystyczne. Z lasu wyrastają jasne, prawie białe skalne baszty i turnie o pionowych ścianach, dużo obok siebie, z wąskimi przejściami między nimi. **Na przyszłość, decyzja autora.**
 - [ ] Różny kolor skały niezależnie od rodzaju góry: szary granit, jasny wapień, rudawy piaskowiec. *(Autor jeszcze się nie wypowiedział.)*
 
 ## Mokradła
