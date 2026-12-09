@@ -762,3 +762,36 @@ Czas generowania się nie zmienił (ok. 4 s). 11 testów przechodzi.
   - żadne jezioro ani oczko nie stoi wyżej niż ląd obok o więcej niż 0,65 m;
   - zostało kilka słabszych miejsc: mapa 713655 ma 31 rowków na dnie, mapa 86346 ma 35 garbów przy rzece i uskok wody 1,6 m.
 - 40 testów przechodzi.
+
+## 2026-12-09 · Rzeki bez nienaturalnych skrętów, jeziora także osobno
+
+**Prośba gracza:** rzeki robiły nienaturalne skręty:
+- ciasne zawrotki z wąskim cyplem w środku;
+- okrągłą „bańkę” przy ujściu;
+- kanciaste zakręty prawie pod kątem prostym.
+
+Jeziora mają być losowe: czasem przy rzece, czasem osobno.
+
+**Przyczyna:**
+- Koryto jest odsunięte w bok od osi doliny. Oś doliny to łamana, więc na jej załamaniach i ciaśniejszych łukach odsunięty bieg się składał w kant, a czasem w pętlę.
+- Same meandry też potrafiły skręcać bardzo ciasno (krótka fala, ostre szczyty pętli).
+- Na 60 mapach najciaśniejszy łuk miał często promień mniejszy niż szerokość rzeki: 1–23 zawrotek na mapę, do 4 pętli.
+- Jezioro powstawało tylko przy rzece i tylko w ok. 1 na 7 gier.
+
+**Co zrobiłem:**
+- Ogranicznik krzywizny: gotowe koryto wygładzamy tylko tam, gdzie skręca za ciasno. Krzywiznę sprawdzamy w kilku skalach, aż łuk ma promień co najmniej ok. 2,75 szerokości bazowej rzeki. Działa też na łuk ujścia dopływu (koniec w nurcie rzeki głównej zostaje).
+- Meandry są dłuższe (ok. 13 szerokości rzeki zamiast 11) i równiejsze, a kierunek koryta zmienia się płynnie. Pętla nie zawraca o więcej niż ok. 145°.
+- Jeziora: 0–2 na mapę. Każde z szansą 3/5 przy rzece, a w pozostałych przypadkach (albo gdy przy rzece nie ma miejsca) osobno.
+- Nowe jezioro osobne:
+  - leży w zagłębieniu terenu, co najmniej 60 m od rzeki;
+  - jest wydłużone, czasem wygięte, z zatokami;
+  - lustro jest na wysokości najniższego miejsca brzegu, więc woda nie stoi ponad lądem.
+- Olsy dostały to samo zabezpieczenie co bagna: płat wody, który stałby ponad lądem, spływa.
+- Nowe testy: rzeki bez ostrych skrętów (mapy, które je miały) i jeziora zarówno przy rzece, jak i osobno.
+
+**Sprawdzone (200 map):**
+- Zero zawrotek i pętli. Najciaśniejszy łuk ma promień ok. 1,5 szerokości koryta.
+- Krętość rzeki ok. 1,20, wcześniej 1,28. Część tamtej długości dawały same kanty.
+- 118 jezior na 93 mapach: 37 przy rzece i 81 osobno.
+- Bagno ma 101 map, wszystkie mapy przechodzą sprawdzenie grywalności. Woda stojąca nigdzie nie stoi ponad lądem o więcej niż 0,46 m.
+- Unity było wyłączone, więc kształty sprawdziłem na rzutach map z góry, a testy uruchomiłem poza Unity (dotnet): 46 testów przechodzi.

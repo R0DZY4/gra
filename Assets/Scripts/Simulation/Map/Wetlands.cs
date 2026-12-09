@@ -13,8 +13,9 @@
 // Jeziora i stawy (decyzja gracza), też tylko wygląd: woda i drzewa, nie są przeszkodą.
 //   - Jezioro w dolinie: od kilkuset metrów do ok. pół kilometra, w szerokiej, płaskiej dolinie, przytulone do rzeki
 //     (rzeka do niego wpływa). Łagodne brzegi, wokół łąka i łęg (wierzby, olchy). Woda spokojna, bez nurtu.
+//   - Jezioro osobne: w zagłębieniu terenu z dala od rzeki, ok. 120–340 m, wydłużone, czasem wygięte, z zatokami. Też łagodne brzegi i łęg albo las wokół.
 //   - Mały staw: kilkadziesiąt metrów, w zagłębieniu na łące albo w lesie. Woda spokojna i ciemna, po brzegach drzewa.
-// [propozycja Claude] W każdej grze 0–1 jezioro i 0–4 stawy, losowane niezależnie od mokradeł.
+// [propozycja Claude] W każdej grze 0–2 jeziora (losowo przy rzece albo osobno) i 0–4 stawy, niezależnie od mokradeł.
 //
 // Biom bagien (decyzja gracza): cały obszar, który jest bagnem, a nie pojedyncza plama.
 //   [propozycja Claude] 0–1 na mapę (mniej więcej w co drugiej grze), 300–600 m, wydłużony, z poszarpaną granicą,
@@ -331,13 +332,21 @@ namespace Osada.Simulation.Map
 
         // --- Jezioro i stawy ------------------------------------------------------------------------
 
+        // [decyzja gracza] Jeziora losowo: czasem przy rzece (rzeka do niego wpływa), czasem osobno,
+        // w zagłębieniu terenu z dala od rzeki. [propozycja Claude] 0–2 jeziora na mapę, każde z szansą 3/5 przy rzece;
+        // gdy przy rzece nie ma dobrego miejsca, szukamy miejsca na jezioro osobne.
         public static void BuildLakes(MapData map, MapRandom r)
         {
-            int lakes = r.Next(2);
+            int lakes = r.Next(3);
             for (int k = 0; k < lakes; k++)
-                for (int attempt = 0; attempt < 200; attempt++)
-                    if (TryLake(map, r))
-                        break;
+            {
+                bool placed = false;
+                if (r.NextFloat() < 0.6f)
+                    for (int attempt = 0; attempt < 200 && !placed; attempt++)
+                        placed = TryLake(map, r);
+                for (int attempt = 0; attempt < 150 && !placed; attempt++)
+                    placed = TryBasinLake(map, r);
+            }
         }
 
         public static void BuildPonds(MapData map, MapRandom r)
@@ -565,6 +574,147 @@ namespace Osada.Simulation.Map
                     map.Forest[i] = bankOut > 6f && trees > 0.5f ? (trees > 0.62f ? (byte)2 : (byte)1) : (byte)0;
                 }
             }
+            map.Wetlands.Add(new WetlandData { Kind = WetlandKind.Lake, X = center.X, Z = center.Y, Radius = radius });
+            return true;
+        }
+
+        // Jezioro osobne, bez rzeki: woda wypełnia zagłębienie terenu. Środek szukamy, schodząc z losowego punktu
+        // w dół zbocza do najniższego miejsca w okolicy. Lustro leży na wysokości najniższego miejsca tuż za brzegiem,
+        // a cały brzeg wokół (do ok. 1/3 promienia) jest co najmniej tak wysoki, więc woda się nie przelewa
+        // i nigdzie nie stoi ponad lądem. Wewnątrz teren najwyżej kilka metrów nad lustrem (płaska niecka, nie zbocze).
+        const float BasinRiverGap = 60f;   // m: tyle co najmniej od rzeki (inaczej to jezioro przy rzece)
+        const float BasinMaxCut = 7f;      // m: o tyle najwyżej teren w misie jeziora leży nad lustrem
+
+        static bool TryBasinLake(MapData map, MapRandom r)
+        {
+            int s = map.NoiseSeed;
+            float radius = r.Range(60f, 170f);
+            // Kształt: wydłużony w losowym kierunku, czasem lekko wygięty (jak rynna polodowcowa albo nerka),
+            // z zatokami i cyplami. Żadne dwa jeziora nie są tak samo okrągłe.
+            float aspect = r.Range(1.1f, 2.2f), turn = r.Range(0f, MathF.PI), bend = r.Range(-0.6f, 0.6f);
+            float cos = MathF.Cos(turn), sin = MathF.Sin(turn), ragged = r.Range(0.6f, 1.1f);
+            int salt = r.Next(1000);
+            float bank = radius * 0.35f;
+            // 0 w środku, 1 na brzegu (półosie a, b: powierzchnia jak koła o promieniu radius).
+            float a = radius * MathF.Sqrt(aspect), b = radius / MathF.Sqrt(aspect);
+            float reach = (a + bank) * 1.4f;
+            var center = new Vec2(r.Range(EdgeMargin, N - EdgeMargin), r.Range(EdgeMargin, N - EdgeMargin));
+            // W dół zbocza do najniższego miejsca w okolicy (krok 25 m).
+            for (int step = 0; step < 40; step++)
+            {
+                var best = center;
+                float low = map.Heights[MapData.Index(Cell(center.X), Cell(center.Y))];
+                for (int k = 0; k < 8; k++)
+                {
+                    float dir = k * MathF.PI / 4;
+                    var c = center + new Vec2(MathF.Cos(dir), MathF.Sin(dir)) * 25f;
+                    float hc = map.Heights[MapData.Index(Cell(c.X), Cell(c.Y))];
+                    if (hc < low)
+                    {
+                        low = hc;
+                        best = c;
+                    }
+                }
+                if (best.X == center.X && best.Y == center.Y)
+                    break;
+                center = best;
+            }
+            if (!Inside(center, reach + 20f))
+                return false;
+            var c0 = center;
+            float Shape(float x, float z)
+            {
+                float dx = x - c0.X, dz = z - c0.Y;
+                float u = dx * cos + dz * sin, v = -dx * sin + dz * cos;
+                v -= bend * u * u / a;
+                float d = MathF.Sqrt(u * u / (a * a) + v * v / (b * b));
+                float big = Noise.Fbm(x / 80f, z / 80f, s + 840 + salt, 2) - 0.5f;
+                float fine = Noise.Fbm(x / 25f, z / 25f, s + 841 + salt, 2) - 0.5f;
+                return d + (big * 0.7f + fine * 0.2f) * ragged;
+            }
+
+            int x0 = Cell(center.X - reach - BasinRiverGap), x1 = Cell(center.X + reach + BasinRiverGap);
+            int z0 = Cell(center.Y - reach - BasinRiverGap), z1 = Cell(center.Y + reach + BasinRiverGap);
+            // Lustro: najniższy ląd tuż za brzegiem (pas ok. 8 m).
+            float surface = float.MaxValue;
+            for (int z = z0; z <= z1; z += 2)
+            for (int x = x0; x <= x1; x += 2)
+            {
+                int i = MapData.Index(x, z);
+                float q = Shape(x + 0.5f, z + 0.5f);
+                float outside = (q - 1) * b;
+                if (map.WaterDepth[i] > 0 && outside < bank + BasinRiverGap)
+                    return false; // za blisko rzeki
+                if (outside > bank)
+                    continue;
+                if (map.Wetland[i] != WetlandKind.None || map.StillWater[i] > 0)
+                    return false;
+                var t = map.Types[i];
+                if (t == TerrainType.Mountain || t == TerrainType.Peak)
+                    return false;
+                var g = map.Ground[i];
+                if (g == GroundKind.Rock || g == GroundKind.Scree || g == GroundKind.Snow)
+                    return false;
+                if (outside > 0 && outside <= 8f)
+                    surface = MathF.Min(surface, map.Heights[i]);
+            }
+            if (surface == float.MaxValue)
+                return false;
+            surface -= 0.1f;
+            // Cały brzeg trzyma wodę, a wewnątrz nie ma wysokiego garbu.
+            for (int z = z0; z <= z1; z += 2)
+            for (int x = x0; x <= x1; x += 2)
+            {
+                int i = MapData.Index(x, z);
+                float q = Shape(x + 0.5f, z + 0.5f);
+                float outside = (q - 1) * b;
+                if (outside > bank)
+                    continue;
+                if (outside > 0 && map.Heights[i] < surface)
+                    return false;
+                if (outside <= 0 && map.Heights[i] - surface > BasinMaxCut)
+                    return false;
+            }
+
+            float maxDepth = r.Range(1.5f, 3.5f);
+            bool inForest = NearForest(map, center.X, center.Y, radius);
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int i = MapData.Index(x, z);
+                float px = x + 0.5f, pz = z + 0.5f;
+                float q = Shape(px, pz);
+                if (q <= 1)
+                {
+                    float ground = surface - 0.15f - maxDepth * (1 - q * q);
+                    map.Heights[i] = MathF.Min(map.Heights[i], ground);
+                    map.StillWater[i] = surface - map.Heights[i];
+                    map.Wetland[i] = WetlandKind.Lake;
+                    map.Types[i] = TerrainType.Meadow;
+                    map.Forest[i] = 0;
+                    map.Ground[i] = GroundKind.WetMeadow;
+                    continue;
+                }
+                float bankOut = (q - 1) * b;
+                if (bankOut > bank || map.Wetland[i] != WetlandKind.None)
+                    continue;
+                // Łagodny brzeg: teren schodzi do wody na szerokości ok. 1/3 promienia (tylko obniżamy).
+                float target = surface + 0.15f + (map.Heights[i] - surface - 0.15f) * Noise.SmoothStep(0, bank, bankOut);
+                map.Heights[i] = MathF.Min(map.Heights[i], target);
+                if (map.Types[i] == TerrainType.Hill && map.Heights[i] < MapGenerator.HillMeters)
+                    map.Types[i] = TerrainType.Meadow;
+                if (bankOut < 25f)
+                    map.Ground[i] = GroundKind.WetMeadow;
+                // Tuż przy wodzie pas bez drzew; dalej łęg (na łące kępy, w lesie las dochodzi do brzegu).
+                if (bankOut < 6f)
+                    map.Forest[i] = 0;
+                else if (bankOut < 40f && !inForest)
+                {
+                    float trees = Noise.Fbm(px / 40f, pz / 40f, s + 821, 2);
+                    map.Forest[i] = trees > 0.5f ? (trees > 0.62f ? (byte)2 : (byte)1) : (byte)0;
+                }
+            }
+            DrainSpills(map, x0, x1, z0, z1);
             map.Wetlands.Add(new WetlandData { Kind = WetlandKind.Lake, X = center.X, Z = center.Y, Radius = radius });
             return true;
         }
@@ -969,6 +1119,7 @@ namespace Osada.Simulation.Map
                         map.Forest[i] = Math.Max(map.Forest[i], (byte)1);
                 }
             }
+            DrainSpills(map, x0, x1, z0, z1); // płaty wody nie stoją ponad lądem obok
             map.Wetlands.Add(new WetlandData { Kind = WetlandKind.AlderCarr, X = cx, Z = cz, Radius = radius });
             return true;
         }

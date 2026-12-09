@@ -266,6 +266,8 @@ namespace Osada.Simulation.Map
                 {
                     points.RemoveRange(mouth + 1, points.Count - mouth - 1);
                     ShapeMouth(points, into, intoAt, rr.HalfWidthMeters * 1.3f);
+                    // Łuk ujścia też nie może skręcać ciaśniej niż zwykłe zakole (koniec w nurcie zostaje).
+                    points = RiverShape.LimitCurvature(points, RiverShape.MinRadiusPerHalfWidth * rr.HalfWidthMeters, 1);
                     joins = true;
                 }
                 var path = new RiverPath { JoinsMainRiver = joins };

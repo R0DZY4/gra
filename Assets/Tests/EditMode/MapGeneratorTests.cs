@@ -116,7 +116,7 @@ namespace Osada.Simulation.Tests
             Assert.Greater(without, 0, "wodospad nie może być wszędzie (jest losowy)");
         }
 
-        // Mokradła, jeziora i stawy (decyzja gracza): 0–3 starorzeczy, 0–3 olsów, 0–1 jezioro, 0–4 stawy i 0–1 biom bagien, tylko wygląd. Woda stojąca leży tylko na mokradłach,
+        // Mokradła, jeziora i stawy (decyzja gracza): 0–3 starorzeczy, 0–3 olsów, 0–2 jeziora, 0–4 stawy i 0–1 biom bagien, tylko wygląd. Woda stojąca leży tylko na mokradłach,
         // a teren pod nią zostaje łąką, więc ruch i budowanie działają jak wszędzie.
         [Test]
         public void WetlandsAreOnlyLooks()
@@ -136,7 +136,7 @@ namespace Osada.Simulation.Tests
                 }
                 Assert.That(oxbows, Is.InRange(0, 3));
                 Assert.That(carrs, Is.InRange(0, 3));
-                Assert.That(lakes, Is.InRange(0, 1));
+                Assert.That(lakes, Is.InRange(0, 2));
                 Assert.That(ponds, Is.InRange(0, 4));
                 Assert.That(swamps, Is.InRange(0, 1));
                 total += oxbows + carrs + lakes + ponds + swamps;
@@ -235,6 +235,57 @@ namespace Osada.Simulation.Tests
                     }
             }
             Assert.LessOrEqual(ridges, 20, "wąskie wały przy rzece");
+        }
+
+        // Rzeka nie skręca ostro: najciaśniejszy łuk ma promień co najmniej ok. 1,5 szerokości koryta (bez zawrotek
+        // z wąskim cyplem, kanciastych zakrętów i „baniek” przy ujściach). Na tych mapach takie miejsca były.
+        [Test]
+        public void RiversHaveNoSharpTurns([Values(977, 436738, 713655, 312087, 238612)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            foreach (var river in map.Rivers)
+            {
+                var p = river.Points;
+                for (int i = 0; i < p.Count; i++)
+                {
+                    float hw = river.HalfWidths[i];
+                    int k = System.Math.Max(2, (int)System.MathF.Round(hw / 4f));
+                    if (i - k < 0 || i + k >= p.Count)
+                        continue;
+                    var d0 = p[i] - p[i - k];
+                    var d1 = p[i + k] - p[i];
+                    float turn = System.MathF.Abs(System.MathF.Atan2(d0.X * d1.Y - d0.Y * d1.X, d0.X * d1.X + d0.Y * d1.Y));
+                    float radius = turn > 1e-4f ? 0.5f * (d0.Length + d1.Length) / turn : float.MaxValue;
+                    Assert.GreaterOrEqual(radius, 3f * hw, $"ostry skręt rzeki przy ({p[i].X:F0}, {p[i].Y:F0})");
+                }
+            }
+        }
+
+        // [decyzja gracza] Jeziora losowo: czasem przy rzece, czasem osobno. Woda jeziora osobnego nie stoi
+        // ponad lądem obok.
+        [Test]
+        public void LakesLieByRiverOrAlone()
+        {
+            int byRiver = 0, alone = 0;
+            foreach (int seed in new[] { 554811, 640180, 854027, 617881 })
+            {
+                var map = MapGenerator.Generate(seed);
+                AssertWaterHeldByShore(map, WetlandKind.Lake);
+                foreach (var w in map.Wetlands)
+                {
+                    if (w.Kind != WetlandKind.Lake)
+                        continue;
+                    int reach = (int)(w.Radius * 1.6f);
+                    bool near = false;
+                    for (int z = System.Math.Max(0, (int)w.Z - reach); z < System.Math.Min(MapData.Resolution, (int)w.Z + reach) && !near; z += 2)
+                    for (int x = System.Math.Max(0, (int)w.X - reach); x < System.Math.Min(MapData.Resolution, (int)w.X + reach) && !near; x += 2)
+                        near = map.WaterDepth[MapData.Index(x, z)] > 0;
+                    if (near) byRiver++;
+                    else alone++;
+                }
+            }
+            Assert.Greater(byRiver, 0, "żadne jezioro nie leży przy rzece");
+            Assert.Greater(alone, 0, "żadne jezioro nie leży osobno");
         }
 
         static bool NearRiver(MapData map, int x, int z, int reach)

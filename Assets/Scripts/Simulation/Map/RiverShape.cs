@@ -16,7 +16,14 @@ namespace Osada.Simulation.Map
     internal static class RiverShape
     {
         public const float Step = 4f;               // m między punktami koryta
-        const float WavelengthPerWidth = 11f;       // długość meandra w szerokościach rzeki (prosto, wzdłuż doliny)
+        const float WavelengthPerWidth = 13f;       // długość meandra w szerokościach rzeki (prosto, wzdłuż doliny)
+        // [decyzja gracza: bez nienaturalnych skrętów] Najciaśniejszy łuk koryta: promień co najmniej ok. 2,5 szerokości
+        // rzeki (w naturze zakola mają zwykle 2–3 szerokości). Ciaśniejsze skręty dawały ostre zawrotki z wąskim
+        // cyplem i kanciaste zakręty. [liczba: propozycja Claude]
+        public const float MinRadiusPerHalfWidth = 5.5f;
+        // Koryto odchyla się od doliny najwyżej o ok. 72°, więc pętla nie zawraca o więcej niż ok. 145°
+        // (bez „baniek”, które prawie zamykają się w koło).
+        const float MaxAngle = 1.25f;
 
         // Koryto wijące się w dolinie. valley: łamana doliny (gęsta), halfWidth: połowa szerokości rzeki,
         // sinuosity: największy kąt koryta względem doliny (rad). Na początku i końcu (straightStart/End metrów)
@@ -38,7 +45,9 @@ namespace Osada.Simulation.Map
             float channelWavelength = WavelengthPerWidth * 2 * halfWidth / MathF.Max(j0, 0.3f);
 
             var points = new List<Vec2>();
-            float a = 0, c = 0, sigma = 0;
+            float a = 0, c = 0, sigma = 0, angle = 0;
+            // Kierunek koryta zmienia się najwyżej o tyle na krok (promień łuku nie mniejszy niż minRadius).
+            float maxTurn = Step / (MinRadiusPerHalfWidth * halfWidth);
             float phase = Noise.Value(s * 0.37f, 1.3f, s) * MathF.PI * 2;
             while (a < length)
             {
@@ -51,26 +60,95 @@ namespace Osada.Simulation.Map
                 PointOnLine(valley, cum, a, out Vec2 p, out Vec2 dir);
                 points.Add(p + new Vec2(-dir.Y, dir.X) * c);
 
-                float wavelength = channelWavelength * (0.55f + 0.9f * Noise.Fbm(sigma / (channelWavelength * 2.5f), 0.37f, s + 3, 2));
+                float wavelength = channelWavelength * (0.7f + 0.6f * Noise.Fbm(sigma / (channelWavelength * 2.5f), 0.37f, s + 3, 2));
                 phase += MathF.PI * 2 * Step / wavelength;
                 // Siła meandrów zmienia się wzdłuż biegu: są prawie proste odcinki i odcinki z dużymi pętlami.
                 float strength = Noise.SmoothStep(0.3f, 0.7f, Noise.Fbm(sigma / (channelWavelength * 3.5f), 5.1f, s + 5, 3));
-                float omega = sinuosity * (0.25f + 1.05f * strength) * env;
+                float omega = sinuosity * (0.55f + 1.0f * strength) * env;
                 // Pętle prawdziwych rzek są skośne i spłaszczone (krzywa Kinoshity): dokładamy trzecią harmoniczną,
                 // a jej skos powoli zmienia się wzdłuż biegu.
                 float skew = (Noise.Fbm(sigma / (channelWavelength * 5), 8.3f, s + 9, 2) - 0.5f) * 0.25f;
                 float o3 = omega * omega * omega;
                 // Lekkie ściąganie do osi doliny, żeby koryto nie odpłynęło na bok.
                 float pull = Math.Clamp(c / (0.8f * channelWavelength), -0.5f, 0.5f);
-                float angle = omega * MathF.Sin(phase) + o3 * (skew * MathF.Cos(3 * phase) - 0.04f * MathF.Sin(3 * phase));
-                angle = Math.Clamp(angle - pull, -1.5f, 1.5f);
+                float target = omega * MathF.Sin(phase) + o3 * (skew * MathF.Cos(3 * phase) - 0.04f * MathF.Sin(3 * phase));
+                target = Math.Clamp(target - pull, -MaxAngle, MaxAngle);
+                // Koryto skręca ku docelowemu kierunkowi, ale nie ostrzej niż pozwala najmniejszy promień łuku:
+                // szczyty pętli są wtedy zaokrąglone, a nie kanciaste.
+                angle += Math.Clamp(target - angle, -maxTurn, maxTurn);
                 a += MathF.Cos(angle) * Step;
                 c += MathF.Sin(angle) * Step;
                 sigma += Step;
             }
             PointOnLine(valley, cum, length, out Vec2 end, out Vec2 endDir);
             points.Add(end + new Vec2(-endDir.Y, endDir.X) * c);
-            return points;
+            return LimitCurvature(points, MinRadiusPerHalfWidth * halfWidth, 2);
+        }
+
+        // Wygładza koryto tylko tam, gdzie skręca ciaśniej niż minRadius (m). Ostre załamania biorą się nie tylko
+        // z meandrów: koryto jest odsunięte w bok od osi doliny, więc na ciaśniejszym łuku doliny (i na jej
+        // załamaniach) odsunięty bieg się składa w kant albo pętlę; łuk ujścia dopływu też bywa za ciasny.
+        // Krzywiznę sprawdzamy w kilku skalach (sąsiednie punkty i dalsze), a miejsca za ciasne łagodnie
+        // rozciągamy (każdy punkt ku średniej sąsiadów), aż łuk ma promień co najmniej minRadius.
+        // Pierwsze i ostatnie fixedEnds punktów zostają na miejscu (np. ujście w nurcie innej rzeki).
+        public static List<Vec2> LimitCurvature(List<Vec2> points, float minRadius, int fixedEnds)
+        {
+            var pts = Resample(points);
+            float maxCurv = 1f / minRadius;
+            int[] scales = { 1, 2, 4, 8 };
+            for (int iter = 0; iter < 1500; iter++)
+            {
+                int n = pts.Count;
+                var active = new bool[n];
+                bool any = false;
+                foreach (int k in scales)
+                    for (int i = k; i < n - k; i++)
+                    {
+                        var d0 = pts[i] - pts[i - k];
+                        var d1 = pts[i + k] - pts[i];
+                        float turn = MathF.Abs(MathF.Atan2(d0.X * d1.Y - d0.Y * d1.X, d0.X * d1.X + d0.Y * d1.Y));
+                        float chord = 0.5f * (d0.Length + d1.Length);
+                        if (turn <= maxCurv * chord * 1.02f)
+                            continue;
+                        any = true;
+                        for (int j = Math.Max(0, i - k - 1); j <= Math.Min(n - 1, i + k + 1); j++)
+                            active[j] = true;
+                    }
+                if (!any)
+                    break;
+                var next = new List<Vec2>(pts);
+                for (int i = Math.Max(1, fixedEnds); i < n - Math.Max(1, fixedEnds); i++)
+                    if (active[i])
+                        next[i] = pts[i] + ((pts[i - 1] + pts[i + 1]) * 0.5f - pts[i]) * 0.5f;
+                pts = next;
+                if (iter % 8 == 7)
+                    pts = Resample(pts);
+            }
+            return Resample(pts);
+        }
+
+        // Łamana z punktami co Step metrów (ostatni punkt zostaje dokładnie na końcu).
+        public static List<Vec2> Resample(List<Vec2> line)
+        {
+            var result = new List<Vec2> { line[0] };
+            float walked = 0, next = Step;
+            for (int k = 1; k < line.Count; k++)
+            {
+                float seg = Vec2.Distance(line[k - 1], line[k]);
+                while (walked + seg >= next)
+                {
+                    float f = (next - walked) / MathF.Max(seg, 0.0001f);
+                    result.Add(line[k - 1] + (line[k] - line[k - 1]) * f);
+                    next += Step;
+                }
+                walked += seg;
+            }
+            var last = line[line.Count - 1];
+            if (Vec2.Distance(result[result.Count - 1], last) > 0.5f * Step)
+                result.Add(last);
+            else
+                result[result.Count - 1] = last;
+            return result;
         }
 
         // Czy koryto (szerokość do halfWidth) dotyka samo siebie: dwa punkty daleko od siebie wzdłuż biegu,
