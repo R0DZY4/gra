@@ -86,7 +86,6 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 
   Pas trzciny nie otacza oczka równo dookoła. Ma przerwy, w których woda dochodzi do samego brzegu, i jest szerszy w płytkich zatoczkach. *(Zrobione: przerwy są co kilkadziesiąt metrów, w jeziorze trzcina kończy się na ok. 1 m głębokości, a przy oczkach bagna jest węższa. Wszystkie rośliny to tylko obraz.)*
 - [ ] Trzcina także nad rzekami, wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt jest słaby. Nad rwącymi odcinkami jej nie ma. *(Otwarte, autor jeszcze nie zdecydował. Teraz trzcina rośnie tylko na mokradłach i jeziorach.)*
-- [ ] Torfowiska: torf jako opał zimą zamiast drewna. Dobrze łączy się z porami roku.
 - [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
 
 ## Rzeki
