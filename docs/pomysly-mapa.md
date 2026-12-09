@@ -28,32 +28,33 @@ Oznaczenia:
 - [x] Piargi: kamieniste zbocza u stóp gór. *(Zrobione jako wygląd.)* Na później: łatwy kamień, ale nic tam nie rośnie.
 - [x] Głazy i skałki: kamienie na łąkach, omszałe głazy w lesie, skałki na wzgórzach.
 - [x] Samotne, rozłożyste drzewa i małe kępy drzew na łąkach.
-- [ ] **Kolorowe kwiatki na łąkach** (pomysł autora z 2026-12-09):
+- [x] **Kolorowe kwiatki na łąkach** (pomysł autora z 2026-12-09):
   - **Widać je tylko z bliska, tak jak trawę (decyzja autora):** pojedyncze kwiaty między źdźbłami wokół kamery, do ok. 140 m. Z daleka łąka jest po prostu zielona.
   - drobne, w skupiskach i niezbyt gęste: gdzieniegdzie większa plama kwiatów, gdzie indziej prawie żadnych. Nie mogą wyglądać jak równomiernie rozsypane konfetti.
   - rodzaj kwiatów pasuje do rodzaju ziemi: żyzna łąka ma białe rumianki i żółte mniszki, mokra łąka żółte kaczeńce, sucha murawa niebiesko-fioletowe dzwonki, a hala drobne kwiaty w różnych kolorach. Na wrzosowisku rosną kępki wrzosu. W lesie, na piargu, w wodzie i na skale kwiatów nie ma.
-  - *(Otwarte, autor jeszcze nie zdecydował:)* czy kwiaty od razu zmieniają się z porami roku (wiosną mniszki i kaczeńce, latem rumianki, dzwonki i wrzos, jesienią znikają, zimą ich nie ma), czy na razie kwitną cały czas.
-- [ ] Wrzos na wrzosowiskach jako rośliny w kępach, które zakwitają latem. Podłoże wrzosowiska nie zmienia koloru. *(Rośliny autor opisze sam.)*
+  - *(Zrobione. Skupiska występują w trzech skalach: obszary ok. 150 m, plamy ok. 30 m i kępki ok. 5 m. Główki kwiatów są trochę większe niż w naturze, żeby było je widać nad trawą. Na razie kwitną cały czas.)*
+  - *(Otwarte, autor jeszcze nie zdecydował:)* czy kwiaty mają się zmieniać z porami roku: wiosną mniszki i kaczeńce, latem rumianki, dzwonki i wrzos, jesienią znikają, zimą ich nie ma.
+- [x] Wrzos na wrzosowiskach jako rośliny w kępach. Podłoże wrzosowiska nie zmienia koloru. *(Zrobione razem z kwiatkami jako kępki wrzosu. Zakwitanie latem czeka na decyzję o porach roku.)*
 
 ## Góry (rodzaje gór różniące się wyglądem)
 
 Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają się różnić wyglądem.
 
 - [x] **A. Góry wysokie, skaliste** (jak Tatry): ostre granie, nagie skały, śnieg na szczytach, piargi i kosodrzewina. *(To jedyny typ, który jest teraz w grze. 2026-12-09 jego wygląd poprawiono: grań się wije, ma szczyty, przełęcze i boczne żebra, masywy mają nieregularny zarys, nie ma już prostych grzbietów i schodków.)* **Autor wybrał go do gry.**
-- [ ] **B. Góry zaokrąglone, zalesione** (jak Beskidy): łagodne, okrągłe szczyty i długie grzbiety, prawie po sam wierzchołek porośnięte lasem iglastym, na szczytach polany i hale, prawie bez śniegu i z niewielką ilością skał. Spokojne i zielone, ale wciąż duże. **Autor wybrał go do gry: dodajemy teraz.**
+- [x] **B. Góry zaokrąglone, zalesione** (jak Beskidy): łagodne, okrągłe szczyty i długie grzbiety, prawie po sam wierzchołek porośnięte lasem iglastym, na szczytach polany i hale, prawie bez śniegu i z niewielką ilością skał. Spokojne i zielone, ale wciąż duże. **Autor wybrał go do gry.** *(Zrobione. Rodzaj gór jest losowany dla całej mapy, więc wszystkie góry na mapie i w okolicy są takie same. Mniej więcej co druga mapa ma Beskidy, a co druga Tatry. Beskidy nadal są górami: nie da się po nich chodzić ani na nich budować.)*
 - [ ] **C. Skałki wapienne** (jak Jura Krakowsko-Częstochowska): niższe, ale charakterystyczne. Z lasu wyrastają jasne, prawie białe skalne baszty i turnie o pionowych ścianach, dużo obok siebie, z wąskimi przejściami między nimi. **Na przyszłość, decyzja autora.**
 - [ ] Różny kolor skały niezależnie od rodzaju góry: szary granit, jasny wapień, rudawy piaskowiec. *(Autor jeszcze się nie wypowiedział.)*
 
 ## Mokradła
 
-- [x] Bagna. *(Zrobione jako wygląd, w nowej formie: starorzecza, olsy (bagienne lasy) i duży biom bagien, wszystkie o losowych, różnorodnych kształtach. Tylko woda i drzewa.)* Na później: trzcina na dachy.
+- [x] Bagna. *(Zrobione jako wygląd, w nowej formie: starorzecza, olsy (bagienne lasy) i duży biom bagien, wszystkie o losowych, różnorodnych kształtach, z roślinami i uschniętymi drzewami opisanymi niżej.)* Na później: trzcina na dachy.
 - [x] **Uschnięte drzewa na bagnach** (pomysł autora z 2026-12-09), w kilku wersjach:
   - stojące, nagie pnie złamane na różnej wysokości,
   - pnie z kilkoma gołymi gałęziami,
   - przewrócone kłody leżące w wodzie,
   - niskie pniaki.
   Najwięcej w biomie bagien, trochę w olsach i pojedyncze przy starorzeczach.
-- [ ] **Rośliny mokradeł** (wybrane przez autora 2026-12-09):
+- [x] **Rośliny mokradeł** (wybrane przez autora 2026-12-09):
   - **trzcina:** wysoka (2–3 m), gęsta ściana źdźbeł z pióropuszami, latem zielona, jesienią i zimą słomkowa. Rośnie pasem wzdłuż brzegu starorzeczy, jezior i oczek na bagnie.
   - **pałka wodna:** kępy wysokich liści z brązowymi „cygarami”, w płytkiej wodzie przy brzegu, między trzcinami.
   - **kępy turzyc:** gęste, okrągłe kępy trawy jak pagórki, z błotem między nimi, w środku bagna, między oczkami.
@@ -62,6 +63,29 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
   - **paprocie:** duże, pierzaste liście pod olchami w olsie.
 
   Każde mokradło ma swój charakter: starorzecze ma trzcinę, pałkę i liście grzybieni, ols paprocie i rzęsę, a biom bagien kępy turzyc, trzcinę wokół oczek i uschnięte drzewa. *(Mchy torfowce autor odrzucił.)*
+
+  **Gdzie rośnie każda roślina.** Rośliny układają się pasami od wody na ląd, bo każda lubi inną głębokość wody:
+
+  ```
+   ląd           brzeg                płytko       głębiej
+   ─────────────┬────────────────────┬────────────┬──────────────
+   turzyce,     │ trzcina (gęsty pas │ pałka      │ grzybienie,
+   paprocie     │ 3–15 m szerokości) │ wodna      │ rzęsa
+   (pod olchami)│                    │            │ (na tafli)
+  ```
+
+  | Roślina | Głębokość | Na jakich mokradłach |
+  |---|---|---|
+  | Grzybienie i grążele | na tafli, tam gdzie woda jest spokojna i trochę głębsza, nie przy samym brzegu | starorzecza, stawy, większe oczka w biomie bagien. Nie na rzekach, bo prąd by je zniósł. |
+  | Rzęsa wodna | na tafli małych, osłoniętych oczek, często w cieniu drzew | oczka w olsach, małe oczka w biomie bagien, czasem zakątki stawów |
+  | Pałka wodna | płytka woda tuż przy brzegu, kępami | brzegi starorzeczy, stawów i oczek na bagnie |
+  | Trzcina | od płytkiej wody przy brzegu po mokry grunt nad wodą, zwartym pasem 3–15 m | starorzecza, jeziora (zwłaszcza płytkie zatoki), oczka w biomie bagien |
+  | Kępy turzyc | mokry grunt tuż nad wodą, między oczkami | głównie biom bagien, trochę na skraju starorzeczy |
+  | Paprocie | wilgotny, zacieniony grunt, nie w wodzie | pod olchami w olsach |
+  | Uschnięte drzewa | stoją w wodzie albo na kępach między oczkami | najwięcej w biomie bagien, trochę w olsach, pojedyncze przy starorzeczach |
+
+  Pas trzciny nie otacza oczka równo dookoła. Ma przerwy, w których woda dochodzi do samego brzegu, i jest szerszy w płytkich zatoczkach. *(Zrobione: przerwy są co kilkadziesiąt metrów, w jeziorze trzcina kończy się na ok. 1 m głębokości, a przy oczkach bagna jest węższa. Wszystkie rośliny to tylko obraz.)*
+- [ ] Trzcina także nad rzekami, wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt jest słaby. Nad rwącymi odcinkami jej nie ma. *(Otwarte, autor jeszcze nie zdecydował. Teraz trzcina rośnie tylko na mokradłach i jeziorach.)*
 - [ ] Torfowiska: torf jako opał zimą zamiast drewna. Dobrze łączy się z porami roku.
 - [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
 
