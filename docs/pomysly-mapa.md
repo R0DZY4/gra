@@ -29,9 +29,10 @@ Oznaczenia:
 - [x] Głazy i skałki: kamienie na łąkach, omszałe głazy w lesie, skałki na wzgórzach.
 - [x] Samotne, rozłożyste drzewa i małe kępy drzew na łąkach.
 - [ ] **Kolorowe kwiatki na łąkach** (pomysł autora z 2026-12-09):
-  - drobne, w skupiskach i niezbyt gęste, bo autor chce małego kontrastu. Z daleka dają lekki odcień, z bliska widać pojedyncze kwiaty. Nie mogą wyglądać jak równomiernie rozsypane konfetti.
-  - rodzaj kwiatów pasuje do rodzaju ziemi: żyzna łąka ma biało-żółte (rumianki, mniszki), mokra łąka żółte (kaczeńce), sucha murawa niebiesko-fioletowe (dzwonki), a hala drobne i różnokolorowe.
-  - łączą się z porami roku: wiosną i latem kwitną, jesienią znikają, zimą ich nie ma.
+  - **Widać je tylko z bliska, tak jak trawę (decyzja autora):** pojedyncze kwiaty między źdźbłami wokół kamery, do ok. 140 m. Z daleka łąka jest po prostu zielona.
+  - drobne, w skupiskach i niezbyt gęste: gdzieniegdzie większa plama kwiatów, gdzie indziej prawie żadnych. Nie mogą wyglądać jak równomiernie rozsypane konfetti.
+  - rodzaj kwiatów pasuje do rodzaju ziemi: żyzna łąka ma białe rumianki i żółte mniszki, mokra łąka żółte kaczeńce, sucha murawa niebiesko-fioletowe dzwonki, a hala drobne kwiaty w różnych kolorach. Na wrzosowisku rosną kępki wrzosu. W lesie, na piargu, w wodzie i na skale kwiatów nie ma.
+  - *(Otwarte, autor jeszcze nie zdecydował:)* czy kwiaty od razu zmieniają się z porami roku (wiosną mniszki i kaczeńce, latem rumianki, dzwonki i wrzos, jesienią znikają, zimą ich nie ma), czy na razie kwitną cały czas.
 - [ ] Wrzos na wrzosowiskach jako rośliny w kępach, które zakwitają latem. Podłoże wrzosowiska nie zmienia koloru. *(Rośliny autor opisze sam.)*
 
 ## Góry (rodzaje gór różniące się wyglądem)
@@ -46,13 +47,21 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 ## Mokradła
 
 - [x] Bagna. *(Zrobione jako wygląd, w nowej formie: starorzecza, olsy (bagienne lasy) i duży biom bagien, wszystkie o losowych, różnorodnych kształtach. Tylko woda i drzewa.)* Na później: trzcina na dachy.
-- [ ] **Uschnięte drzewa na bagnach** (pomysł autora z 2026-12-09), w kilku wersjach:
+- [x] **Uschnięte drzewa na bagnach** (pomysł autora z 2026-12-09), w kilku wersjach:
   - stojące, nagie pnie złamane na różnej wysokości,
   - pnie z kilkoma gołymi gałęziami,
   - przewrócone kłody leżące w wodzie,
   - niskie pniaki.
   Najwięcej w biomie bagien, trochę w olsach i pojedyncze przy starorzeczach.
-- [ ] Rośliny mokradeł: trzciny, turzyce, mchy, kępy. *(Autor opisze sam.)*
+- [ ] **Rośliny mokradeł** (wybrane przez autora 2026-12-09):
+  - **trzcina:** wysoka (2–3 m), gęsta ściana źdźbeł z pióropuszami, latem zielona, jesienią i zimą słomkowa. Rośnie pasem wzdłuż brzegu starorzeczy, jezior i oczek na bagnie.
+  - **pałka wodna:** kępy wysokich liści z brązowymi „cygarami”, w płytkiej wodzie przy brzegu, między trzcinami.
+  - **kępy turzyc:** gęste, okrągłe kępy trawy jak pagórki, z błotem między nimi, w środku bagna, między oczkami.
+  - **grzybienie i grążele:** okrągłe liście pływające po wodzie, latem białe lub żółte kwiaty, na spokojnej wodzie starorzeczy i stawów.
+  - **rzęsa wodna:** jasnozielony dywanik na tafli małych oczek w olsach i na bagnie.
+  - **paprocie:** duże, pierzaste liście pod olchami w olsie.
+
+  Każde mokradło ma swój charakter: starorzecze ma trzcinę, pałkę i liście grzybieni, ols paprocie i rzęsę, a biom bagien kępy turzyc, trzcinę wokół oczek i uschnięte drzewa. *(Mchy torfowce autor odrzucił.)*
 - [ ] Torfowiska: torf jako opał zimą zamiast drewna. Dobrze łączy się z porami roku.
 - [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
 
