@@ -28,7 +28,7 @@ namespace Osada.Simulation.Map
     public static class Ground
     {
         // [propozycja Claude] Progi dopasowane do wysokości mapy (rzeki ok. 10–18 m, wzgórza od 36 m, góry od 70 m).
-        const float HighN = 0.47f;            // od tej względnej wysokości teren jest „wysoko” (hala, piarg)
+        internal const float HighN = 0.47f;            // od tej względnej wysokości teren jest „wysoko” (hala, piarg)
         const float ScreeSlope = 0.55f;       // od tego nachylenia (m na m) wysoko leży piarg
         const float RockSlope = 1.05f;        // od tego w górach goła skała
         const float WetReach = 26f;           // m od wody: pas mokrej łąki (plus do WetExtra)
@@ -44,13 +44,28 @@ namespace Osada.Simulation.Map
         // Rodzaj ziemi w punkcie (x, z w metrach). heightM: wysokość w metrach, slope: nachylenie (m na m),
         // waterDistance: odległość od brzegu wody w metrach (najwyżej WaterReach).
         public static GroundKind Classify(int s, float x, float z, TerrainType type, float heightM, float slope,
-                                          float waterDistance)
+                                          float waterDistance, bool rounded)
         {
             if (type == TerrainType.DeepWater || type == TerrainType.ShallowWater)
                 return GroundKind.RiverBed;
 
             float hN = heightM / MapGenerator.HeightScale;
             float wobble = Noise.Fbm(x / 90f, z / 90f, s + 700, 3) - 0.5f;   // łagodna plama na granicach
+
+            // [decyzja gracza] Góry zaokrąglone (jak Beskidy): zbocza porasta las (ziemia jak żyzna łąka, pod lasem),
+            // na wierzchołkach hale, mało skał i prawie bez śniegu. Także wysokie wzgórza u ich stóp nie są halą.
+            // [progi: propozycja Claude] skała dopiero od nachylenia ok. 1,55; piargów nie ma (strome zbocza też porasta las);
+            // śnieg tylko na rzadkich, najwyższych szczytach.
+            if (rounded && (type == TerrainType.Mountain || type == TerrainType.Peak || hN + wobble * 0.08f > HighN))
+            {
+                if (type == TerrainType.Peak && slope < 1.2f && heightM + wobble * 14f > 131f)
+                    return GroundKind.Snow;
+                if (slope > 1.55f + wobble * 0.3f)
+                    return GroundKind.Rock;
+                if (hN + wobble * 0.1f > MapGenerator.RoundedMeadowN)
+                    return GroundKind.AlpineMeadow;
+                return GroundKind.FertileMeadow;
+            }
 
             if (type == TerrainType.Mountain || type == TerrainType.Peak)
             {

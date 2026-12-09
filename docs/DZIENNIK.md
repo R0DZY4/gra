@@ -975,3 +975,46 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 - Na zrzutach robionych przeze mnie (kamera przestawiana skryptem) czasem coś wisi w powietrzu.
 - Bez nowych roślin dzieje się to samo, więc to wada sposobu robienia zrzutów, nie mapy.
 - Warto spojrzeć w grze.
+
+## 2026-12-09 · Nowy rodzaj gór: zaokrąglone, zalesione (jak Beskidy)
+
+**Prośba gracza:**
+- Do rodzajów gór dochodzą góry zaokrąglone, zalesione, jak Beskidy.
+- Łagodne, okrągłe szczyty i długie grzbiety, prawie po sam wierzchołek porośnięte lasem iglastym.
+- Na szczytach polany i hale, prawie bez śniegu i z niewielką ilością skał.
+- Spokojne i zielone, ale wciąż duże.
+
+**Co zrobiłem:**
+- Rodzaj gór jest losowany dla całej mapy: mniej więcej co druga mapa ma Beskidy zamiast Tatr.
+  - Góry okolicy za brzegiem mapy są tego samego rodzaju.
+  - Reszta mapy (rzeki, wzgórza, jeziora) zostaje taka jak dawniej.
+- Kształt Beskidów:
+  - okrągły przekrój bez zaostrzonej grani;
+  - łagodne garby zamiast żeber;
+  - siodła zamiast wyraźnych szczytów i przełęczy;
+  - erozja żłobi najwyżej ok. 7 m zamiast 18 m, bo las trzyma ziemię.
+- Są trochę niższe i węższe od Tatr, bo pełniejszy, okrągły kształt zajmował dwa razy więcej mapy.
+  - Teraz oba rodzaje zajmują średnio ok. 5% mapy.
+  - Szczyty Beskidów mają zwykle ok. 105–150 m.
+- Ziemia i las Beskidów:
+  - gęsty las z polanami (prawie same świerki) do ok. 105 m, wyżej hale z pojedynczymi kępami drzew;
+  - skała dopiero na urwiskach, piargów brak;
+  - śnieg tylko na rzadkich, najwyższych szczytach (od ok. 130 m);
+  - wysokie wzgórza u stóp gór porasta las zamiast hali.
+- Kolory gór: na Beskidach skała prześwituje dopiero na bardzo stromych zboczach, a śnieg nie pojawia się z samej wysokości.
+- Beskidy nadal są górami: nie da się po nich chodzić ani budować.
+
+**Sprawdzone:**
+- Testy: 54 przechodzą, w tym nowy, który sprawdza siedem map z oboma rodzajami gór.
+  - Beskidy: ponad połowa gór w lesie, mało skał, prawie bez śniegu, szczyty powyżej 95 m.
+  - Tatry: nagie, ze skałami i piargami.
+- Skan 100 map: wszystkie przechodzą sprawdzenie grywalności.
+
+  | | Beskidy | Tatry |
+  |---|---|---|
+  | Część gór w lesie | ok. 69% | ok. 8% |
+  | Hale | ok. 17% | — |
+  | Skała | ok. 7% | ok. 29% |
+  | Śnieg na mapie | ok. 0,1% | ok. 1,4% |
+
+- Zrzuty z gry (mapa 544406): zalesione, okrągłe grzbiety, na wierzchołku zielona hala z odrobiną skały.

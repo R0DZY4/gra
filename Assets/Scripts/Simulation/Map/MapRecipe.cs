@@ -46,6 +46,9 @@ namespace Osada.Simulation.Map
         public float HillFrequency;   // jak gęsto są wzgórza
         public float ForestThreshold; // im niżej, tym więcej lasu
         public float ForestFrequency; // jak duże są skupiska lasu
+        // [decyzja gracza] Rodzaj gór na mapie: false: wysokie, skaliste (jak Tatry), true: zaokrąglone,
+        // zalesione (jak Beskidy). Wszystkie góry mapy i jej okolicy są tego samego rodzaju [propozycja Claude].
+        public bool RoundedMountains;
 
         public static MapRecipe CreateRandom(MapRandom r)
         {

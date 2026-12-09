@@ -96,7 +96,8 @@ namespace Osada.Simulation.Map
                         continue;
                     float x = b.Origin + ix * spacing, z = b.Origin + iz * spacing;
                     float slope = b.Slope(ix, iz);
-                    var g = Osada.Simulation.Map.Ground.Classify(s, x, z, b.Types[i], b.Heights[i], slope, water[i]);
+                    var g = Osada.Simulation.Map.Ground.Classify(s, x, z, b.Types[i], b.Heights[i], slope, water[i],
+                                                                    map.Recipe.RoundedMountains);
                     b.Ground[i] = g;
                     b.Forest[i] = Osada.Simulation.Map.Ground.LimitForest(g, b.Forest[i], s, x, z);
                 }

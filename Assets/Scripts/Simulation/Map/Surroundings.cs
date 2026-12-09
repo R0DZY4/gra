@@ -311,7 +311,7 @@ namespace Osada.Simulation.Map
             float h = MapGenerator.BaseHeight(p, s, u, v);
             float fade = OutsideFade(u, v);
             if (fade > 0)
-                h += fade * MapGenerator.MountainsHeight(Ranges, Massifs, s, u, v);
+                h += fade * MapGenerator.MountainsHeight(Ranges, Massifs, s, u, v, p.RoundedMountains);
 
             float waterDepth = 0;
             float landFloor = MapGenerator.LandMinN, floorDist = float.MaxValue;
@@ -352,7 +352,7 @@ namespace Osada.Simulation.Map
                 return waterSurface - MapGenerator.RiverDepthMeters(waterDepth);
             }
 
-            type = MapGenerator.ClassifyLand(h, s, u, v);
+            type = MapGenerator.ClassifyLand(h, s, u, v, p.RoundedMountains);
             forest = MapGenerator.ForestDensity(p, s, u, v, type, h);
             return MathF.Max(h, landFloor) * MapGenerator.HeightScale;
         }

@@ -424,6 +424,45 @@ namespace Osada.Simulation.Tests
             Assert.Greater(MovementCostGrid.CostFor(TerrainType.ShallowWater, 0), MovementCostGrid.Normal);
         }
 
+        // [decyzja gracza] Dwa rodzaje gór: zaokrąglone (jak Beskidy) porasta las prawie po wierzchołki, mają mało skał
+        // i prawie nie mają śniegu; wysokie, skaliste (jak Tatry) są nagie, ze skałą i śniegiem. Oba są duże.
+        [Test]
+        public void MountainKindsLookDifferent([Values(1, 777, 461266, 55446, 102960, 977, 340964)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            int mountains = 0, forested = 0, bare = 0, snow = 0;
+            float highest = 0;
+            for (int i = 0; i < map.Types.Length; i++)
+            {
+                if (map.Ground[i] == GroundKind.Snow)
+                    snow++;
+                var t = map.Types[i];
+                if (t != TerrainType.Mountain && t != TerrainType.Peak)
+                    continue;
+                mountains++;
+                highest = System.Math.Max(highest, map.Heights[i]);
+                if (map.Forest[i] > 0)
+                    forested++;
+                if (map.Ground[i] == GroundKind.Rock || map.Ground[i] == GroundKind.Scree)
+                    bare++;
+            }
+            if (mountains < 2000)
+                return; // za mało gór, żeby ocenić ich wygląd
+            float forest = forested / (float)mountains, rock = bare / (float)mountains;
+            if (map.Recipe.RoundedMountains)
+            {
+                Assert.Greater(forest, 0.5f, "góry zaokrąglone porasta las");
+                Assert.Less(rock, 0.15f, "mało skał w górach zaokrąglonych");
+                Assert.Less(snow / (float)map.Types.Length, 0.002f, "prawie bez śniegu");
+                Assert.Greater(highest, 95f, "góry zaokrąglone wciąż są duże");
+            }
+            else
+            {
+                Assert.Less(forest, 0.3f, "góry skaliste są nagie");
+                Assert.Greater(rock, 0.1f, "góry skaliste mają skały i piargi");
+            }
+        }
+
         // [decyzja gracza] Uschnięte drzewa: najwięcej na bagnach, wszystkie cztery rodzaje, nigdy w rzece
         // ani w głębokiej wodzie.
         [Test]

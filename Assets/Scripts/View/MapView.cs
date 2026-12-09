@@ -178,7 +178,7 @@ namespace Osada.View
 
         void BuildBackdropTerrain(string name, MapBackdrop backdrop, float pixelError)
         {
-            BuildBackdropMaps(backdrop, out var color, out var material);
+            BuildBackdropMaps(backdrop, map.Recipe.RoundedMountains, out var color, out var material);
             BuildTerrain(name, new Vector3(backdrop.Origin, 0, backdrop.Origin), backdrop.Extent, backdrop.Samples,
                 backdrop.MaxHeight + 1f, Own(color), Own(material), backdrop.HeightAt, pixelError);
         }
@@ -217,6 +217,7 @@ namespace Osada.View
             color = NewTexture("Ground", n);
             material = NewTexture("GroundMaterial", n, true);
             grass = NewTexture("Grass", n, true);
+            bool rounded = map.Recipe.RoundedMountains;
             var colors = new Color32[n * n];
             var materials = new Color32[n * n];
             var grasses = new Color32[n * n];
@@ -226,7 +227,7 @@ namespace Osada.View
                 {
                     int i = MapData.Index(x, z);
                     float slope = Slope(map.Heights, n, x, z, 1f);
-                    colors[i] = GroundColor(map.Types[i], map.Ground[i], map.Forest[i], map.Heights[i], x, z, slope,
+                    colors[i] = GroundColor(map.Types[i], map.Ground[i], map.Forest[i], map.Heights[i], x, z, slope, rounded,
                         out materials[i]);
                     grasses[i] = Grass(map.Types[i], map.Forest[i], materials[i], x, z);
                     grasses[i] = WithFlowers(grasses[i], map.Ground[i], map.Forest[i], map.Wetland[i], x, z);
@@ -315,7 +316,7 @@ namespace Osada.View
             return grass;
         }
 
-        static void BuildBackdropMaps(MapBackdrop backdrop, out Texture2D color, out Texture2D material)
+        static void BuildBackdropMaps(MapBackdrop backdrop, bool rounded, out Texture2D color, out Texture2D material)
         {
             int size = backdrop.Samples - 1;
             color = NewTexture("Backdrop", size);
@@ -330,7 +331,7 @@ namespace Osada.View
                     float x = backdrop.Origin + (ix + 0.5f) * backdrop.Spacing;
                     float z = backdrop.Origin + (iz + 0.5f) * backdrop.Spacing;
                     float slope = Slope(backdrop.Heights, backdrop.Samples, ix, iz, backdrop.Spacing);
-                    var c = GroundColor(backdrop.Types[i], backdrop.Ground[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope,
+                    var c = GroundColor(backdrop.Types[i], backdrop.Ground[i], backdrop.Forest[i], backdrop.Heights[i], x, z, slope, rounded,
                         out materials[iz * size + ix]);
                     colors[iz * size + ix] = Darken(c, DistanceOutsideMap(x, z));
                 }
@@ -386,7 +387,7 @@ namespace Osada.View
         //   - skała w warstwach, śnieg, a pod wodą dno: żwir i piasek na płyciznach, muł w nurcie.
         // W lesie ziemię przykrywa ściółka, a na stromych zboczach poza górami prześwituje ziemia i skała.
         static Color32 GroundColor(TerrainType type, GroundKind ground, byte forestDensity, float h, float x, float z,
-                                   float slope, out Color32 material)
+                                   float slope, bool rounded, out Color32 material)
         {
             float patches = Noise.Fbm(x / 70f, z / 70f, 31, 3);   // duże plamy
             float fine = Noise.Value(x / 5f, z / 5f, 32);           // drobne zróżnicowanie
@@ -411,7 +412,7 @@ namespace Osada.View
                 case GroundKind.Rock:
                 case GroundKind.Scree when type == TerrainType.Mountain || type == TerrainType.Peak:
                 case GroundKind.AlpineMeadow when type == TerrainType.Mountain || type == TerrainType.Peak:
-                    return MountainColor(type, ground, h, x, z, slope, patches, fine, litter, out material);
+                    return MountainColor(type, ground, h, x, z, slope, patches, fine, litter, rounded, out material);
                 case GroundKind.Scree:
                 {
                     material = Weights(0.1f, 0.1f, 0, 0.5f);
@@ -435,7 +436,9 @@ namespace Osada.View
             }
             grass = Color.Lerp(grass, grass * 0.9f, fine);
             grass = Color.Lerp(grass, new Color32(74, 80, 50, 255), litter);    // ściółka i cień lasu
-            return Steepness(grass, slope, h, x, z, litter, out material);
+            // Góry zaokrąglone i wzgórza u ich stóp: zbocze porasta las, ziemia i skała prześwitują dopiero na urwiskach.
+            float steepFrom = rounded && h > 50f ? 1.25f : 0.55f;
+            return Steepness(grass, slope, h, x, z, litter, steepFrom, out material);
         }
 
         static Color ScreeColor(float fine, float shade) =>
@@ -447,16 +450,19 @@ namespace Osada.View
         // Góry: podłoże według rodzaju ziemi (hala, piarg), a skała i śnieg nakładane płynnie według nachylenia
         // i wysokości (te same progi co w Ground.cs), żeby w rzadszej siatce okolicy nie było kanciastych płatów.
         static Color MountainColor(TerrainType type, GroundKind ground, float h, float x, float z, float slope,
-                                   float patches, float fine, float litter, out Color32 material)
+                                   float patches, float fine, float litter, bool rounded, out Color32 material)
         {
             float shade = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.7f, patches));
             var rock = Rock(h, x, z, slope);
             Color under = ground == GroundKind.AlpineMeadow ? AlpineColor(shade) : ScreeColor(fine, shade);
             under = Color.Lerp(under, new Color32(74, 80, 50, 255), litter);
-            float rockW = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.85f, 1.25f, slope));
+            // Góry zaokrąglone (jak Beskidy): skała dopiero na bardzo stromych zboczach, śnieg tylko na najwyższych
+            // szczytach (te same progi co w Ground.cs) [propozycja Claude].
+            float rockW = rounded ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.25f, 1.6f, slope))
+                : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.85f, 1.25f, slope));
             if (ground == GroundKind.Rock)
                 rockW = Mathf.Max(rockW, 0.7f);
-            float snowLine = type == TerrainType.Peak ? 80f : 92f;
+            float snowLine = rounded ? (type == TerrainType.Peak ? 131f : 10000f) : type == TerrainType.Peak ? 80f : 92f;
             float snow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(snowLine - 6f, snowLine + 6f, h + (patches - 0.5f) * 14f))
                          * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 0.9f, slope + (fine - 0.5f) * 0.3f));
             // Śnieg nie jest jednolity: w zagłębieniach lekko niebieskawy, a skała miejscami prześwituje.
@@ -508,11 +514,12 @@ namespace Osada.View
             new Color32((byte)(Mathf.Clamp01(soil) * 255), (byte)(Mathf.Clamp01(rock) * 255),
                         (byte)(Mathf.Clamp01(snow) * 255), (byte)(Mathf.Clamp01(gravel) * 255));
 
-        static Color Steepness(Color grass, float slope, float h, float x, float z, float litter, out Color32 material)
+        static Color Steepness(Color grass, float slope, float h, float x, float z, float litter, float steepFrom,
+                               out Color32 material)
         {
             // Na stromych zboczach trawa się przerzedza i prześwituje ziemia, a dalej skała.
-            float earth = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 0.95f, slope));
-            float rock = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.95f, 1.4f, slope));
+            float earth = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(steepFrom, steepFrom + 0.4f, slope));
+            float rock = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(steepFrom + 0.4f, steepFrom + 0.85f, slope));
             var c = Color.Lerp(grass, new Color32(112, 96, 72, 255), earth * 0.7f);
             float soil = Mathf.Max(litter, earth * 0.85f) * (1 - rock);
             material = Weights(soil, rock, 0, 0);

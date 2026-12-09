@@ -22,7 +22,9 @@ namespace Osada.Simulation.Map
         const float MinErodeSlope = 0.25f;       // na łagodniejszym terenie kropla już nie żłobi, tylko odkłada
         // [propozycja Claude] Erozja żłobi najwyżej tyle metrów. Bez limitu ścinała granie o ok. 60 m
         // i pasma spadały do wysokości wzgórz (część map zostawała bez gór).
-        const float MaxCutMeters = 18f;
+        internal const float MaxCutMeters = 18f;
+        // [propozycja Claude] Góry zaokrąglone (jak Beskidy) trzyma las: erozja żłobi tylko płytkie doliny.
+        internal const float RoundedMaxCutMeters = 7f;
 
         const float Inertia = 0.05f;
         const float Capacity = 4f;
@@ -35,7 +37,7 @@ namespace Osada.Simulation.Map
         const int Radius = 3;
 
         // h: wysokości względne mapy (N×N). Zmienia je w miejscu.
-        public static void Apply(float[] h, MapRandom r)
+        public static void Apply(float[] h, MapRandom r, float maxCutMeters)
         {
             const int N = MapData.Resolution;
             int n = N / Cell;
@@ -66,7 +68,7 @@ namespace Osada.Simulation.Map
 
             // Zmiana wysokości z rzadszej siatki na pełną mapę (płynnie), z zanikaniem przy brzegu.
             for (int i = 0; i < g.Length; i++)
-                g[i] = MathF.Max(g[i] - before[i], -MaxCutMeters / Cell) / toCells;
+                g[i] = MathF.Max(g[i] - before[i], -maxCutMeters / Cell) / toCells;
             System.Threading.Tasks.Parallel.For(0, N, z =>
             {
                 for (int x = 0; x < N; x++)

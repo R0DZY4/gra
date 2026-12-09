@@ -40,6 +40,9 @@ namespace Osada.Simulation.Map
         internal const float HillMeters = HillN * HeightScale;
         const float MountainN = 0.58f;     // od tej: góry (nie do przejścia)
         const float PeakN = 0.92f;         // od tej: śnieżny szczyt
+        const float RoundedPeakN = 1.08f;  // w górach zaokrąglonych (prawie bez śniegu)
+        // [propozycja Claude] W górach zaokrąglonych od tej wysokości (ok. 105 m, z wahaniami) na wierzchołkach hale.
+        internal const float RoundedMeadowN = 0.87f;
 
         internal const float ValleyFalloffMeters = 60f;  // jak szeroko rzeka obniża teren wokół siebie
 
@@ -61,6 +64,9 @@ namespace Osada.Simulation.Map
             var r = new MapRandom(Noise.Hash(seed, attempt, 7919));
             int s = (int)(r.NextUInt() % 100000); // ziarno szumu
             var recipe = MapRecipe.CreateRandom(r);
+            // [propozycja Claude] Mniej więcej co druga mapa ma góry zaokrąglone, zalesione (jak Beskidy).
+            // Osobny los z hasha, więc reszta przepisu jest taka sama jak dawniej.
+            recipe.RoundedMountains = (Noise.Hash(seed, attempt, 5353) & 0xFFFF) < 0x8000;
             var map = new MapData(seed, attempt, recipe) { NoiseSeed = s };
 
             var h = new float[N * N];          // wysokość względna
@@ -73,10 +79,10 @@ namespace Osada.Simulation.Map
             Array.Fill(floorDist, float.MaxValue);
 
             BuildHeights(recipe, s, h);
-            Erosion.Apply(h, new MapRandom(Noise.Hash(seed, attempt, 2718)));
+            Erosion.Apply(h, new MapRandom(Noise.Hash(seed, attempt, 2718)), recipe.RoundedMountains ? Erosion.RoundedMaxCutMeters : Erosion.MaxCutMeters);
             var rivers = new RiverCells(riverDepth, riverLevel, isRiver, landFloor, floorDist);
             BuildRivers(map, recipe, r, s, h, rivers);
-            ClassifyTerrain(map.Types, h, riverDepth, isRiver, s);
+            ClassifyTerrain(map.Types, h, riverDepth, isRiver, s, recipe.RoundedMountains);
             BuildForest(map.Forest, map.Types, h, recipe, s);
             Woodland.MakeClearings(map.Forest, s);
             ConvertToMeters(map, h, rivers);
@@ -144,7 +150,7 @@ namespace Osada.Simulation.Map
             hgt += p.InnerRidges * Noise.SmoothStep(0.55f, 0.85f, ridges)
                    * Noise.SmoothStep(0.45f, 0.7f, Noise.Fbm(u * 2 * F, v * 2 * F, s + 33)) * 2.2f;
 
-            return hgt + MountainsHeight(p.Ranges, p.Massifs, s, u, v);
+            return hgt + MountainsHeight(p.Ranges, p.Massifs, s, u, v, p.RoundedMountains);
         }
 
         // Rzeźba gór: ostre granie, żebra i żleby między nimi (szum wieloskalowych grzbietów
@@ -160,6 +166,28 @@ namespace Osada.Simulation.Map
             return 0.5f + 0.6f * rm + 0.35f * broad;
         }
 
+        // Rzeźba gór zaokrąglonych (jak Beskidy): tylko łagodne garby i siodła, bez ostrych grzbietów.
+        // Mnożnik ok. 0,85–1,15. [propozycja Claude]
+        internal static float RoundedDetail(int s, float u, float v)
+        {
+            const float F = FeatureScale;
+            float broad = Noise.Fbm(u * 3 * F, v * 3 * F, s + 143, 3);
+            float knolls = Noise.Fbm(u * 7 * F, v * 7 * F, s + 144, 3);
+            return 0.75f + 0.35f * broad + 0.15f * knolls;
+        }
+
+        // Przekrój góry zaokrąglonej: okrągły, szeroki wierzchołek i długie, łagodnie wklęsłe zbocze.
+        internal static float RoundedProfile(float x)
+        {
+            if (x >= 1)
+                return 0;
+            if (x < 0)
+                x = 0;
+            return 1 - x * x * (3 - 2 * x);
+        }
+
+        internal static float Profile(float x, bool rounded) => rounded ? RoundedProfile(x) : MountainProfile(x);
+
         // Wysokość, którą dokładają pasma górskie i masywy. Używane dla mapy i dla gór w okolicy.
         // Długość pasm rośnie z mapą, szerokość trochę wolniej.
         // [decyzja gracza: góry jak w rzeczywistości, bez prostych grzbietów] Pasmo nie jest prostym wałem:
@@ -169,11 +197,13 @@ namespace Osada.Simulation.Map
         //   - zarys pasma i masywu jest postrzępiony (zatoki dolin, wysunięte ostrogi).
         // Zbocze opada płynnie od grani do podnóża, bez półki w połowie. Sąsiednie pasma, masywy i żebra łączą się
         // łagodnie (gładkie maksimum), bez ostrej krawędzi tam, gdzie się spotykają. [liczby: propozycja Claude]
-        internal static float MountainsHeight(List<MountainRange> ranges, List<Massif> massifs, int s, float u, float v)
+        // Góry zaokrąglone (rounded): okrągłe wierzchołki, długie łagodne grzbiety [propozycja Claude].
+        internal static float MountainsHeight(List<MountainRange> ranges, List<Massif> massifs, int s, float u, float v,
+                                              bool rounded)
         {
             const float F = FeatureScale;
             // [propozycja Claude] 1,4: pasma i masywy szersze niż dawniej (były wąskimi grzbietami).
-            float widthScale = 1.4f / MathF.Sqrt(F);
+            float widthScale = 1.4f / MathF.Sqrt(F) * (rounded ? 0.82f : 1f);
             if (ranges.Count == 0 && massifs.Count == 0)
                 return 0;
             // Postrzępiony zarys: punkt przesunięty szumem (zatoki i ostrogi na skraju gór).
@@ -186,7 +216,7 @@ namespace Osada.Simulation.Map
             float hgt = 0;
             foreach (var range in ranges)
             {
-                var shape = RangeShape.For(range, s, widthScale);
+                var shape = RangeShape.For(range, s, widthScale, rounded);
                 if (wu < shape.MinX || wu > shape.MaxX || wv < shape.MinY || wv > shape.MaxY)
                     continue;
                 hgt = SmoothMax(hgt, shape.Height(wu, wv));
@@ -201,9 +231,11 @@ namespace Osada.Simulation.Map
                 // Masyw nie jest kołem: promień zmienia się z kierunkiem (płaty i wcięcia).
                 float ax = d > 1e-5f ? dx / d : 1, ay = d > 1e-5f ? dy / d : 0;
                 float lobes = 0.7f + 0.6f * Noise.Fbm(ax * 1.6f + m.Center.X * 9, ay * 1.6f + m.Center.Y * 9, s + 66, 3);
-                hgt = SmoothMax(hgt, MountainProfile(d / (radius * 1.9f * lobes)) * m.Strength);
+                hgt = SmoothMax(hgt, Profile(d / (radius * 1.9f * lobes), rounded) * m.Strength);
             }
-            return hgt > 0 ? hgt * MountainDetail(s, u, v) : 0;
+            // Góry zaokrąglone są pełniejsze (okrągły wierzchołek), więc trochę niższe i węższe: inaczej zajmowały dwa razy
+            // więcej mapy niż skaliste.
+            return hgt > 0 ? hgt * (rounded ? 0.85f * RoundedDetail(s, u, v) : MountainDetail(s, u, v)) : 0;
         }
 
         // Przekrój góry: 1 na grani, 0 u podnóża (x = 1), płynnie, bez półki. Grań lekko zaostrzona.
@@ -238,28 +270,30 @@ namespace Osada.Simulation.Map
             const float FootReach = 2.1f; // podnóże sięga tyle szerokości grani od niej (średnio)
             const float ReachWobble = 0.2f; // o tyle (w obie strony) zasięg podnóża zmienia się z miejscem
             int salt;
+            bool rounded;
             Vec2[] crest;
             float[] width, height;
             readonly List<(Vec2 a, Vec2 b, float w, float h0, float h1)> spurs = new List<(Vec2, Vec2, float, float, float)>();
             public float MinX, MaxX, MinY, MaxY;
 
-            public static RangeShape For(MountainRange range, int s, float widthScale)
+            public static RangeShape For(MountainRange range, int s, float widthScale, bool rounded)
             {
                 if (range.Shape is RangeShape ready)
                     return ready;
                 lock (range)
                 {
                     if (range.Shape == null)
-                        range.Shape = Build(range, s, widthScale);
+                        range.Shape = Build(range, s, widthScale, rounded);
                     return (RangeShape)range.Shape;
                 }
             }
 
-            static RangeShape Build(MountainRange range, int s, float widthScale)
+            static RangeShape Build(MountainRange range, int s, float widthScale, bool rounded)
             {
                 var shape = new RangeShape();
                 int salt = (int)(Noise.Hash(s, (int)(range.A.X * 10000), (int)(range.A.Y * 10000)) % 100000);
                 shape.salt = salt;
+                shape.rounded = rounded;
                 var r = new MapRandom(Noise.Hash(salt, 41, 43));
                 var along = range.B - range.A;
                 float length = along.Length;
@@ -281,7 +315,9 @@ namespace Osada.Simulation.Map
                     shape.width[i] = baseWidth * (0.45f + 0.55f * ends) * (0.65f + 0.7f * Noise.Fbm(t * 4f, 1.9f, salt + 2, 2));
                     // Szczyty i przełęcze wzdłuż grani.
                     float peaks = Noise.Fbm(t * 6f, 3.1f, salt + 3, 3);
-                    shape.height[i] = range.Strength * (0.55f + 0.45f * MathF.Sqrt(ends)) * (0.72f + 0.5f * peaks);
+                    // Góry zaokrąglone: długie grzbiety z łagodnymi siodłami zamiast wyraźnych szczytów i przełęczy.
+                    float relief = rounded ? 0.85f + 0.25f * peaks : 0.72f + 0.5f * peaks;
+                    shape.height[i] = range.Strength * (0.55f + 0.45f * MathF.Sqrt(ends)) * relief;
                 }
                 // Boczne żebra: krótsze, niższe grzbiety odchodzące od grani na boki.
                 int spurCount = 3 + r.Next(5);
@@ -332,7 +368,7 @@ namespace Osada.Simulation.Map
                     if (d > w * reach)
                         continue;
                     float hh = height[i] + (height[i + 1] - height[i]) * t;
-                    best = MathF.Max(best, MountainProfile(d / (w * reach)) * hh);
+                    best = MathF.Max(best, Profile(d / (w * reach), rounded) * hh);
                 }
                 foreach (var sp in spurs)
                 {
@@ -340,7 +376,7 @@ namespace Osada.Simulation.Map
                     float w = sp.w * (1 - 0.4f * t);
                     if (d > w * reach)
                         continue;
-                    best = SmoothMax(best, MountainProfile(d / (w * reach)) * (sp.h0 + (sp.h1 - sp.h0) * t));
+                    best = SmoothMax(best, Profile(d / (w * reach), rounded) * (sp.h0 + (sp.h1 - sp.h0) * t));
                 }
                 return best;
             }
@@ -1348,7 +1384,7 @@ namespace Osada.Simulation.Map
         const float DeepWaterThreshold = 0.3f;
         const float FordDepth = 0.24f; // względna głębokość dna w brodzie (poniżej DeepWaterThreshold, więc da się przejść)
 
-        static void ClassifyTerrain(TerrainType[] types, float[] h, float[] riverDepth, bool[] isRiver, int s)
+        static void ClassifyTerrain(TerrainType[] types, float[] h, float[] riverDepth, bool[] isRiver, int s, bool rounded)
         {
             Parallel.For(0, N, z =>
             {
@@ -1358,20 +1394,23 @@ namespace Osada.Simulation.Map
                     if (isRiver[i])
                         types[i] = riverDepth[i] > DeepWaterThreshold ? TerrainType.DeepWater : TerrainType.ShallowWater;
                     else
-                        types[i] = ClassifyLand(h[i], s, (x + 0.5f) / N, (z + 0.5f) / N);
+                        types[i] = ClassifyLand(h[i], s, (x + 0.5f) / N, (z + 0.5f) / N, rounded);
                 }
             });
         }
 
         // Granica skał (i śniegu) nie leży na jednej poziomicy: zmienia się z miejscem o kilka metrów (co ok. 100 m).
         // Przy stałym progu długie, równe zbocze dawało granicę skał prostą jak od linijki. [propozycja Claude]
-        internal static TerrainType ClassifyLand(float hN, int s, float u, float v)
+        // Góry zaokrąglone (jak Beskidy) prawie bez śniegu: szczyt ze śniegiem dopiero od ok. 130 m, czyli rzadko
+        // [propozycja Claude]. Nadal są to góry: nie da się po nich chodzić ani budować.
+        internal static TerrainType ClassifyLand(float hN, int s, float u, float v, bool rounded)
         {
             // +0,008 (ok. 1 m): wahania progu nie powiększają gór (na wklęsłym podnóżu niższy próg zyskuje więcej niż wyższy traci).
             // Szum liczymy tylko blisko progów (wahania sięgają najwyżej ok. 0,12): dalej wynik i tak ten sam.
-            bool nearEdge = MathF.Abs(hN - MountainN) < 0.13f || MathF.Abs(hN - PeakN) < 0.13f;
+            float peakN = rounded ? RoundedPeakN : PeakN;
+            bool nearEdge = MathF.Abs(hN - MountainN) < 0.13f || MathF.Abs(hN - peakN) < 0.13f;
             float jitter = nearEdge ? (Noise.Fbm(u * 20f, v * 20f, s + 67, 3) - 0.5f) * 0.22f + 0.008f : 0f;
-            return hN > PeakN + jitter ? TerrainType.Peak
+            return hN > peakN + jitter ? TerrainType.Peak
                 : hN > MountainN + jitter ? TerrainType.Mountain
                 : hN > HillN ? TerrainType.Hill
                 : TerrainType.Meadow;
@@ -1398,6 +1437,15 @@ namespace Osada.Simulation.Map
         {
             float freq = p.ForestFrequency * FeatureScale;
             float f = Noise.WarpedFbm(u * freq, v * freq, s + 120);
+            // [decyzja gracza] Góry zaokrąglone (jak Beskidy): las iglasty prawie po sam wierzchołek, z polanami;
+            // na wierzchołkach (powyżej ok. 96 m) hale z pojedynczymi kępami drzew [progi: propozycja Claude].
+            // Także wysokie wzgórza u ich stóp porasta las, a nie hala.
+            if (p.RoundedMountains && (t == TerrainType.Mountain || t == TerrainType.Peak || hN > Ground.HighN))
+            {
+                if (hN > RoundedMeadowN - 0.02f)
+                    return f > p.ForestThreshold + 0.1f ? (byte)1 : (byte)0;
+                return f > p.ForestThreshold - 0.2f ? (byte)2 : f > p.ForestThreshold - 0.26f ? (byte)1 : (byte)0;
+            }
             if ((t == TerrainType.Meadow || t == TerrainType.Hill) && f > p.ForestThreshold)
                 return f > p.ForestThreshold + 0.06f ? (byte)2 : (byte)1;
             if (t == TerrainType.Mountain && f > p.ForestThreshold + 0.04f && hN < 0.66f)
@@ -1476,7 +1524,7 @@ namespace Osada.Simulation.Map
                     float a = water[z0 * wn + x0] + (water[z0 * wn + x0 + 1] - water[z0 * wn + x0]) * tx;
                     float b = water[(z0 + 1) * wn + x0] + (water[(z0 + 1) * wn + x0 + 1] - water[(z0 + 1) * wn + x0]) * tx;
                     float distance = a + (b - a) * tz;
-                    var g = Ground.Classify(s, x + 0.5f, z + 0.5f, map.Types[i], map.Heights[i], slope, distance);
+                    var g = Ground.Classify(s, x + 0.5f, z + 0.5f, map.Types[i], map.Heights[i], slope, distance, map.Recipe.RoundedMountains);
                     map.Ground[i] = g;
                     map.Forest[i] = Ground.LimitForest(g, map.Forest[i], s, x + 0.5f, z + 0.5f);
                 }
