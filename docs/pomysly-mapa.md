@@ -42,7 +42,12 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 
 - [x] **A. Góry wysokie, skaliste** (jak Tatry): ostre granie, nagie skały, śnieg na szczytach, piargi i kosodrzewina. *(To jedyny typ, który jest teraz w grze. 2026-12-09 jego wygląd poprawiono: grań się wije, ma szczyty, przełęcze i boczne żebra, masywy mają nieregularny zarys, nie ma już prostych grzbietów i schodków.)* **Autor wybrał go do gry.**
 - [x] **B. Góry zaokrąglone, zalesione** (jak Beskidy): łagodne, okrągłe szczyty i długie grzbiety, prawie po sam wierzchołek porośnięte lasem iglastym, na szczytach polany i hale, prawie bez śniegu i z niewielką ilością skał. Spokojne i zielone, ale wciąż duże. **Autor wybrał go do gry.** *(Zrobione. Rodzaj gór jest losowany dla całej mapy, więc wszystkie góry na mapie i w okolicy są takie same. Mniej więcej co druga mapa ma Beskidy, a co druga Tatry. Beskidy nadal są górami: nie da się po nich chodzić ani na nich budować.)*
-- [ ] Różny kolor skały niezależnie od rodzaju góry: szary granit, jasny wapień, rudawy piaskowiec. *(Autor jeszcze się nie wypowiedział.)*
+- [ ] **Kolor skały zależy od rodzaju gór** (decyzja autora z 2026-12-09, wariant A: kolor skały idzie za rodzajem gór losowanym dla całej mapy):
+  - **Tatry, tak jak w naturze (decyzja autora):** wysokie granie i szczyty z szarego, chłodnego granitu o drobnym ziarnie, a niższe zbocza i boczne żebra z jasnoszarego, prawie białego wapienia. Przejście między nimi jest płynne, a nie ostre.
+  - **Beskidy:** ciepły, szarobrązowy, miejscami lekko rudawy piaskowiec na urwiskach i skałkach, tam gdzie spod lasu wychodzi skała. Ciemniejszy, szary, warstwowany łupek tylko tam, gdzie woda wcięła się głębiej, np. w wąwozach rzek.
+  - **Co dostaje kolor skały z okolicy:** urwiska i ściany gór, głazy w lesie i na łąkach, skałki na wzgórzach oraz żwir na łachach i dnie rzek, bo rzeka niesie kamienie z gór, przez które płynie. Piarg zachowuje szarozieloną barwę i tylko lekko przejmuje odcień skały.
+  - **Bez zmian:** śnieg na szczytach. Głazy w lesie dalej są omszałe, zielonkawe z wierzchu.
+  - **Kontrast:** wszystkie kolory skał mają podobną jasność i niskie nasycenie, tak jak zielenie ziemi. Różnicę widać przy porównaniu dwóch map, ale na jednej mapie nic się nie wybija. Wapień jest najwyżej trochę jaśniejszy niż dzisiejsza skała, a piaskowiec ciepłoszary, nie pomarańczowy.
 
 ## Mokradła
 
