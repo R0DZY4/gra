@@ -279,6 +279,69 @@ namespace Osada.Simulation.Map
             }
         }
 
+        // [decyzja gracza] Uschnięte drzewa: stojące nagie pnie złamane na różnej wysokości, pnie z kilkoma
+        // gołymi gałęziami, przewrócone kłody (często leżące w wodzie) i niskie pniaki. Najwięcej w biomie bagien,
+        // trochę w olsach, pojedyncze przy starorzeczach. [liczby: propozycja Claude] Na bagnie średnio jedno
+        // na ok. 210 m², w olsie na ok. 900 m², przy starorzeczu na ok. 3000 m²; w głębszej wodzie (ponad
+        // ok. 1 m) nic nie stoi. Wołane po ShapeTrees (uschnięte drzewa mają własną wielkość) i z własnym
+        // losem, więc reszta drzew się nie zmienia.
+        public static void PlaceDeadTrees(MapData map, MapRandom r)
+        {
+            const int block = 6;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), pick = r.NextFloat(), size = r.Range(0.7f, 1.3f);
+                float leanAngle = r.NextFloat() * MathF.PI * 2, lean = r.NextFloat();
+                int cx = Math.Min((int)x, N - 1), cz = Math.Min((int)z, N - 1);
+                int i = MapData.Index(cx, cz);
+                var wet = map.Wetland[i];
+                float density = wet == WetlandKind.Swamp ? 0.17f
+                    : wet == WetlandKind.AlderCarr ? 0.04f
+                    : NearOxbow(map, cx, cz) ? 0.012f : 0;
+                if (chance >= density)
+                    continue;
+                var t = map.Types[i];
+                float water = map.StillWater[i];
+                if (map.WaterDepth[i] > 0 || MapGenerator.IsWater(t) || t == TerrainType.Peak || water > 1.0f)
+                    continue;
+                if (wet == WetlandKind.Oxbow || (wet == WetlandKind.None && water > 0))
+                    continue; // przy starorzeczu tylko na brzegu, nie w samej wodzie
+                bool inWater = water > 0.05f;
+                TreeKind kind;
+                if (inWater)
+                    // W wodzie: przewrócone kłody i sterczące pnie, rzadziej całe martwe drzewa.
+                    kind = pick < 0.45f ? TreeKind.DeadLog : pick < 0.85f ? TreeKind.DeadSnag : TreeKind.DeadBranched;
+                else
+                    kind = pick < 0.35f ? TreeKind.DeadSnag : pick < 0.6f ? TreeKind.DeadBranched
+                        : pick < 0.8f ? TreeKind.DeadLog : TreeKind.DeadStump;
+                // Martwe pnie stoją krzywo: pochylenie do ok. 12°, kłody i pniaki leżą/stoją prosto.
+                float tilt = kind == TreeKind.DeadSnag || kind == TreeKind.DeadBranched ? lean * lean * 12f : 0;
+                map.Trees.Add(new TreeData
+                {
+                    X = x, Z = z, Size = size, Kind = kind,
+                    LeanX = MathF.Cos(leanAngle) * tilt, LeanZ = MathF.Sin(leanAngle) * tilt
+                });
+            }
+        }
+
+        // Czy w promieniu ok. 12 m jest woda starorzecza.
+        static bool NearOxbow(MapData map, int cx, int cz)
+        {
+            for (int dz = -12; dz <= 12; dz += 3)
+            for (int dx = -12; dx <= 12; dx += 3)
+            {
+                int x = cx + dx, z = cz + dz;
+                if (x < 0 || z < 0 || x >= N || z >= N)
+                    continue;
+                int k = MapData.Index(x, z);
+                if (map.Wetland[k] == WetlandKind.Oxbow && map.StillWater[k] > 0)
+                    return true;
+            }
+            return false;
+        }
+
         // Otwarta łąka: bez lasu (także w promieniu clear), wody, mokradeł, łach i stromizny.
         static bool OpenMeadow(MapData map, float x, float z, float clear)
         {

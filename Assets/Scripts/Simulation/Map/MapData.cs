@@ -25,7 +25,12 @@ namespace Osada.Simulation.Map
         Riparian,  // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek, na mokrej łące
         Alder,     // ols: gęste olchy na mokradle
         Solitary,  // samotne, rozłożyste drzewo liściaste na łące (Woodland.cs)
-        Birch      // brzoza: białe pnie, na skraju lasu i na wrzosowiskach
+        Birch,     // brzoza: białe pnie, na skraju lasu i na wrzosowiskach
+        // Uschnięte drzewa (Woodland.PlaceDeadTrees): najwięcej na bagnach, trochę w olsach, pojedyncze przy starorzeczach.
+        DeadSnag,     // stojący, nagi pień złamany na różnej wysokości
+        DeadBranched, // martwe drzewo z kilkoma gołymi gałęziami
+        DeadLog,      // przewrócona kłoda (często w wodzie)
+        DeadStump     // niski pniak
     }
 
     // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).

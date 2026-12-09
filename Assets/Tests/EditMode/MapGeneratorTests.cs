@@ -59,7 +59,7 @@ namespace Osada.Simulation.Tests
                 Assert.Greater(fertile, counts[(int)open], $"więcej {open} niż żyznej łąki");
             }
             foreach (var tree in map.Trees)
-                if (tree.Kind != TreeKind.Alder)   // olchy w olsach to osobny wygląd
+                if (tree.Kind != TreeKind.Alder && tree.Kind < TreeKind.DeadSnag)   // olchy w olsach i uschnięte drzewa to osobny wygląd
                     Assert.AreEqual(tree.Kind == TreeKind.Riparian, map.GroundAt(tree.X, tree.Z) == GroundKind.WetMeadow);
         }
 
@@ -422,6 +422,31 @@ namespace Osada.Simulation.Tests
             Assert.AreEqual(MovementCostGrid.Impassable, MovementCostGrid.CostFor(TerrainType.Mountain, 0));
             Assert.AreEqual(MovementCostGrid.Impassable, MovementCostGrid.CostFor(TerrainType.DeepWater, 0));
             Assert.Greater(MovementCostGrid.CostFor(TerrainType.ShallowWater, 0), MovementCostGrid.Normal);
+        }
+
+        // [decyzja gracza] Uschnięte drzewa: najwięcej na bagnach, wszystkie cztery rodzaje, nigdy w rzece
+        // ani w głębokiej wodzie.
+        [Test]
+        public void DeadTreesGrowMostlyOnSwamps()
+        {
+            var map = MapGenerator.Generate(254);
+            int dead = 0, onSwamp = 0;
+            var kinds = new System.Collections.Generic.HashSet<TreeKind>();
+            foreach (var tree in map.Trees)
+            {
+                if (tree.Kind < TreeKind.DeadSnag)
+                    continue;
+                dead++;
+                kinds.Add(tree.Kind);
+                int i = MapData.Index((int)tree.X, (int)tree.Z);
+                if (map.Wetland[i] == WetlandKind.Swamp)
+                    onSwamp++;
+                Assert.AreEqual(0f, map.WaterDepth[i], "uschnięte drzewo w rzece");
+                Assert.LessOrEqual(map.StillWater[i], 1.0f, "uschnięte drzewo w głębokiej wodzie");
+            }
+            Assert.Greater(dead, 30);
+            Assert.Greater(onSwamp, dead / 2);
+            Assert.AreEqual(4, kinds.Count);
         }
     }
 }

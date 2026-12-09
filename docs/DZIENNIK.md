@@ -894,3 +894,30 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 - 46 testów przechodzi.
 - Skan 100 map: wszystkie przechodzą sprawdzenie grywalności, zero zawrotek, 46 jezior (15 przy rzece, 31 osobno), bagno na 50 mapach.
 - Zrzut z gry (mapa 977): brzegi rzeki mają zatoczki i cyple zamiast dwóch równych linii.
+
+## 2026-12-09 · Mieszanie wody rzeki i jeziora, uschnięte drzewa na bagnach
+
+**Prośby gracza:**
+- Gdy rzeka płynie przy bagnie (ma zmienioną barwę) i wpada do jeziora, kolory wody rzeki i jeziora mają się naturalnie mieszać.
+- Uschnięte drzewa na bagnach (pomysł z listy): złamane nagie pnie, pnie z gołymi gałęziami, kłody w wodzie, pniaki. Najwięcej na bagnach, trochę w olsach, pojedyncze przy starorzeczach.
+
+**Przyczyna ostrej granicy barw:**
+- Barwa bagna na rzece zależała tylko od odległości od bagna, a woda jeziora przy ujściu zaczynała zawsze od barwy zwykłej rzeki.
+- Rzeka zabarwiona przez bagno i jezioro nie przechodziły więc w siebie płynnie.
+
+**Co zrobiłem:**
+- Woda jeziora przy ujściu bierze barwę tej rzeki, która do niego wpada (także zabarwionej przez bagno), i płynnie przechodzi w wodę jeziora na ok. 90 m (wcześniej 50 m).
+- Barwa rzeki w jeziorze jest rozmyta na ok. 30 m. Między wpływem przy bagnie a wypływem bez niego nie ma ostrej linii.
+- Nurt rzeki zanika w jeziorze razem z jej wodą.
+- Uschnięte drzewa to cztery nowe rodzaje drzew w symulacji: złamany pień, martwe drzewo z gałęziami, kłoda, pniak.
+  - Rozmieszczone osobnym losem po reszcie drzew, więc las się nie zmienia.
+  - Na bagnie średnio jedno na ok. 210 m², w olsie na ok. 900 m², przy starorzeczu (tylko na brzegu) na ok. 3000 m².
+  - W wodzie częściej kłody i sterczące pnie. Nic nie stoi w rzece ani w wodzie głębszej niż ok. 1 m.
+- Wygląd: wyblakłe, srebrzystoszare drewno, a końce, złamania, wnętrze pniaka i korzenie kłody ciemne i mokre.
+  - Złamane pnie mają poszarpany wierzch z drzazgami.
+  - Kłody w wodzie leżą tuż pod lustrem i wystają z niego.
+
+**Sprawdzone:**
+- 47 testów przechodzi, w tym nowy: na mapie z bagnem są wszystkie cztery rodzaje, większość na bagnie, żaden w rzece ani w głębokiej wodzie.
+- Skan 100 map: wszystkie przechodzą sprawdzenie grywalności.
+- Zrzuty z gry (mapa 254): woda jeziora przy ujściu przechodzi płynnie w barwę rzeki; na bagnie stoją pnie i pniaki, a w oczkach leżą kłody.

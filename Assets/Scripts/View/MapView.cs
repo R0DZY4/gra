@@ -68,7 +68,12 @@ namespace Osada.View
             BuildStartMarker();
 
             vegetation = new VegetationView(treeMaterial, ownedAssets);
-            vegetation.AddTrees(map.Trees, map.HeightAt, map.Seed, 1f);
+            // Lustro wody stojącej (albo grunt): kłody w wodzie leżą tuż pod nim, a nie na dnie.
+            vegetation.AddTrees(map.Trees, map.HeightAt, map.Seed, 1f, (x, z) =>
+            {
+                int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
+                return map.StillWater[i] > 0 ? map.Heights[i] + map.StillWater[i] : map.HeightAt(x, z);
+            });
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
             vegetation.AddBushes(map);
             vegetation.AddRocks(map);

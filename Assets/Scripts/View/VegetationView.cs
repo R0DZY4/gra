@@ -3,6 +3,8 @@
 //   - iglaste (świerk): krótki pień i trzy stożki jeden nad drugim, ciemna zieleń,
 //   - liściaste (dąb, buk, olcha): wyższy pień i nieregularna, kulista korona, jaśniejsza zieleń,
 //   - krzaki: dwa rodzaje (jaśniejsze liściaste i ciemniejsze, jak jałowiec), kilka brył przy ziemi.
+//   - uschnięte drzewa (decyzja gracza): nagie, złamane pnie, martwe drzewa z gołymi gałęziami,
+//     przewrócone kłody (w wodzie leżą tuż pod lustrem) i pniaki; wyblakłe, szare drewno.
 // Gdzie rośnie jaki rodzaj drzewa, decyduje symulacja (TreeData.Kind). Krzaki to na razie tylko ozdoba widoku.
 //
 // Wydajność (decyzja gracza: „zoptymalizuj wszystko”) [propozycja Claude: sposób]:
@@ -38,6 +40,10 @@ namespace Osada.View
         static readonly Color StoneColor = new Color32(138, 134, 124, 255);   // kamień na łące: jasnoszary
         static readonly Color MossyColor = new Color32(98, 104, 84, 255);     // głaz w lesie: szary z mchem
         static readonly Color OutcropColor = new Color32(128, 122, 112, 255); // skałka: ciepła szarość
+        // [propozycja Claude] Uschnięte drzewo: wyblakłe, srebrzystoszare drewno bez kory, a przy wodzie,
+        // na złamaniach i w środku pniaka ciemne, mokre i omszałe.
+        static readonly Color DeadWoodColor = new Color32(128, 120, 106, 255);
+        static readonly Color WetWoodColor = new Color32(62, 58, 44, 255);
 
         // Odległości (m), do których rysujemy wersję 0, 1 i 2 bryły. Dalej rośliny nie ma.
         static readonly float[] TreeLods = { 160f, 650f, 100000f };
@@ -45,10 +51,12 @@ namespace Osada.View
         static readonly float[] StoneLods = { 60f, 220f };
         static readonly float[] BoulderLods = { 120f, 500f };
         static readonly float[] OutcropLods = { 250f, 1500f, 100000f };
+        static readonly float[] LogLods = { 90f, 400f };   // kłody i pniaki: niskie, z daleka niewidoczne
 
         readonly Material template;
         readonly List<Object> owned;
         readonly Mesh[] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods, bushLods, rockLods, outcropLods;
+        readonly Mesh[] snagLods, branchedLods, logLods, stumpLods;
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
 
@@ -65,6 +73,10 @@ namespace Osada.View
             bushLods = new[] { Own(BuildBush(0)), Own(BuildBush(1)) };
             rockLods = new[] { Own(BuildRock(0)), Own(BuildRock(1)) };
             outcropLods = new[] { Own(BuildOutcrop(0)), Own(BuildOutcrop(1)), Own(BuildOutcrop(2)) };
+            snagLods = new[] { Own(BuildSnag(0)), Own(BuildSnag(1)), Own(BuildSnag(2)) };
+            branchedLods = new[] { Own(BuildBranched(0)), Own(BuildBranched(1)), Own(BuildBranched(2)) };
+            logLods = new[] { Own(BuildLog(0)), Own(BuildLog(1)) };
+            stumpLods = new[] { Own(BuildStump(0)), Own(BuildStump(1)) };
         }
 
         T Own<T>(T asset) where T : Object
@@ -85,8 +97,16 @@ namespace Osada.View
         static Vector3 Squat(Vector3 scale, float squat) => new Vector3(scale.x, scale.y * squat, scale.z);
 
         // Dodaje drzewa. brightness < 1 przyciemnia je (okolica za granicą mapy).
-        public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness)
+        // surfaceAt: lustro wody stojącej albo grunt (dla kłód leżących w wodzie); null = grunt.
+        public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness,
+                             System.Func<float, float, float> surfaceAt = null)
         {
+            var deadWood = NewMaterial("DeadWood", DeadWoodColor, brightness);
+            var wetWood = NewMaterial("WetWood", WetWoodColor, brightness);
+            var snags = new Layer(snagLods, new[] { deadWood, wetWood }, TreeLods);
+            var branched = new Layer(branchedLods, new[] { deadWood, wetWood }, TreeLods);
+            var logs = new Layer(logLods, new[] { deadWood, wetWood }, LogLods);
+            var stumps = new Layer(stumpLods, new[] { deadWood, wetWood }, LogLods);
             var trunk = NewMaterial("Trunk", TrunkColor, brightness);
             var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness) }, TreeLods);
             var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness) }, TreeLods);
@@ -109,6 +129,39 @@ namespace Osada.View
                 // Lekko różne proporcje, żeby las nie wyglądał jak z jednej foremki.
                 float stretch = 0.9f + (float)random.NextDouble() * 0.2f;
                 var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
+                // Uschnięte drzewa: rozmiary z losu widoku (las i tak się nie zmienia, bo są na końcu listy).
+                if (tree.Kind == TreeKind.DeadSnag)
+                {
+                    // Złamany na różnej wysokości: od ok. 3 do 11 m.
+                    float h = (3f + (float)random.NextDouble() * 8f) * tree.Size;
+                    snags.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(5f, h, 5f) * Mathf.Sqrt(tree.Size)), h);
+                    continue;
+                }
+                if (tree.Kind == TreeKind.DeadBranched)
+                {
+                    float h = (8f + (float)random.NextDouble() * 4f) * tree.Size;
+                    branched.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(h * 0.7f, h, h * 0.7f)), h);
+                    continue;
+                }
+                if (tree.Kind == TreeKind.DeadLog)
+                {
+                    // Kłoda leży płasko: na gruncie albo tuż pod lustrem wody (wystaje z niej górna część).
+                    float ground = heightAt(tree.X, tree.Z);
+                    float surface = surfaceAt != null ? surfaceAt(tree.X, tree.Z) : ground;
+                    var at = new Vector3(tree.X, Mathf.Max(ground + 0.15f, surface - 0.1f), tree.Z);
+                    float length = (5f + (float)random.NextDouble() * 5f) * tree.Size;
+                    float thick = (0.5f + (float)random.NextDouble() * 0.25f) * Mathf.Sqrt(tree.Size);
+                    var lying = Quaternion.Euler(0, (float)random.NextDouble() * 360f, ((float)random.NextDouble() - 0.5f) * 6f);
+                    logs.Add(at, Matrix4x4.TRS(at, lying, new Vector3(length, thick, thick)), thick);
+                    continue;
+                }
+                if (tree.Kind == TreeKind.DeadStump)
+                {
+                    float w = (0.6f + (float)random.NextDouble() * 0.35f) * Mathf.Sqrt(tree.Size);
+                    float h = 0.4f + (float)random.NextDouble() * 0.6f;
+                    stumps.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(w, h + 0.3f, w)), h);
+                    continue;
+                }
                 if (tree.Kind == TreeKind.Conifer)
                     conifers.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Alder)
@@ -128,6 +181,10 @@ namespace Osada.View
                 else
                     deciduous.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
             }
+            Finish(snags);
+            Finish(branched);
+            Finish(logs);
+            Finish(stumps);
             Finish(conifers);
             Finish(deciduous);
             Finish(willows);
@@ -464,6 +521,23 @@ namespace Osada.View
                     Triangle(submesh, pts[faces[k]], pts[faces[k + 2]], pts[faces[k + 1]]);
             }
 
+            // Ścięty stożek o osi od a do b (dowolnie skierowanej): gałąź, kłoda. Bez denek.
+            public void Limb(int submesh, int sides, Vector3 a, Vector3 b, float radiusA, float radiusB)
+            {
+                var axis = (b - a).normalized;
+                var side = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+                var up = Vector3.Cross(side, axis);
+                for (int s = 0; s < sides; s++)
+                {
+                    float a0 = s / (float)sides * Mathf.PI * 2, a1 = (s + 1) / (float)sides * Mathf.PI * 2;
+                    var d0 = side * Mathf.Cos(a0) + up * Mathf.Sin(a0);
+                    var d1 = side * Mathf.Cos(a1) + up * Mathf.Sin(a1);
+                    Vector3 p0 = a + d0 * radiusA, p1 = a + d1 * radiusA, q0 = b + d0 * radiusB, q1 = b + d1 * radiusB;
+                    Triangle(submesh, p0, q1, p1);
+                    Triangle(submesh, p0, q0, q1);
+                }
+            }
+
             public Mesh Build(string name)
             {
                 var mesh = new Mesh { name = name };
@@ -623,6 +697,133 @@ namespace Osada.View
             else
                 b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.3f, 0.36f, 0.3f), 41, false);
             return b.Build("Alder" + lod);
+        }
+
+        // --- Uschnięte drzewa (decyzja gracza). Część 0: wyblakłe drewno, część 1: ciemne, mokre drewno.
+
+        // Poszarpany koniec złamanego pnia na wysokości y: ciemne wnętrze i kilka drzazg sterczących do góry.
+        static void BrokenTop(MeshBuilder b, int sides, float y, float radius, int seed, float splinter = 1f)
+        {
+            var random = new System.Random(seed);
+            var rim = new Vector3[sides];
+            for (int s = 0; s < sides; s++)
+            {
+                float a = s / (float)sides * Mathf.PI * 2;
+                rim[s] = new Vector3(Mathf.Cos(a) * radius, y, Mathf.Sin(a) * radius);
+            }
+            var center = new Vector3(0, y - radius * 0.6f, 0);
+            for (int s = 0; s < sides; s++)
+            {
+                var a = rim[s];
+                var c = rim[(s + 1) % sides];
+                // Co druga krawędź: drzazga (trójkąt wystający w górę), reszta: ciemny, zapadnięty środek.
+                if (s % 2 == 0)
+                {
+                    float tall = radius * (1.5f + (float)random.NextDouble() * 3f) * splinter;
+                    var tip = (a + c) * 0.5f * 0.7f + new Vector3(0, tall, 0);
+                    b.Triangle(0, a, tip, c);
+                    b.Triangle(1, a, c, tip);
+                }
+                b.Triangle(1, center, c, a);
+            }
+        }
+
+        // Stojący, nagi pień złamany u góry (wysokość złamania to skala kopii). Przy ziemi mokry, ciemny pas.
+        static Mesh BuildSnag(int lod)
+        {
+            var b = new MeshBuilder();
+            if (lod == 0)
+            {
+                b.Cone(0, 6, 0.08f, 0.94f, 0.058f, 0.042f, 0, false);
+                b.Cone(1, 6, 0f, 0.08f, 0.064f, 0.058f);
+                BrokenTop(b, 6, 0.94f, 0.042f, 91);
+            }
+            else if (lod == 1)
+            {
+                b.Cone(0, 4, 0f, 0.96f, 0.06f, 0.042f, 0, false);
+                BrokenTop(b, 4, 0.96f, 0.042f, 91);
+            }
+            else
+                b.Cone(0, 3, 0f, 1f, 0.06f, 0.03f, 0, false);
+            return b.Build("Snag" + lod);
+        }
+
+        // Martwe drzewo z kilkoma gołymi, wygiętymi ku górze gałęziami, z odłamanym wierzchołkiem.
+        static Mesh BuildBranched(int lod)
+        {
+            var b = new MeshBuilder();
+            // gałęzie: kąt wokół pnia (°), wysokość odejścia, długość, wzniesienie
+            float[,] limbs = { { 20, 0.42f, 0.34f, 0.2f }, { 140, 0.52f, 0.3f, 0.26f }, { 250, 0.6f, 0.26f, 0.22f },
+                               { 320, 0.7f, 0.2f, 0.24f }, { 80, 0.76f, 0.16f, 0.2f } };
+            int count = lod == 0 ? 5 : lod == 1 ? 3 : 2;
+            int sides = lod == 0 ? 6 : lod == 1 ? 4 : 3;
+            b.Cone(0, sides, 0f, 0.86f, 0.035f, 0.013f, 0, false);
+            if (lod == 0)
+            {
+                b.Cone(1, 6, 0f, 0.05f, 0.04f, 0.035f);
+                BrokenTop(b, 6, 0.86f, 0.013f, 92);
+            }
+            for (int k = 0; k < count; k++)
+            {
+                float a = limbs[k, 0] * Mathf.Deg2Rad, y = limbs[k, 1], len = limbs[k, 2], rise = limbs[k, 3];
+                var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var from = new Vector3(0, y, 0);
+                var mid = from + dir * len * 0.55f + Vector3.up * rise * 0.35f;
+                var end = from + dir * len + Vector3.up * rise;
+                int limbSides = lod == 0 ? 4 : 3;
+                b.Limb(0, limbSides, from, mid, 0.014f, 0.009f);
+                b.Limb(0, limbSides, mid, end, 0.009f, 0.002f);
+                if (lod == 0)
+                {
+                    // Gałązka odchodząca od połowy gałęzi, trochę w bok i do góry.
+                    var twigDir = Quaternion.Euler(0, 50f * (k % 2 == 0 ? 1 : -1), 0) * dir;
+                    b.Limb(0, 3, mid, mid + twigDir * len * 0.35f + Vector3.up * rise * 0.5f, 0.006f, 0.001f);
+                }
+            }
+            return b.Build("DeadBranched" + lod);
+        }
+
+        // Przewrócona kłoda: pień leżący wzdłuż osi X (długość i grubość to skala kopii), z ciemnymi, mokrymi
+        // końcami i wyrwaną bryłą korzeni z ziemią na jednym końcu.
+        static Mesh BuildLog(int lod)
+        {
+            var b = new MeshBuilder();
+            int sides = lod == 0 ? 7 : 5;
+            var a = new Vector3(-0.5f, 0, 0);
+            var c = new Vector3(0.5f, 0, 0);
+            b.Limb(0, sides, a, c, 0.5f, 0.38f);
+            // Końce: ciemne przekroje.
+            for (int s = 0; s < sides; s++)
+            {
+                float a0 = s / (float)sides * Mathf.PI * 2, a1 = (s + 1) / (float)sides * Mathf.PI * 2;
+                var d0 = new Vector3(0, Mathf.Sin(a0), Mathf.Cos(a0));
+                var d1 = new Vector3(0, Mathf.Sin(a1), Mathf.Cos(a1));
+                b.Triangle(1, c, c + d1 * 0.38f, c + d0 * 0.38f);
+                b.Triangle(1, a, a + d0 * 0.5f, a + d1 * 0.5f);
+            }
+            if (lod == 0)
+            {
+                // Bryła korzeni z ziemią: płaska, szeroka, ciemna.
+                b.Blob(1, new Vector3(-0.51f, 0.15f, 0), new Vector3(0.03f, 1.5f, 1.4f), 93, false, 0.6f);
+            }
+            return b.Build("DeadLog" + lod);
+        }
+
+        // Niski pniak: krótki, gruby walec z rozchodzącymi się u dołu korzeniami i ciemnym, poszarpanym wierzchem.
+        static Mesh BuildStump(int lod)
+        {
+            var b = new MeshBuilder();
+            int sides = lod == 0 ? 7 : 5;
+            b.Cone(0, sides, 0f, 1f, 0.5f, 0.42f, 0, false);
+            BrokenTop(b, sides, 1f, 0.42f, 94, 0.3f);
+            if (lod == 0)
+                for (int k = 0; k < 4; k++)
+                {
+                    float a = (k * 90f + 25f) * Mathf.Deg2Rad;
+                    var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                    b.Limb(0, 4, dir * 0.3f + Vector3.up * 0.45f, dir * 0.85f + Vector3.up * 0.1f, 0.17f, 0.05f);
+                }
+            return b.Build("DeadStump" + lod);
         }
 
         // Kamień (i głaz): jedna kanciasta, nieregularna bryła, spłaszczona u dołu przez wkopanie w ziemię.

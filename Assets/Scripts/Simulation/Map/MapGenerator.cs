@@ -91,6 +91,7 @@ namespace Osada.Simulation.Map
             Woodland.PlaceMeadowTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4444)));
             Woodland.PlaceHeathBirches(map, new MapRandom(Noise.Hash(seed, attempt, 4545)));
             Woodland.ShapeTrees(map);
+            Woodland.PlaceDeadTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4646)));
             Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
 
             map.Costs = new MovementCostGrid(map);
@@ -1376,7 +1377,7 @@ namespace Osada.Simulation.Map
                 : TerrainType.Meadow;
         }
 
-        static bool IsWater(TerrainType t) => t == TerrainType.DeepWater || t == TerrainType.ShallowWater;
+        internal static bool IsWater(TerrainType t) => t == TerrainType.DeepWater || t == TerrainType.ShallowWater;
 
         // --- 5. Las ----------------------------------------------------------------------------
 

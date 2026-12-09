@@ -48,7 +48,10 @@ namespace Osada.View
         {
             int count = (int)(MapData.SizeMeters / MapStep) + 1;
             var grid = new WaterGrid(count, 0, MapStep, map.HeightAt);
-            var lakeLook = LakeLook(map, count, LakeStill);
+            // [decyzja gracza] Rzeka płynąca przy bagnie nabiera trochę jego barwy (ciemniejsza, bardziej
+            // zielonkawa woda), płynnie: najmocniej tuż przy bagnie, a ok. 80 m dalej już zwykła rzeka.
+            var swampLook = SwampLook(map, count);
+            var lakeLook = LakeLook(map, count, LakeStill, swampLook, out var lakeShare);
             int n = MapData.Resolution;
             for (int gz = 0; gz < count; gz++)
             for (int gx = 0; gx < count; gx++)
@@ -93,17 +96,12 @@ namespace Osada.View
                 var flow = RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor;
                 flow += FallRush(map, gx * MapStep, gz * MapStep);
                 // Woda jeziora stoi: nurt rzeki zanika razem z jej kolorem.
-                flow *= 1 - lakeLook[gz * count + gx] / LakeStill;
+                flow *= 1 - lakeShare[gz * count + gx];
                 // Gdzie rzeka wpada do jeziora, nie ma piany przy brzegu: woda rzeki przechodzi w wodę jeziora.
                 grid.SetWet(gx, gz, surface, flow, RiverFoam * (1 - NearLake(map, cx, cz)));
             }
             // Jeziora są w tej samej siatce co rzeki: dwie nakładające się przezroczyste siatki
             // dawały na styku rzeki z jeziorem widoczny pas podwójnej wody.
-            // [decyzja gracza] Rzeka płynąca przy bagnie nabiera trochę jego barwy (ciemniejsza, bardziej
-            // zielonkawa woda), płynnie: najmocniej tuż przy bagnie, a ok. 80 m dalej już zwykła rzeka.
-            var swampLook = SwampLook(map, count);
-            for (int i = 0; i < lakeLook.Length; i++)
-                lakeLook[i] = Mathf.Max(lakeLook[i], swampLook[i]);
             grid.Still = lakeLook;
             Build("MapWater", grid);
             AddStillWater(map);
@@ -271,21 +269,61 @@ namespace Osada.View
             if (!any)
                 return;
             if (lakes)
-                grid.Still = LakeLook(map, count, still);
+                grid.Still = LakeLook(map, count, still, null, out _);
             Build(name, grid, still);
         }
 
-        // Gdzie rzeka wpada do jeziora, woda jeziora ma najpierw kolor rzeki, a dalej od ujścia płynnie
-        // przechodzi w spokojną wodę jeziora (na ok. 50 m).
-        const float LakeMixMeters = 50f;
+        // [decyzja gracza] Woda rzeki i jeziora mieszają się naturalnie: przy ujściu woda jeziora ma barwę
+        // tej rzeki, która do niego wpada (także zabarwionej przez bagno), a dalej od ujścia płynnie przechodzi
+        // w spokojną wodę jeziora. [liczby: propozycja Claude] Mieszanie na ok. 90 m, a barwa rzeki rozmyta
+        // na ok. 30 m, żeby między dwiema rzekami o różnej barwie (np. wpływ przy bagnie, wypływ bez) nie było
+        // ostrej linii.
+        const float LakeMixMeters = 90f;
+        const int RiverTintBlurCells = 8;   // promień rozmycia barwy rzeki (w wierzchołkach po 2 m), dwa przejścia
 
-        static float[] LakeLook(MapData map, int count, float lakeStill)
+        // riverLook: barwa wody rzeki w każdym wierzchołku (null = zwykła rzeka). lakeShare: ile w danym
+        // miejscu jest już wody jeziora (0 = sama rzeka, 1 = samo jezioro); nurt rzeki zanika razem z nią.
+        static float[] LakeLook(MapData map, int count, float lakeStill, float[] riverLook, out float[] lakeShare)
         {
-            var dist = DistanceFrom(map, count, i => map.WaterDepth[i] > 0);
+            var carried = new float[count * count];
+            var dist = DistanceFrom(map, count, i => map.WaterDepth[i] > 0, riverLook, carried);
+            if (riverLook != null)
+                Blur(carried, count, RiverTintBlurCells);
             var look = new float[count * count];
+            lakeShare = new float[count * count];
             for (int i = 0; i < look.Length; i++)
-                look[i] = lakeStill * Mathf.SmoothStep(0, 1, Mathf.Clamp01(dist[i] / LakeMixMeters));
+            {
+                float share = Mathf.SmoothStep(0, 1, Mathf.Clamp01(dist[i] / LakeMixMeters));
+                lakeShare[i] = share;
+                look[i] = Mathf.Lerp(carried[i], lakeStill, share);
+            }
             return look;
+        }
+
+        // Rozmycie pudełkowe (dwa przejścia w każdym kierunku): wynik jest gładki i bez ostrych krawędzi.
+        static void Blur(float[] v, int count, int radius)
+        {
+            var tmp = new float[v.Length];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int z = 0; z < count; z++)
+                    BlurLine(v, tmp, z * count, 1, count, radius);
+                for (int x = 0; x < count; x++)
+                    BlurLine(tmp, v, x, count, count, radius);
+            }
+        }
+
+        static void BlurLine(float[] src, float[] dst, int start, int stride, int length, int radius)
+        {
+            float sum = 0;
+            int lo = 0, hi = -1;
+            for (int k = 0; k < length; k++)
+            {
+                int from = Mathf.Max(0, k - radius), to = Mathf.Min(length - 1, k + radius);
+                while (hi < to) sum += src[start + ++hi * stride];
+                while (lo < from) sum -= src[start + lo++ * stride];
+                dst[start + k * stride] = sum / (to - from + 1);
+            }
         }
 
         // [propozycja Claude] Ile barwy bagna ma woda rzeki: 0,4 (z 1 dla wody bagna) tuż przy bagnie,
@@ -308,7 +346,9 @@ namespace Osada.View
         }
 
         // Odległość (m) każdego wierzchołka siatki wody od najbliższej komórki, która spełnia warunek.
-        static float[] DistanceFrom(MapData map, int count, System.Func<int, bool> source)
+        // Jeśli podano value i carried, carried dostaje wartość value z najbliższego wierzchołka źródła.
+        static float[] DistanceFrom(MapData map, int count, System.Func<int, bool> source,
+                                    float[] value = null, float[] carried = null)
         {
             int n = MapData.Resolution;
             var dist = new float[count * count];
@@ -324,37 +364,46 @@ namespace Osada.View
                     if (x >= 0 && z >= 0 && x < n && z < n && source(MapData.Index(x, z)))
                         hit = true;
                 }
-                dist[gz * count + gx] = hit ? 0 : float.MaxValue;
+                int vi = gz * count + gx;
+                dist[vi] = hit ? 0 : float.MaxValue;
+                if (hit && value != null && carried != null)
+                    carried[vi] = value[vi];
             }
             // Odległość (dwa przejścia po siatce, kroki proste i ukośne).
             float straight = MapStep, diagonal = MapStep * 1.4142f;
+            void Try(int i, int j, float step)
+            {
+                float d = dist[j] + step;
+                if (d < dist[i])
+                {
+                    dist[i] = d;
+                    if (carried != null)
+                        carried[i] = carried[j];
+                }
+            }
             for (int z = 0; z < count; z++)
             for (int x = 0; x < count; x++)
             {
                 int i = z * count + x;
-                float v = dist[i];
-                if (x > 0) v = Mathf.Min(v, dist[i - 1] + straight);
+                if (x > 0) Try(i, i - 1, straight);
                 if (z > 0)
                 {
-                    v = Mathf.Min(v, dist[i - count] + straight);
-                    if (x > 0) v = Mathf.Min(v, dist[i - count - 1] + diagonal);
-                    if (x < count - 1) v = Mathf.Min(v, dist[i - count + 1] + diagonal);
+                    Try(i, i - count, straight);
+                    if (x > 0) Try(i, i - count - 1, diagonal);
+                    if (x < count - 1) Try(i, i - count + 1, diagonal);
                 }
-                dist[i] = v;
             }
             for (int z = count - 1; z >= 0; z--)
             for (int x = count - 1; x >= 0; x--)
             {
                 int i = z * count + x;
-                float v = dist[i];
-                if (x < count - 1) v = Mathf.Min(v, dist[i + 1] + straight);
+                if (x < count - 1) Try(i, i + 1, straight);
                 if (z < count - 1)
                 {
-                    v = Mathf.Min(v, dist[i + count] + straight);
-                    if (x < count - 1) v = Mathf.Min(v, dist[i + count + 1] + diagonal);
-                    if (x > 0) v = Mathf.Min(v, dist[i + count - 1] + diagonal);
+                    Try(i, i + count, straight);
+                    if (x < count - 1) Try(i, i + count + 1, diagonal);
+                    if (x > 0) Try(i, i + count - 1, diagonal);
                 }
-                dist[i] = v;
             }
             return dist;
         }
