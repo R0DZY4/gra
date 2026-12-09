@@ -1,39 +1,78 @@
 # Pomysły na mapę (lista do przyszłych decyzji)
 
-*Zapisane 2026-12-07 na prośbę autora. To **lista pomysłów, a nie decyzje**. Ustalenia, które obowiązują, są w dokumencie projektu: `docs/superpowers/specs/2026-12-06-osada-design.md`, sekcja 5.2.*
+*Założone 2026-12-07, uzupełnione 2026-12-09 na prośbę autora. To **lista pomysłów, a nie decyzje**. Obowiązujące ustalenia są w dokumencie projektu: `docs/superpowers/specs/2026-12-06-osada-design.md`, sekcja 5.2.*
 
-## Lasy (trzy rodzaje zamiast jednego)
+Oznaczenia:
+- **[x]** zrobione w grze. Zwykle **tylko jako wygląd**, a mechanika, czyli to, co dany element daje w grze, dojdzie później.
+- **[ ]** jeszcze nie zrobione.
+- *(dopisek)* oznacza, czym zrobiona wersja różni się od pierwotnego pomysłu.
 
-* Las liściasty (dęby, buki): w dolinach i na niskich wzgórzach. Dobre, twarde drewno, dużo zwierzyny, a jesienią orzechy i grzyby do zbierania.
-* Bór iglasty (sosny, świerki): wyżej, bliżej gór. Drewno odrasta szybciej, ale jest gorsze. Później można z niego robić smołę.
-* Łęg nadrzeczny (wierzby, olchy): wąski pas przy rzekach. Daje wiklinę na kosze, a wiosną może być zalewany.
+## Lasy
+
+- [x] Las liściasty (dęby, buki): w dolinach i na niskich wzgórzach. *(Zrobiony jako wygląd.)* Na później: twarde drewno, dużo zwierzyny, a jesienią orzechy i grzyby do zbierania.
+- [x] Bór iglasty (sosny, świerki): wyżej, bliżej gór. *(Zrobiony jako wygląd.)* Na później: drewno odrasta szybciej, ale jest gorsze, a z czasem można z niego robić smołę.
+- [x] Łęg nadrzeczny (wierzby, olchy): wąski pas przy rzekach. *(Zrobiony jako wygląd.)* Na później: wiklina na kosze, a wiosną łęg może być zalewany.
+- [x] Brzozy: białe pnie na skraju lasu i na wrzosowiskach.
+- [x] Polany w środku dużych lasów.
+- [ ] **Różna wielkość drzew** (pomysł autora z 2026-12-09). Wielkość ma zależeć od miejsca, a nie tylko od losu:
+  - w dolinach i w środku lasu rosną najwyższe, stare drzewa,
+  - na skraju lasu rosną młodsze i niższe,
+  - im wyżej w górach, tym drzewa niższe i bardziej karłowate.
+  Do tego lekkie różnice w pochyleniu i obrocie, żeby żadne dwa drzewa nie stały identycznie.
 
 ## Tereny otwarte
 
-* Łąki: jak teraz, najlepsze miejsce pod budowę i pola.
-* Wrzosowiska: suche, ubogie wzgórza. Słaba ziemia pod uprawy, ale dobra pod owce i pasieki (miód).
-* Hale górskie: łąki wysoko w górach, latem pastwiska.
-* Piargi i rumowiska: kamieniste zbocza u stóp gór. Łatwy kamień, ale nic tam nie rośnie.
+- [x] Łąki. *(Zrobione jako sześć rodzajów ziemi w delikatnych odcieniach zieleni: żyzna łąka, mokra łąka, sucha murawa, wrzosowisko, hala, piarg.)* Na później: najlepsze miejsce pod budowę i pola.
+- [x] Wrzosowiska: suche, ubogie wzgórza. *(Zrobione jako wygląd.)* Na później: słaba ziemia pod uprawy, ale dobra pod owce i pasieki (miód).
+- [x] Hale górskie: łąki wysoko w górach. *(Zrobione jako wygląd.)* Na później: latem pastwiska.
+- [x] Piargi: kamieniste zbocza u stóp gór. *(Zrobione jako wygląd.)* Na później: łatwy kamień, ale nic tam nie rośnie.
+- [x] Głazy i skałki: kamienie na łąkach, omszałe głazy w lesie, skałki na wzgórzach.
+- [x] Samotne, rozłożyste drzewa i małe kępy drzew na łąkach.
+- [ ] **Kolorowe kwiatki na łąkach** (pomysł autora z 2026-12-09):
+  - drobne, w skupiskach i niezbyt gęste, bo autor chce małego kontrastu. Z daleka dają lekki odcień, z bliska widać pojedyncze kwiaty. Nie mogą wyglądać jak równomiernie rozsypane konfetti.
+  - rodzaj kwiatów pasuje do rodzaju ziemi: żyzna łąka ma biało-żółte (rumianki, mniszki), mokra łąka żółte (kaczeńce), sucha murawa niebiesko-fioletowe (dzwonki), a hala drobne i różnokolorowe.
+  - łączą się z porami roku: wiosną i latem kwitną, jesienią znikają, zimą ich nie ma.
+- [ ] Wrzos na wrzosowiskach jako rośliny w kępach, które zakwitają latem. Podłoże wrzosowiska nie zmienia koloru. *(Rośliny autor opisze sam.)*
 
 ## Mokradła
 
-* Bagna: jak teraz, plus trzcina na dachy.
-* Torfowiska: torf jako opał zimą zamiast drewna. Dobrze łączy się z porami roku.
-* Stawy i jeziorka: ryby i woda.
+- [x] Bagna. *(Zrobione jako wygląd, w nowej formie: starorzecza, olsy (bagienne lasy) i duży biom bagien, wszystkie o losowych, różnorodnych kształtach. Tylko woda i drzewa.)* Na później: trzcina na dachy.
+- [ ] **Uschnięte drzewa na bagnach** (pomysł autora z 2026-12-09), w kilku wersjach:
+  - stojące, nagie pnie złamane na różnej wysokości,
+  - pnie z kilkoma gołymi gałęziami,
+  - przewrócone kłody leżące w wodzie,
+  - niskie pniaki.
+  Najwięcej w biomie bagien, trochę w olsach i pojedyncze przy starorzeczach.
+- [ ] Rośliny mokradeł: trzciny, turzyce, mchy, kępy. *(Autor opisze sam.)*
+- [ ] Torfowiska: torf jako opał zimą zamiast drewna. Dobrze łączy się z porami roku.
+- [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
+
+## Rzeki
+
+- [x] Łachy żwirowe na zakolach i wysepki z wierzbami.
+- [x] Skarpy na zakolach. *(Zmienione: stromo i głębiej jest tylko pod wodą na zewnątrz zakola. Garb skarpy nad wodą usunięto, bo robił nienaturalne grzbiety.)*
+- [x] Naturalny bród, czyli płycizna, przez którą da się przejść. *(Brody są w każdej rzece jako mechanika.)*
+- [ ] Brody wyglądające jak prawdziwe: szersza, jaśniejsza woda, kamieniste dno, zmarszczki i piana na kamieniach.
 
 ## Wyjątkowe miejsca (1–3 na mapę, losowo)
 
 To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
 
-* ruiny starego grodu (materiały do odzysku),
-* stary dąb albo krąg kamieni (później coś dla wiary lub zadowolenia mieszkańców),
-* źródło z czystą wodą,
-* wodospad albo bystrzyna, czyli idealne miejsce na młyn wodny,
-* jaskinia,
-* naturalny bród, który od razu jest przeprawą przez dużą rzekę.
+- [ ] ruiny starego grodu (materiały do odzysku),
+- [ ] stary dąb albo krąg kamieni (później coś dla wiary lub zadowolenia mieszkańców),
+- [ ] źródło z czystą wodą,
+- [x] wodospad. *(Zrobiony jako wygląd, losowo 0–2 na mapę, tylko tam, gdzie rzeka naturalnie spada.)* Na później: idealne miejsce na młyn wodny. Bystrzyny i kaskady nie zostały zrobione.
+- [ ] jaskinia.
+
+## Ukształtowanie terenu i atmosfera
+
+- [ ] Wąwozy i jary: głębokie, wąskie rozcięcia we wzgórzach, często zarośnięte lasem.
+- [ ] Poranna mgła w dolinach i nad wodą.
+- [ ] Cienie chmur przesuwające się po terenie.
 
 ## Zmiany z porami roku na mapie (łączą mapę z drugim rdzeniem gry)
 
-* Wiosna: rzeki wzbierają, brody na kilka dni stają się nie do przejścia, a łęgi są zalane.
-* Zima: płytkie rzeki i stawy zamarzają. Po lodzie można przejść tam, gdzie latem potrzebny jest most.
-* Jesień: grzyby i orzechy w lasach liściastych.
+- [ ] Wiosna: rzeki wzbierają, brody na kilka dni stają się nie do przejścia, a łęgi są zalane.
+- [ ] Lato: kwiaty na łąkach i kwitnący wrzos.
+- [ ] Jesień: grzyby i orzechy w lasach liściastych, kwiaty znikają.
+- [ ] Zima: płytkie rzeki i stawy zamarzają. Po lodzie można przejść tam, gdzie latem potrzebny jest most.
