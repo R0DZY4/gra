@@ -99,6 +99,11 @@ namespace Osada.View
             }
             // Jeziora są w tej samej siatce co rzeki: dwie nakładające się przezroczyste siatki
             // dawały na styku rzeki z jeziorem widoczny pas podwójnej wody.
+            // [decyzja gracza] Rzeka płynąca przy bagnie nabiera trochę jego barwy (ciemniejsza, bardziej
+            // zielonkawa woda), płynnie: najmocniej tuż przy bagnie, a ok. 80 m dalej już zwykła rzeka.
+            var swampLook = SwampLook(map, count);
+            for (int i = 0; i < lakeLook.Length; i++)
+                lakeLook[i] = Mathf.Max(lakeLook[i], swampLook[i]);
             grid.Still = lakeLook;
             Build("MapWater", grid);
             AddStillWater(map);
@@ -276,23 +281,52 @@ namespace Osada.View
 
         static float[] LakeLook(MapData map, int count, float lakeStill)
         {
+            var dist = DistanceFrom(map, count, i => map.WaterDepth[i] > 0);
+            var look = new float[count * count];
+            for (int i = 0; i < look.Length; i++)
+                look[i] = lakeStill * Mathf.SmoothStep(0, 1, Mathf.Clamp01(dist[i] / LakeMixMeters));
+            return look;
+        }
+
+        // [propozycja Claude] Ile barwy bagna ma woda rzeki: 0,4 (z 1 dla wody bagna) tuż przy bagnie,
+        // zanika na ok. 80 m. Bagno to cały jego obszar (także mokra łąka między oczkami).
+        const float SwampTint = 0.4f;
+        const float SwampMixMeters = 80f;
+
+        static float[] SwampLook(MapData map, int count)
+        {
+            var look = new float[count * count];
+            bool any = false;
+            foreach (var w in map.Wetlands)
+                any |= w.Kind == WetlandKind.Swamp;
+            if (!any)
+                return look;
+            var dist = DistanceFrom(map, count, i => map.Wetland[i] == WetlandKind.Swamp);
+            for (int i = 0; i < look.Length; i++)
+                look[i] = SwampTint * (1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01(dist[i] / SwampMixMeters)));
+            return look;
+        }
+
+        // Odległość (m) każdego wierzchołka siatki wody od najbliższej komórki, która spełnia warunek.
+        static float[] DistanceFrom(MapData map, int count, System.Func<int, bool> source)
+        {
             int n = MapData.Resolution;
             var dist = new float[count * count];
             for (int gz = 0; gz < count; gz++)
             for (int gx = 0; gx < count; gx++)
             {
                 int cx = Mathf.Min((int)(gx * MapStep), n - 1), cz = Mathf.Min((int)(gz * MapStep), n - 1);
-                bool river = false;
-                for (int dz = -1; dz <= 1 && !river; dz++)
-                for (int dx = -1; dx <= 1 && !river; dx++)
+                bool hit = false;
+                for (int dz = -1; dz <= 1 && !hit; dz++)
+                for (int dx = -1; dx <= 1 && !hit; dx++)
                 {
                     int x = cx + dx, z = cz + dz;
-                    if (x >= 0 && z >= 0 && x < n && z < n && map.WaterDepth[MapData.Index(x, z)] > 0)
-                        river = true;
+                    if (x >= 0 && z >= 0 && x < n && z < n && source(MapData.Index(x, z)))
+                        hit = true;
                 }
-                dist[gz * count + gx] = river ? 0 : float.MaxValue;
+                dist[gz * count + gx] = hit ? 0 : float.MaxValue;
             }
-            // Odległość od wody rzeki (dwa przejścia po siatce, kroki proste i ukośne).
+            // Odległość (dwa przejścia po siatce, kroki proste i ukośne).
             float straight = MapStep, diagonal = MapStep * 1.4142f;
             for (int z = 0; z < count; z++)
             for (int x = 0; x < count; x++)
@@ -322,10 +356,7 @@ namespace Osada.View
                 }
                 dist[i] = v;
             }
-            var look = new float[count * count];
-            for (int i = 0; i < look.Length; i++)
-                look[i] = lakeStill * Mathf.SmoothStep(0, 1, Mathf.Clamp01(dist[i] / LakeMixMeters));
-            return look;
+            return dist;
         }
 
         // --- Okolica ---------------------------------------------------------------------------

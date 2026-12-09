@@ -76,7 +76,7 @@ namespace Osada.Simulation.Map
             Erosion.Apply(h, new MapRandom(Noise.Hash(seed, attempt, 2718)));
             var rivers = new RiverCells(riverDepth, riverLevel, isRiver, landFloor, floorDist);
             BuildRivers(map, recipe, r, s, h, rivers);
-            ClassifyTerrain(map.Types, h, riverDepth, isRiver);
+            ClassifyTerrain(map.Types, h, riverDepth, isRiver, s);
             BuildForest(map.Forest, map.Types, h, recipe, s);
             Woodland.MakeClearings(map.Forest, s);
             ConvertToMeters(map, h, rivers);
@@ -90,6 +90,7 @@ namespace Osada.Simulation.Map
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
             Woodland.PlaceMeadowTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4444)));
             Woodland.PlaceHeathBirches(map, new MapRandom(Noise.Hash(seed, attempt, 4545)));
+            Woodland.ShapeTrees(map);
             Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
 
             map.Costs = new MovementCostGrid(map);
@@ -160,48 +161,197 @@ namespace Osada.Simulation.Map
 
         // Wysokość, którą dokładają pasma górskie i masywy. Używane dla mapy i dla gór w okolicy.
         // Długość pasm rośnie z mapą, szerokość trochę wolniej.
+        // [decyzja gracza: góry jak w rzeczywistości, bez prostych grzbietów] Pasmo nie jest prostym wałem:
+        //   - grań wije się łukiem z drobnymi zakrętami;
+        //   - wzdłuż niej są szczyty i przełęcze, a pasmo jest miejscami szersze, miejscami węższe;
+        //   - od grani odchodzą w bok boczne grzbiety (żebra), krótsze i niższe;
+        //   - zarys pasma i masywu jest postrzępiony (zatoki dolin, wysunięte ostrogi).
+        // Zbocze opada płynnie od grani do podnóża, bez półki w połowie. Sąsiednie pasma, masywy i żebra łączą się
+        // łagodnie (gładkie maksimum), bez ostrej krawędzi tam, gdzie się spotykają. [liczby: propozycja Claude]
         internal static float MountainsHeight(List<MountainRange> ranges, List<Massif> massifs, int s, float u, float v)
         {
             const float F = FeatureScale;
             // [propozycja Claude] 1,4: pasma i masywy szersze niż dawniej (były wąskimi grzbietami).
             float widthScale = 1.4f / MathF.Sqrt(F);
+            if (ranges.Count == 0 && massifs.Count == 0)
+                return 0;
+            // Postrzępiony zarys: punkt przesunięty szumem (zatoki i ostrogi na skraju gór).
+            // Drugie, szersze przesunięcie (kilkadziesiąt metrów): bez niego podnóże wzdłuż prostszego odcinka grani
+            // dawało granicę skał jak od linijki, długą na kilkaset metrów.
+            float wu = u + (Noise.Fbm(u * 5 * F, v * 5 * F, s + 61, 3) - 0.5f) * 0.05f / F
+                         + (Noise.Fbm(u * 2 * F, v * 2 * F, s + 63, 2) - 0.5f) * 0.12f / F;
+            float wv = v + (Noise.Fbm(u * 5 * F + 7.3f, v * 5 * F, s + 62, 3) - 0.5f) * 0.05f / F
+                         + (Noise.Fbm(u * 2 * F + 3.1f, v * 2 * F, s + 64, 2) - 0.5f) * 0.12f / F;
             float hgt = 0;
-            if (ranges.Count > 0)
+            foreach (var range in ranges)
             {
-                float jag = (Noise.Fbm(u * 7 * F, v * 7 * F, s + 60) - 0.5f) * 0.07f / F;
-                const float crest = 1;
-                foreach (var range in ranges)
+                var shape = RangeShape.For(range, s, widthScale);
+                if (wu < shape.MinX || wu > shape.MaxX || wv < shape.MinY || wv > shape.MaxY)
+                    continue;
+                hgt = SmoothMax(hgt, shape.Height(wu, wv));
+            }
+            foreach (var m in massifs)
+            {
+                float dx = wu - m.Center.X, dy = wv - m.Center.Y;
+                float d = MathF.Sqrt(dx * dx + dy * dy);
+                float radius = m.Radius * widthScale;
+                if (d > radius * 2.6f)
+                    continue;
+                // Masyw nie jest kołem: promień zmienia się z kierunkiem (płaty i wcięcia).
+                float ax = d > 1e-5f ? dx / d : 1, ay = d > 1e-5f ? dy / d : 0;
+                float lobes = 0.7f + 0.6f * Noise.Fbm(ax * 1.6f + m.Center.X * 9, ay * 1.6f + m.Center.Y * 9, s + 66, 3);
+                hgt = SmoothMax(hgt, MountainProfile(d / (radius * 1.9f * lobes)) * m.Strength);
+            }
+            return hgt > 0 ? hgt * MountainDetail(s, u, v) : 0;
+        }
+
+        // Przekrój góry: 1 na grani, 0 u podnóża (x = 1), płynnie, bez półki. Grań lekko zaostrzona.
+        internal static float MountainProfile(float x)
+        {
+            if (x >= 1)
+                return 0;
+            if (x < 0)
+                x = 0;
+            float smooth = 1 - x * x * (3 - 2 * x);
+            return smooth * (0.45f + 0.55f * (1 - x));
+        }
+
+        // Gładkie maksimum: jak Max, ale tam, gdzie wartości są bliskie, łączy je łagodnie (bez ostrej krawędzi).
+        // Norma p = 8: gdy jedna z wartości jest zerem, wynik to dokładnie druga (bez schodka na skraju zasięgu gór).
+        internal static float SmoothMax(float a, float b)
+        {
+            if (a <= 0)
+                return MathF.Max(b, 0);
+            if (b <= 0)
+                return a;
+            float hi = MathF.Max(a, b), lo = MathF.Min(a, b) / hi;
+            float lo2 = lo * lo, lo4 = lo2 * lo2;
+            return hi * MathF.Pow(1 + lo4 * lo4, 0.125f);
+        }
+
+        // Kształt pasma liczony raz z jego przepisu: wijąca się grań (łamana) z szerokością i wysokością w każdym
+        // punkcie oraz boczne żebra. Zależy tylko od pasma i ziarna szumu, więc mapa i okolica widzą to samo.
+        internal sealed class RangeShape
+        {
+            const int CrestPoints = 40;
+            const float FootReach = 2.1f; // podnóże sięga tyle szerokości grani od niej (średnio)
+            const float ReachWobble = 0.2f; // o tyle (w obie strony) zasięg podnóża zmienia się z miejscem
+            int salt;
+            Vec2[] crest;
+            float[] width, height;
+            readonly List<(Vec2 a, Vec2 b, float w, float h0, float h1)> spurs = new List<(Vec2, Vec2, float, float, float)>();
+            public float MinX, MaxX, MinY, MaxY;
+
+            public static RangeShape For(MountainRange range, int s, float widthScale)
+            {
+                if (range.Shape is RangeShape ready)
+                    return ready;
+                lock (range)
                 {
-                    float vx = range.B.X - range.A.X, vy = range.B.Y - range.A.Y;
-                    float t = Clamp01(((u - range.A.X) * vx + (v - range.A.Y) * vy) / (vx * vx + vy * vy));
-                    float dx = u - (range.A.X + vx * t), dy = v - (range.A.Y + vy * t);
-                    float d = MathF.Sqrt(dx * dx + dy * dy);
-                    float width = range.Width * widthScale * (0.55f + 0.45f * MathF.Sin(MathF.PI * t)); // pasmo niższe na końcach
-                    if (d > width * 2.2f + 0.05f)
-                        continue; // daleko od pasma: nic nie dokłada
-                    float core = Noise.SmoothStep(width + jag, 0, d);
-                    float foot = Noise.SmoothStep(width * 2.2f + jag, 0, d); // pogórze dookoła
-                    // Nakładające się pasma i masywy: bierzemy wyższe, a nie sumę (suma dawała podwójne szczyty).
-                    hgt = MathF.Max(hgt, (core * 0.75f + foot * 0.25f) * range.Strength * crest);
+                    if (range.Shape == null)
+                        range.Shape = Build(range, s, widthScale);
+                    return (RangeShape)range.Shape;
                 }
             }
 
-            if (massifs.Count > 0)
+            static RangeShape Build(MountainRange range, int s, float widthScale)
             {
-                float jag = (Noise.Fbm(u * 8 * F, v * 8 * F, s + 65) - 0.5f) * 0.05f / F;
-                const float crest = 1;
-                foreach (var m in massifs)
+                var shape = new RangeShape();
+                int salt = (int)(Noise.Hash(s, (int)(range.A.X * 10000), (int)(range.A.Y * 10000)) % 100000);
+                shape.salt = salt;
+                var r = new MapRandom(Noise.Hash(salt, 41, 43));
+                var along = range.B - range.A;
+                float length = along.Length;
+                var dir = along * (1f / MathF.Max(length, 1e-5f));
+                var normal = new Vec2(-dir.Y, dir.X);
+                float bend = r.Range(-0.35f, 0.35f);   // łuk całego pasma (część długości)
+                float baseWidth = range.Width * widthScale;
+                shape.crest = new Vec2[CrestPoints];
+                shape.width = new float[CrestPoints];
+                shape.height = new float[CrestPoints];
+                for (int i = 0; i < CrestPoints; i++)
                 {
-                    float dx = u - m.Center.X, dy = v - m.Center.Y;
-                    float d = MathF.Sqrt(dx * dx + dy * dy);
-                    float radius = m.Radius * widthScale;
-                    if (d > radius * 2.2f + 0.05f)
-                        continue;
-                    hgt = MathF.Max(hgt, (Noise.SmoothStep(radius + jag, 0, d) * 0.75f
-                            + Noise.SmoothStep(radius * 2.2f + jag, 0, d) * 0.25f) * m.Strength * crest);
+                    float t = i / (float)(CrestPoints - 1);
+                    float wobble = (Noise.Fbm(t * 3.2f, 0.7f, salt + 1, 3) - 0.5f) * 0.45f;
+                    float off = length * (bend * MathF.Sin(MathF.PI * t) + wobble * 0.35f);
+                    shape.crest[i] = range.A + along * t + normal * off;
+                    // Pasmo niższe i węższe na końcach, a po drodze szersze i węższe odcinki.
+                    float ends = MathF.Max(0f, MathF.Sin(MathF.PI * t));
+                    shape.width[i] = baseWidth * (0.45f + 0.55f * ends) * (0.65f + 0.7f * Noise.Fbm(t * 4f, 1.9f, salt + 2, 2));
+                    // Szczyty i przełęcze wzdłuż grani.
+                    float peaks = Noise.Fbm(t * 6f, 3.1f, salt + 3, 3);
+                    shape.height[i] = range.Strength * (0.55f + 0.45f * MathF.Sqrt(ends)) * (0.72f + 0.5f * peaks);
                 }
+                // Boczne żebra: krótsze, niższe grzbiety odchodzące od grani na boki.
+                int spurCount = 3 + r.Next(5);
+                for (int k = 0; k < spurCount; k++)
+                {
+                    int i = Math.Clamp((int)(r.Range(0.12f, 0.88f) * (CrestPoints - 1)), 1, CrestPoints - 2);
+                    var tangent = shape.crest[i + 1] - shape.crest[i - 1];
+                    tangent = tangent * (1f / MathF.Max(tangent.Length, 1e-5f));
+                    float side = r.NextFloat() < 0.5f ? -1 : 1;
+                    float angle = r.Range(-0.7f, 0.7f);
+                    var outward = new Vec2(-tangent.Y, tangent.X) * side;
+                    var spurDir = outward * MathF.Cos(angle) + tangent * MathF.Sin(angle);
+                    float spurLength = shape.width[i] * r.Range(1.3f, 2.6f);
+                    shape.spurs.Add((shape.crest[i], shape.crest[i] + spurDir * spurLength,
+                        shape.width[i] * r.Range(0.35f, 0.55f), shape.height[i] * r.Range(0.6f, 0.8f), shape.height[i] * r.Range(0.15f, 0.3f)));
+                }
+                shape.MinX = shape.MinY = float.MaxValue;
+                shape.MaxX = shape.MaxY = float.MinValue;
+                for (int i = 0; i < CrestPoints; i++)
+                    shape.Grow(shape.crest[i], shape.width[i] * FootReach * (1 + ReachWobble));
+                foreach (var sp in shape.spurs)
+                {
+                    shape.Grow(sp.a, sp.w * FootReach * (1 + ReachWobble));
+                    shape.Grow(sp.b, sp.w * FootReach * (1 + ReachWobble));
+                }
+                return shape;
             }
-            return hgt > 0 ? hgt * MountainDetail(s, u, v) : 0;
+
+            void Grow(Vec2 p, float reach)
+            {
+                MinX = MathF.Min(MinX, p.X - reach);
+                MaxX = MathF.Max(MaxX, p.X + reach);
+                MinY = MathF.Min(MinY, p.Y - reach);
+                MaxY = MathF.Max(MaxY, p.Y + reach);
+            }
+
+            public float Height(float u, float v)
+            {
+                float best = 0;
+                // Zasięg podnóża zmienia się z miejscem (co ok. 250 m): wzdłuż prostszego odcinka grani granica
+                // skał nie biegnie jak od linijki, tylko wcina się w zbocze i wychodzi na łąkę.
+                // 0,97: wahania zasięgu nie powiększają średnio gór.
+                float reach = FootReach * 0.97f * (1 + ReachWobble * (2 * Noise.Fbm(u * 8f, v * 8f, salt + 9, 3) - 1));
+                for (int i = 0; i < CrestPoints - 1; i++)
+                {
+                    float t = SegmentT(crest[i], crest[i + 1], u, v, out float d);
+                    float w = width[i] + (width[i + 1] - width[i]) * t;
+                    if (d > w * reach)
+                        continue;
+                    float hh = height[i] + (height[i + 1] - height[i]) * t;
+                    best = MathF.Max(best, MountainProfile(d / (w * reach)) * hh);
+                }
+                foreach (var sp in spurs)
+                {
+                    float t = SegmentT(sp.a, sp.b, u, v, out float d);
+                    float w = sp.w * (1 - 0.4f * t);
+                    if (d > w * reach)
+                        continue;
+                    best = SmoothMax(best, MountainProfile(d / (w * reach)) * (sp.h0 + (sp.h1 - sp.h0) * t));
+                }
+                return best;
+            }
+
+            static float SegmentT(Vec2 a, Vec2 b, float u, float v, out float d)
+            {
+                float vx = b.X - a.X, vy = b.Y - a.Y;
+                float t = Clamp01(((u - a.X) * vx + (v - a.Y) * vy) / MathF.Max(vx * vx + vy * vy, 1e-10f));
+                float dx = u - (a.X + vx * t), dy = v - (a.Y + vy * t);
+                d = MathF.Sqrt(dx * dx + dy * dy);
+                return t;
+            }
         }
 
         // --- 3. Rzeki --------------------------------------------------------------------------
@@ -307,11 +457,11 @@ namespace Osada.Simulation.Map
             float reach = Noise.SmoothStep(0.25f, 0.75f, Noise.Fbm(dist / 420f, 3.3f, s + 71, 3));
             float local = Noise.Fbm(dist / 110f, 6.1f, s + 73, 2);
             float gentle = BankGentleness(map.NoiseSeed, p.X, p.Y);
-            float v = (0.72f + 0.56f * reach) * (0.88f + 0.24f * local) * (0.9f + 0.2f * gentle);
+            float v = (0.62f + 0.76f * reach) * (0.85f + 0.3f * local) * (0.88f + 0.24f * gentle);
             return Math.Clamp(v, MinWidthFactor, MaxWidthFactor);
         }
 
-        const float MinWidthFactor = 0.65f, MaxWidthFactor = 1.4f;
+        const float MinWidthFactor = 0.55f, MaxWidthFactor = 1.6f;
 
         const float JoinAt = 0.55f; // w którym miejscu biegu głównej rzeki wpada dopływ
 
@@ -741,6 +891,8 @@ namespace Osada.Simulation.Map
             {
                 var candidates = new List<int>();
                 var nearDist = new List<float>();
+                var cellDist = new List<float>();
+                var cellT = new List<float>();
                 for (int bx = 0; bx < blocks; bx++)
                 {
                     float cx = bx * block + block * 0.5f, cz = bz * block + block * 0.5f;
@@ -765,9 +917,10 @@ namespace Osada.Simulation.Map
                     }
                     if (candidates.Count == 0)
                         continue;
-                    // Odcinek dalej od środka kratki niż najbliższy + przekątna nie może być najbliższy dla żadnej komórki.
+                    // Odcinek dalej od środka kratki niż najbliższy + przekątna (+ pas uśredniania doliny) nie może
+                    // mieć znaczenia dla żadnej komórki.
                     for (int k = candidates.Count - 1; k >= 0; k--)
-                        if (nearDist[k] > best + 2 * halfDiagonal)
+                        if (nearDist[k] > best + 2 * halfDiagonal + ValleyBlendMeters)
                             candidates.RemoveAt(k);
 
                     for (int z = bz * block; z < bz * block + block; z++)
@@ -776,9 +929,13 @@ namespace Osada.Simulation.Map
                         float px = x + 0.5f, pz = z + 0.5f;
                         float d = float.MaxValue, seg = 0, side = 0, bestT = 0.5f;
                         int bestI = 0;
+                        cellDist.Clear();
+                        cellT.Clear();
                         foreach (int i in candidates)
                         {
                             float di = SegmentDistance(pts[i], pts[i + 1], px, pz, out float t, out float si);
+                            cellDist.Add(di);
+                            cellT.Add(t);
                             if (di < d)
                             {
                                 d = di;
@@ -790,6 +947,28 @@ namespace Osada.Simulation.Map
                         }
                         if (d > reach)
                             continue;
+                        // Dolina poza korytem: lustro i szerokość rzeki uśrednione po wszystkich jej odcinkach
+                        // niewiele dalszych niż najbliższy (wagi maleją płynnie z odległością). Brane z samego
+                        // najbliższego odcinka przeskakiwały tam, gdzie dwie pętle rzeki są tak samo daleko,
+                        // i na zboczu wyrastał prosty uskok wysoki na kilka metrów.
+                        float wsum = 0, valleyLevel = 0, valleyHalf = 0;
+                        for (int k = 0; k < candidates.Count; k++)
+                        {
+                            float w = Noise.SmoothStep(ValleyBlendMeters, 0, cellDist[k] - d);
+                            if (w <= 0)
+                                continue;
+                            int i = candidates[k];
+                            float t = cellT[k];
+                            wsum += w;
+                            // Lustro bez progów wodospadów (próg dokłada potem płynnie FallUpstream w CarveCell).
+                            float level = path.Levels[i] + (path.Levels[i + 1] - path.Levels[i]) * t;
+                            for (int f = 0; f < path.FallIndices.Count; f++)
+                                level -= path.FallHeights[f] * Clamp01((path.FallIndices[f] - (i + t)) / FallRamp);
+                            valleyLevel += w * level;
+                            valleyHalf += w * (path.HalfWidths[i] + (path.HalfWidths[i + 1] - path.HalfWidths[i]) * t);
+                        }
+                        valleyLevel /= wsum;
+                        valleyHalf /= wsum;
                         // Najbliższy jest punkt załamania biegu (koniec odcinka, od zewnątrz zakrętu): oba sąsiednie
                         // odcinki są tak samo blisko, a strona liczona z kierunku jednego z nich bywała odwrotna.
                         // Takie komórki trafiały na drugi brzeg koryta: wąskie pasy głębokiej wody w poprzek łachy,
@@ -801,11 +980,14 @@ namespace Osada.Simulation.Map
                             float cross = tangent.X * (pz - pts[vertex].Y) - tangent.Y * (px - pts[vertex].X);
                             side = cross >= 0 ? d : -d;
                         }
-                        CarveCell(path, pts, segments, bends, s, h, cells, x, z, d, seg, side);
+                        CarveCell(path, pts, segments, bends, s, h, cells, x, z, d, seg, side, valleyLevel, valleyHalf);
                     }
                 }
             });
         }
+
+        const float ValleyBlendMeters = 40f; // [propozycja Claude] pas, na którym dolina uśrednia sąsiednie odcinki rzeki
+        const float FloorBlendMeters = 30f;  // [propozycja Claude] jak szybko maleje waga rzeki przy łączeniu dna dolin
 
         // Odległość punktu od odcinka a–b, położenie najbliższego punktu na odcinku (0..1)
         // i odległość ze znakiem w poprzek (dodatnia po lewej stronie, patrząc od a do b).
@@ -842,7 +1024,8 @@ namespace Osada.Simulation.Map
         }
 
         static void CarveCell(RiverPath path, List<Vec2> pts, int segments, float[] bends, int s, float[] h,
-                              RiverCells cells, int x, int z, float d, float fi, float sideOffset)
+                              RiverCells cells, int x, int z, float d, float fi, float sideOffset,
+                              float valleyLevel, float valleyHalfWidth)
         {
             int idx = MapData.Index(x, z);
             int si = Math.Min((int)fi, segments - 1);
@@ -891,20 +1074,25 @@ namespace Osada.Simulation.Map
             // gdzie najbliższy punkt rzeki przeskakuje między pętlami, wyrastały uskoki.
             float channelGentle = gentle * (1 - cut);
 
-            float landLevelN = levelN;
+            // valleyLevel jest już bez progów wodospadów: dokładamy je płynnie z położenia względem linii progu.
+            float landLevelN = valleyLevel / HeightScale;
             for (int f = 0; f < path.FallIndices.Count; f++)
-            {
-                float sharp = Clamp01((path.FallIndices[f] - fi) / FallRamp);
-                float soft = FallUpstream(path, f, x + 0.5f, z + 0.5f);
-                landLevelN += path.FallHeights[f] * (soft - sharp) / HeightScale;
-            }
+                landLevelN += path.FallHeights[f] * FallUpstream(path, f, x + 0.5f, z + 0.5f) / HeightScale;
 
-            float floor = ShapeValley(gentle, d, halfWidth, d < halfWidth ? levelN : landLevelN, ref h[idx]);
-            if (d < cells.FloorDist[idx])
+            float floor = d < halfWidth
+                ? ShapeValley(gentle, d, halfWidth, levelN, ref h[idx])
+                : ShapeValley(gentle, d, valleyHalfWidth, landLevelN, ref h[idx], ValleyRelief(s, x + 0.5f, z + 0.5f));
+            // Najniższa wysokość lądu: średnia z rzek ważona odległością (bliższa rzeka liczy się dużo bardziej).
+            // Brana z samej najbliższej rzeki przeskakiwała tam, gdzie dwie rzeki o różnym lustrze są tak samo
+            // daleko, i między nimi stała prosta ściana (do ok. 10 m). Floor/FloorDist to tu suma i suma wag.
+            float weight = MathF.Exp(-d / FloorBlendMeters);
+            if (cells.FloorDist[idx] == float.MaxValue)
             {
-                cells.FloorDist[idx] = d;
-                cells.Floor[idx] = floor;
+                cells.FloorDist[idx] = 0;
+                cells.Floor[idx] = 0;
             }
+            cells.FloorDist[idx] += weight;
+            cells.Floor[idx] += weight * floor;
             if (d >= halfWidth)
                 return;
 
@@ -1071,7 +1259,12 @@ namespace Osada.Simulation.Map
         // Obniża teren wokół rzeki (h względne) do jej lustra (levelN) i zwraca najniższą wysokość lądu w tym miejscu:
         // tuż przy wodzie ląd jest tylko trochę nad lustrem, a dalej wraca do zwykłego minimum. Rzeka wyżej w biegu
         // (wyższe lustro) podnosi dno doliny, żeby nie płynęła po nasypie ponad okolicznymi łąkami.
-        internal static float ShapeValley(float gentle, float d, float halfWidth, float levelN, ref float h)
+        // [propozycja Claude] Rzeźba zbocza doliny: gdzie wartość > 1, stok trzyma się wyżej (żebro), gdzie < 1,
+        // schodzi niżej (żleb). Plamy co ok. 40 m. Bez tego dolina ścinała górę w gładką, płaską ścianę.
+        internal static float ValleyRelief(int s, float x, float z) =>
+            MathF.Pow(2f, (Noise.Fbm(x / 40f, z / 40f, s + 69, 3) - 0.5f) * 2.4f);
+
+        internal static float ShapeValley(float gentle, float d, float halfWidth, float levelN, ref float h, float relief = 1f)
         {
             float flat = MaxFlatMeters * gentle;
             float falloff = ValleyFalloffMeters + MaxExtraFalloff * gentle;
@@ -1081,6 +1274,9 @@ namespace Osada.Simulation.Map
             float dropMeters = MathF.Max(0, h - levelN) * HeightScale;
             falloff = MathF.Min(MathF.Max(falloff, 1.5f * dropMeters / MaxValleySlope), ValleyFalloffMeters + MaxExtraFalloff);
             float valley = Noise.SmoothStep(halfWidth + flat, halfWidth + flat + falloff, d);
+            // Rzeźba tylko tam, gdzie dolina wcina się wysoko w teren (stok góry): łąki i płaskie brzegi bez zmian.
+            if (relief != 1f)
+                valley = MathF.Pow(valley, 1 + (relief - 1) * Noise.SmoothStep(8f, 25f, dropMeters));
             h = MathF.Min(h, levelN + (h + 0.02f - levelN) * valley);
 
             float beach = 3f + MaxBeachMeters * gentle;
@@ -1099,22 +1295,28 @@ namespace Osada.Simulation.Map
         const float DeepWaterThreshold = 0.3f;
         const float FordDepth = 0.24f; // względna głębokość dna w brodzie (poniżej DeepWaterThreshold, więc da się przejść)
 
-        static void ClassifyTerrain(TerrainType[] types, float[] h, float[] riverDepth, bool[] isRiver)
+        static void ClassifyTerrain(TerrainType[] types, float[] h, float[] riverDepth, bool[] isRiver, int s)
         {
             for (int i = 0; i < types.Length; i++)
             {
                 if (isRiver[i])
                     types[i] = riverDepth[i] > DeepWaterThreshold ? TerrainType.DeepWater : TerrainType.ShallowWater;
                 else
-                    types[i] = ClassifyLand(h[i]);
+                    types[i] = ClassifyLand(h[i], s, (i % N + 0.5f) / N, (i / N + 0.5f) / N);
             }
         }
 
-        internal static TerrainType ClassifyLand(float hN) =>
-            hN > PeakN ? TerrainType.Peak
-            : hN > MountainN ? TerrainType.Mountain
-            : hN > HillN ? TerrainType.Hill
-            : TerrainType.Meadow;
+        // Granica skał (i śniegu) nie leży na jednej poziomicy: zmienia się z miejscem o kilka metrów (co ok. 100 m).
+        // Przy stałym progu długie, równe zbocze dawało granicę skał prostą jak od linijki. [propozycja Claude]
+        internal static TerrainType ClassifyLand(float hN, int s, float u, float v)
+        {
+            // +0,008 (ok. 1 m): wahania progu nie powiększają gór (na wklęsłym podnóżu niższy próg zyskuje więcej niż wyższy traci).
+            float jitter = (Noise.Fbm(u * 20f, v * 20f, s + 67, 3) - 0.5f) * 0.22f + 0.008f;
+            return hN > PeakN + jitter ? TerrainType.Peak
+                : hN > MountainN + jitter ? TerrainType.Mountain
+                : hN > HillN ? TerrainType.Hill
+                : TerrainType.Meadow;
+        }
 
         static bool IsWater(TerrainType t) => t == TerrainType.DeepWater || t == TerrainType.ShallowWater;
 
@@ -1154,7 +1356,7 @@ namespace Osada.Simulation.Map
                 float x = bx * block + r.NextFloat() * block;
                 float z = bz * block + r.NextFloat() * block;
                 float chance = r.NextFloat();
-                float size = r.Range(0.8f, 1.3f);
+                float size = r.Range(0.85f, 1.15f); // resztę wielkości dokłada miejsce (Woodland.ShapeTrees)
 
                 // Zaokrąglenie float może dać dokładnie N na ostatnim kwadracie: trzymamy się w mapie.
                 int i = MapData.Index(Math.Min((int)x, N - 1), Math.Min((int)z, N - 1));
@@ -1306,7 +1508,11 @@ namespace Osada.Simulation.Map
                 else if (rivers.Feature[i] != 0)
                     meters = rivers.Level[i] * HeightScale + rivers.Dry[i];
                 else
-                    meters = MathF.Max(h[i], rivers.Floor[i]) * HeightScale;
+                {
+                    float wsum = rivers.FloorDist[i];
+                    float floor = wsum != float.MaxValue && wsum > 0 ? rivers.Floor[i] / wsum : LandMinN;
+                    meters = MathF.Max(h[i], floor) * HeightScale;
+                }
                 map.Heights[i] = meters;
                 if (meters > maxHeight)
                     maxHeight = meters;

@@ -795,3 +795,50 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 - 118 jezior na 93 mapach: 37 przy rzece i 81 osobno.
 - Bagno ma 101 map, wszystkie mapy przechodzą sprawdzenie grywalności. Woda stojąca nigdzie nie stoi ponad lądem o więcej niż 0,46 m.
 - Unity było wyłączone, więc kształty sprawdziłem na rzutach map z góry, a testy uruchomiłem poza Unity (dotnet): 46 testów przechodzi.
+
+## 2026-12-09 · Naturalne góry, rzeka przy bagnie, szersze rzeki, drzewa zależne od miejsca
+
+**Prośba gracza:**
+- góry mają wyglądać naturalnie, jak w rzeczywistości: bez prostych grzbietów ze schodkami;
+- rzeka płynąca obok bagna ma płynnie nabierać trochę jego barwy;
+- większy rozrzut szerokości rzek;
+- wielkość drzew ma zależeć od miejsca, nie tylko od losu: najwyższe stare drzewa w głębi lasu i w dolinach, młodsze i niższe na skraju lasu i na wiatrołomach, niskie i karłowate wysoko w górach; do tego lekko różne pochylenie i obrót.
+
+**Przyczyny prostych gór:**
+- Szum grani (Ridged) był liczony na kratce, więc grzbiety układały się wzdłuż osi mapy w proste linie, prostokąty i schodki.
+- Pasmo było prostym odcinkiem z jednakowym przekrojem.
+- Proste uskoki na łąkach (do ok. 3 m) robiła dolina rzeki: tam, gdzie najbliższy odcinek rzeki przeskakiwał między pętlami meandrów albo między dwiema rzekami, poziom doliny zmieniał się skokiem (między rzekami nawet o ok. 9 m).
+- Brzeg obszaru, na którym bagno wyrównuje grunt, był prostokątem: na jego boku stała prosta ściana (do 14 m).
+- Gdzie rzeka wcinała się w górę, zbocze doliny było gładką, płaską ścianą, a granica skał na równym podnóżu biegła prosto, jak od linijki.
+
+**Co zrobiłem:**
+- Góry:
+  - grań pasma wije się, zmienia szerokość i wysokość (szczyty i przełęcze), ma 3–7 bocznych żeber;
+  - masyw ma nieregularny zarys;
+  - szum grani jest teraz gradientowy i obrócony w każdej warstwie, więc nie ma kierunku osi mapy;
+  - zarys gór i zasięg podnóża falują z miejscem;
+  - granica skał zmienia się z miejscem o kilka metrów;
+  - zbocze doliny w górach ma żleby i żebra.
+- Dolina rzeki uśrednia poziom sąsiednich odcinków (bez wodospadów, te dochodzą osobno), a najniższy grunt przy kilku rzekach to średnia ważona odległością.
+- Bagno wyrównuje grunt na całym swoim zarysie. Przy samej rzece przechodzi płynnie w zwykły brzeg.
+- Rzeka przy bagnie: woda ciemnieje i zielenieje płynnie, najmocniej tuż przy bagnie (ok. 40% barwy bagna), ok. 80 m dalej to już zwykła rzeka.
+- Szerokość rzek:
+  - główna ok. 10–34 m (było 14–24 m), dopływ ok. 7–20 m (było 10–16 m), częściej średnie;
+  - wzdłuż biegu szerokość zmienia się mocniej (0,55–1,6 zamiast 0,65–1,4 szerokości bazowej).
+- Drzewa:
+  - w głębi lasu ok. 1,1 zwykłej wielkości, w dolinach do 1,25, na skraju ok. 0,8;
+  - na wiatrołomach (płaty młodnika w głębi lasu) ok. 0,6, tu i ówdzie zostaje stare drzewo;
+  - wysoko w górach do 40% niższe i przysadziste;
+  - samotne drzewa na łąkach zostają duże;
+  - każde drzewo jest pochylone o 1–4°, na skraju lasu ku otwartej stronie, a wysoko w górach mocniej i z wiatrem.
+
+**Sprawdzone (100 map):**
+- Wszystkie mapy przechodzą sprawdzenie grywalności, zero zawrotek rzek, 46 jezior (16 przy rzece, 30 osobno), bagno na 50 mapach.
+- Prosty uskok na łące na mapie 977 zniknął.
+- Ściana między rzekami: na mapie 194014 z 9 do 6,6 m (to już zwykłe strome wzgórze).
+- Ściana przy bagnie: na mapie 86346 z 13,9 m całkiem zniknęła.
+- Zostały pojedyncze strome miejsca do ok. 7 m, prawie wszystkie na samym brzegu mapy albo na stromych wzgórzach (tak samo jak przed zmianami).
+- Rzuty z góry: góry mają nieregularny zarys i żebra, zbocza dolin w górach mają rzeźbę.
+- Drzewa (mapa 977): na skraju lasu średnio 0,79, w gęstym lesie 0,91 (do 1,2), ponad 20 m nad progiem wzgórz 0,59 i niższe o 20%.
+- 46 testów przechodzi (dotnet, poza Unity).
+- Unity było wyłączone, więc barwy rzeki przy bagnie, pochylenia drzew i nowych gór nie widziałem jeszcze w grze.

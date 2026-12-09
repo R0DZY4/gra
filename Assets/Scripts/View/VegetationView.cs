@@ -81,6 +81,9 @@ namespace Osada.View
             return m;
         }
 
+        // Skala drzewa z niższą wysokością (przysadziste drzewo w górach), szerokość bez zmian.
+        static Vector3 Squat(Vector3 scale, float squat) => new Vector3(scale.x, scale.y * squat, scale.z);
+
         // Dodaje drzewa. brightness < 1 przyciemnia je (okolica za granicą mapy).
         public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness)
         {
@@ -99,28 +102,31 @@ namespace Osada.View
             var random = new System.Random(seed);
             foreach (var tree in trees)
             {
-                var rotation = Quaternion.Euler(0, (float)random.NextDouble() * 360f, 0);
+                // Obrót wokół pionu losowy, do tego lekkie pochylenie pnia (z mapy: skraj lasu, wiatr w górach).
+                var rotation = Quaternion.Euler(tree.LeanZ, 0, -tree.LeanX) * Quaternion.Euler(0, (float)random.NextDouble() * 360f, 0);
+                // Wysoko w górach drzewa niższe i przysadziste (Height < 1); 0 = nie ustalono.
+                float squat = tree.Height > 0 ? tree.Height : 1f;
                 // Lekko różne proporcje, żeby las nie wyglądał jak z jednej foremki.
                 float stretch = 0.9f + (float)random.NextDouble() * 0.2f;
                 var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
                 if (tree.Kind == TreeKind.Conifer)
-                    conifers.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size), 12f * tree.Size);
+                    conifers.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Alder)
-                    alders.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(5f, 12f * stretch, 5f) * tree.Size), 12f * tree.Size);
+                    alders.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(5f, 12f * stretch, 5f) * tree.Size, squat)), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Birch)
-                    birches.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(4.5f, 11f * stretch, 4.5f) * tree.Size), 11f * tree.Size);
+                    birches.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 11f * stretch, 4.5f) * tree.Size, squat)), 11f * tree.Size);
                 else if (tree.Kind == TreeKind.Solitary)
-                    solitary.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(12f * stretch, 11f, 12f) * tree.Size), 11f * tree.Size);
+                    solitary.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(12f * stretch, 11f, 12f) * tree.Size, squat)), 11f * tree.Size);
                 else if (tree.Kind == TreeKind.Riparian)
                 {
                     // Łęg: wierzby (niskie, szerokie) przemieszane z olchami (smukłe, wyższe).
                     if (random.NextDouble() < 0.55)
-                        willows.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(8f * stretch, 8f, 8f) * tree.Size), 8f * tree.Size);
+                        willows.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(8f * stretch, 8f, 8f) * tree.Size, squat)), 8f * tree.Size);
                     else
-                        alders.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(5f, 11f * stretch, 5f) * tree.Size), 11f * tree.Size);
+                        alders.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(5f, 11f * stretch, 5f) * tree.Size, squat)), 11f * tree.Size);
                 }
                 else
-                    deciduous.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(7f * stretch, 10f, 7f) * tree.Size), 10f * tree.Size);
+                    deciduous.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
             }
             Finish(conifers);
             Finish(deciduous);

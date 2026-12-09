@@ -33,6 +33,10 @@ namespace Osada.Simulation.Map
     {
         public float X, Z, Size;
         public TreeKind Kind;
+        // Wysokość względem zwykłej sylwetki (1; mniej: przysadziste, karłowate drzewo w górach). 0 = nie ustalono (1).
+        public float Height;
+        // Pochylenie pnia w stopniach, jako wektor w poziomie (w którą stronę i jak mocno chyli się korona).
+        public float LeanX, LeanZ;
     }
 
     // Przebieg rzeki jako łamana, w metrach. Przyda się później do stawiania mostów.

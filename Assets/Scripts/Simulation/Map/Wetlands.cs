@@ -187,7 +187,9 @@ namespace Osada.Simulation.Map
             f.Sin = MathF.Sin(angle);
             int s = map.NoiseSeed;
 
-            float reach = f.A * 1.5f;
+            // Poszarpany zarys bagna sięga do ok. 1,9 jego półosi od środka. Przy dawnym 1,5 obszar był ucinany
+            // prostokątem: na jego boku wyrównany grunt bagna kończył się prostą ścianą (do kilkunastu metrów).
+            float reach = f.A * 2.1f;
             int x0 = Cell(f.X - reach), x1 = Cell(f.X + reach), z0 = Cell(f.Z - reach), z1 = Cell(f.Z + reach);
             // Szybkie sprawdzenie środka, zanim policzymy cały obszar.
             int c0 = MapData.Index(Cell(f.X), Cell(f.Z));
@@ -240,12 +242,14 @@ namespace Osada.Simulation.Map
                 float q = SwampShape(f, px, pz, s);
                 if (q > 1.3f || map.WaterDepth[i] > 0)
                     continue;
-                float c = Noise.SmoothStep(1.3f, 0.95f, q); // 1 w środku, 0 na granicy
+                float toRiver = WaterAt(water, wc, wn, px, pz);
+                // 1 w środku, 0 na granicy. Tuż przy rzece grunt zostaje taki, jaki był (zwykły brzeg): wyrównane
+                // bagno kończyło się przy korycie kilkumetrową ścianą, gdy jego lustro było wyżej niż rzeka.
+                float c = Noise.SmoothStep(1.3f, 0.95f, q) * Noise.SmoothStep(6f, 24f, toRiver);
                 if (map.Wetland[i] == WetlandKind.None)
                     map.Wetland[i] = WetlandKind.Swamp;
                 map.Ground[i] = GroundKind.WetMeadow;
 
-                float toRiver = water[Math.Min(z / wc, wn - 1) * wn + Math.Min(x / wc, wn - 1)];
                 float mosaic = 0.55f * Noise.Fbm(px / poolScale, pz / poolScale, s + 922, 3)
                              + 0.45f * Noise.Fbm(px / puddleScale, pz / puddleScale, s + 923, 2);
                 float wet = Noise.SmoothStep(threshold, threshold + 0.06f, mosaic)
@@ -279,6 +283,17 @@ namespace Osada.Simulation.Map
             DrainSpills(map, x0, x1, z0, z1);
             map.Wetlands.Add(new WetlandData { Kind = WetlandKind.Swamp, X = f.X, Z = f.Z, Radius = f.A });
             return true;
+        }
+
+        // Odległość od wody (m) w punkcie (x, z) m, płynnie między węzłami kratki co wc m.
+        static float WaterAt(float[] water, int wc, int wn, float x, float z)
+        {
+            float fx = Math.Clamp(x / wc - 0.5f, 0, wn - 1.001f), fz = Math.Clamp(z / wc - 0.5f, 0, wn - 1.001f);
+            int x0 = (int)fx, z0 = (int)fz, x1 = Math.Min(x0 + 1, wn - 1), z1 = Math.Min(z0 + 1, wn - 1);
+            float tx = fx - x0, tz = fz - z0;
+            float a = water[z0 * wn + x0] + (water[z0 * wn + x1] - water[z0 * wn + x0]) * tx;
+            float b = water[z1 * wn + x0] + (water[z1 * wn + x1] - water[z1 * wn + x0]) * tx;
+            return a + (b - a) * tz;
         }
 
         // [decyzja gracza: naturalnie i realistycznie] Woda zostaje tylko w zagłębieniach, które ją trzymają.

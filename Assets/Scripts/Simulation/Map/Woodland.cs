@@ -17,6 +17,161 @@ namespace Osada.Simulation.Map
         const float ClearingEdge = 0.05f;     // szerokość (w szumie) pasa rzadszego lasu wokół polany
         const float DeepRadius = 50f;         // m, jak daleko las musi sięgać wokół polany
 
+        // [decyzja gracza] Wielkość drzew zależy od miejsca, a nie tylko od losu (las z jednakowych drzew wyglądał
+        // jak posadzony):
+        //   - w głębi lasu i w dolinach rosną najwyższe, stare drzewa;
+        //   - na skraju lasu i na wiatrołomach (płaty młodnika w lesie) młodsze i niższe;
+        //   - im wyżej w górach, tym drzewa niższe, przysadziste, karłowate.
+        // Do tego lekkie pochylenie: każde drzewo trochę inaczej, na skraju lasu ku światłu (na otwartą stronę),
+        // wysoko w górach mocniej i częściej z wiatrem. Samotne drzewa na łąkach to stare, rozłożyste drzewa:
+        // zmienia je tylko wysokość w górach. Wołane po rozmieszczeniu wszystkich drzew. [liczby: propozycja Claude]
+        public static void ShapeTrees(MapData map)
+        {
+            const int cell = 4, n = N / cell;
+            // Odległość od skraju lasu (m), na siatce co 4 m.
+            var depth = new float[n * n];
+            for (int cz = 0; cz < n; cz++)
+            for (int cx = 0; cx < n; cx++)
+                depth[cz * n + cx] = map.Forest[MapData.Index(cx * cell + cell / 2, cz * cell + cell / 2)] != 0 ? float.MaxValue : 0;
+            Chamfer(depth, n, cell);
+            // Dolina: teren niżej niż średnio w promieniu ok. 100 m (siatka co 16 m).
+            const int coarse = 16, cn = N / coarse;
+            var mean = new float[cn * cn];
+            for (int cz = 0; cz < cn; cz++)
+            for (int cx = 0; cx < cn; cx++)
+                mean[cz * cn + cx] = map.Heights[MapData.Index(cx * coarse + coarse / 2, cz * coarse + coarse / 2)];
+            mean = BoxBlur(mean, cn, 6);
+
+            int s = map.NoiseSeed;
+            float windAngle = (Noise.Hash(s, 1301, 7) & 0xFFFF) / 65536f * MathF.PI * 2;
+            float windX = MathF.Cos(windAngle), windZ = MathF.Sin(windAngle);
+            for (int k = 0; k < map.Trees.Count; k++)
+            {
+                var tree = map.Trees[k];
+                int x = Math.Clamp((int)tree.X, 0, N - 1), z = Math.Clamp((int)tree.Z, 0, N - 1);
+                float height = map.Heights[MapData.Index(x, z)];
+                int gx = Math.Min(x / cell, n - 1), gz = Math.Min(z / cell, n - 1);
+                float inside = depth[gz * n + gx];
+                float valley = Noise.SmoothStep(3f, -6f, height - Sample(mean, cn, coarse, tree.X, tree.Z));
+                float alt = Noise.SmoothStep(MapGenerator.HillMeters + 8f, MapGenerator.HillMeters + 45f, height);
+                uint hash = Noise.Hash(s + 1303, (int)(tree.X * 16), (int)(tree.Z * 16));
+                float roll = (hash & 0xFFFF) / 65536f, roll2 = (hash >> 16) / 65536f;
+
+                float age = 1;
+                if (tree.Kind != TreeKind.Solitary)
+                {
+                    float interior = Noise.SmoothStep(4f, 40f, inside);
+                    age = 0.75f + 0.35f * interior + 0.15f * valley * interior;
+                    // Wiatrołom: płat młodnika w głębi lasu; tu i ówdzie zostało stare drzewo.
+                    float windthrow = Noise.SmoothStep(0.66f, 0.72f, Noise.Fbm(tree.X / 60f, tree.Z / 60f, s + 1302, 3))
+                                      * Noise.SmoothStep(10f, 25f, inside);
+                    if (roll < 0.08f)
+                        windthrow = 0;
+                    age += (0.6f - age) * windthrow;
+                }
+                tree.Size *= age * (1 - 0.4f * alt);
+                tree.Height = 1 - 0.35f * alt;
+
+                // Pochylenie: każde trochę inaczej (1–4°), na skraju lasu ku otwartej stronie, w górach z wiatrem.
+                float lean = 1f + 3f * roll2;
+                float dirAngle = roll * MathF.PI * 2;
+                float lx = MathF.Cos(dirAngle) * lean, lz = MathF.Sin(dirAngle) * lean;
+                float edge = tree.Kind == TreeKind.Solitary ? 0 : 1 - Noise.SmoothStep(2f, 14f, inside);
+                if (edge > 0)
+                {
+                    float ox = depth[gz * n + Math.Max(gx - 1, 0)] - depth[gz * n + Math.Min(gx + 1, n - 1)];
+                    float oz = depth[Math.Max(gz - 1, 0) * n + gx] - depth[Math.Min(gz + 1, n - 1) * n + gx];
+                    float len = MathF.Sqrt(ox * ox + oz * oz);
+                    if (len > 1e-3f)
+                    {
+                        lx += ox / len * 4f * edge;
+                        lz += oz / len * 4f * edge;
+                    }
+                }
+                lx += windX * 6f * alt;
+                lz += windZ * 6f * alt;
+                tree.LeanX = lx;
+                tree.LeanZ = lz;
+                map.Trees[k] = tree;
+            }
+        }
+
+        // Odległość (m) od najbliższej komórki z wartością 0 (dwa przejścia, kroki proste i ukośne).
+        static void Chamfer(float[] d, int n, float step)
+        {
+            float diag = step * 1.4142f;
+            for (int z = 0; z < n; z++)
+            for (int x = 0; x < n; x++)
+            {
+                int i = z * n + x;
+                float v = d[i];
+                if (x > 0) v = MathF.Min(v, d[i - 1] + step);
+                if (z > 0)
+                {
+                    v = MathF.Min(v, d[i - n] + step);
+                    if (x > 0) v = MathF.Min(v, d[i - n - 1] + diag);
+                    if (x < n - 1) v = MathF.Min(v, d[i - n + 1] + diag);
+                }
+                d[i] = v;
+            }
+            for (int z = n - 1; z >= 0; z--)
+            for (int x = n - 1; x >= 0; x--)
+            {
+                int i = z * n + x;
+                float v = d[i];
+                if (x < n - 1) v = MathF.Min(v, d[i + 1] + step);
+                if (z < n - 1)
+                {
+                    v = MathF.Min(v, d[i + n] + step);
+                    if (x < n - 1) v = MathF.Min(v, d[i + n + 1] + diag);
+                    if (x > 0) v = MathF.Min(v, d[i + n - 1] + diag);
+                }
+                d[i] = v;
+            }
+            // Las bez skraju na całej mapie (teoretycznie): bardzo daleko od skraju.
+            for (int i = 0; i < d.Length; i++)
+                if (d[i] == float.MaxValue)
+                    d[i] = 1000f;
+        }
+
+        // Średnia w kwadracie (2r+1)×(2r+1) komórek (przy brzegu mniej komórek).
+        static float[] BoxBlur(float[] src, int n, int r)
+        {
+            var tmp = new float[n * n];
+            var dst = new float[n * n];
+            for (int z = 0; z < n; z++)
+            for (int x = 0; x < n; x++)
+            {
+                float sum = 0;
+                int c = 0;
+                for (int k = Math.Max(0, x - r); k <= Math.Min(n - 1, x + r); k++, c++)
+                    sum += src[z * n + k];
+                tmp[z * n + x] = sum / c;
+            }
+            for (int z = 0; z < n; z++)
+            for (int x = 0; x < n; x++)
+            {
+                float sum = 0;
+                int c = 0;
+                for (int k = Math.Max(0, z - r); k <= Math.Min(n - 1, z + r); k++, c++)
+                    sum += tmp[k * n + x];
+                dst[z * n + x] = sum / c;
+            }
+            return dst;
+        }
+
+        // Wartość siatki co `step` m w punkcie (x, z) m, płynnie (dwuliniowo).
+        static float Sample(float[] grid, int n, int step, float x, float z)
+        {
+            float fx = Math.Clamp(x / step - 0.5f, 0, n - 1.001f), fz = Math.Clamp(z / step - 0.5f, 0, n - 1.001f);
+            int x0 = (int)fx, z0 = (int)fz;
+            float tx = fx - x0, tz = fz - z0;
+            int x1 = Math.Min(x0 + 1, n - 1), z1 = Math.Min(z0 + 1, n - 1);
+            float a = grid[z0 * n + x0] + (grid[z0 * n + x1] - grid[z0 * n + x0]) * tx;
+            float b = grid[z1 * n + x0] + (grid[z1 * n + x1] - grid[z1 * n + x0]) * tx;
+            return a + (b - a) * tz;
+        }
+
         // Wycina polany w gęstym lesie. Wołane zaraz po BuildForest, przed rodzajem ziemi i drzewami.
         public static void MakeClearings(byte[] forest, int s)
         {

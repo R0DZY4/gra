@@ -13,6 +13,7 @@ namespace Osada.Simulation.Map
         public Vec2 A, B;
         public float Width;     // względna szerokość rdzenia pasma
         public float Strength;  // jak wysokie są góry
+        internal object Shape;  // kształt grani liczony raz przy pierwszym użyciu (MapGenerator.RangeShape)
     }
 
     // Pojedynczy masyw górski: okrągła grupa gór.
@@ -64,7 +65,9 @@ namespace Osada.Simulation.Map
             {
                 From = SidePoint(side0, r),
                 To = SidePoint(side1, r),
-                HalfWidthMeters = r.Range(7f, 12f),
+                // [decyzja gracza: większy rozrzut szerokości] Główna rzeka od wąskiej (ok. 10 m) do szerokiej
+                // (ok. 34 m), z przewagą średnich. [liczby: propozycja Claude]
+                HalfWidthMeters = WidthBetween(r, 5f, 17f),
                 Meander = r.Range(0.05f, 0.13f),
                 Sinuosity = r.Range(0.75f, 1.15f),
                 Fords = 2 + r.Next(3)
@@ -78,7 +81,7 @@ namespace Osada.Simulation.Map
                     From = SidePoint(side, r),
                     To = joins ? default : SidePoint((side + 2) % 4, r),
                     JoinsMainRiver = joins,
-                    HalfWidthMeters = r.Range(5f, 8f),
+                    HalfWidthMeters = WidthBetween(r, 3.5f, 10f),
                     Meander = r.Range(0.04f, 0.12f),
                     Sinuosity = r.Range(0.8f, 1.25f),
                     Fords = 1 + r.Next(3)
@@ -125,6 +128,10 @@ namespace Osada.Simulation.Map
             p.ForestFrequency = r.Range(5f, 7f);
             return p;
         }
+
+        // Szerokość z przedziału, częściej ze środka niż z krańców (średnia z dwóch losowań).
+        static float WidthBetween(MapRandom r, float min, float max) =>
+            (r.Range(min, max) + r.Range(min, max)) * 0.5f;
 
         // Losowy punkt na danym brzegu mapy, z dala od narożników.
         static Vec2 SidePoint(int side, MapRandom r)

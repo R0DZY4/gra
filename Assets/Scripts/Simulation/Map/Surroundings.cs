@@ -310,7 +310,8 @@ namespace Osada.Simulation.Map
                     continue;
                 waterDistance = MathF.Min(waterDistance, MathF.Max(0, d - halfWidth));
                 float gentle = MapGenerator.BankGentleness(s, x, z);
-                float floor = MapGenerator.ShapeValley(gentle, d, halfWidth, level / MapGenerator.HeightScale, ref h);
+                float floor = MapGenerator.ShapeValley(gentle, d, halfWidth, level / MapGenerator.HeightScale, ref h,
+                                                       MapGenerator.ValleyRelief(s, x, z));
                 if (d < floorDist)
                 {
                     floorDist = d;
@@ -335,7 +336,7 @@ namespace Osada.Simulation.Map
                 return waterSurface - MapGenerator.RiverDepthMeters(waterDepth);
             }
 
-            type = MapGenerator.ClassifyLand(h);
+            type = MapGenerator.ClassifyLand(h, s, u, v);
             forest = MapGenerator.ForestDensity(p, s, u, v, type, h);
             return MathF.Max(h, landFloor) * MapGenerator.HeightScale;
         }

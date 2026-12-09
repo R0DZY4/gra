@@ -64,16 +64,55 @@ namespace Osada.Simulation.Map
             return Fbm(x + 1.2f * qx, y + 1.2f * qy, s);
         }
 
+        // Szum gradientowy (jak Perlina), ok. -1..1. W przeciwieństwie do Value jego poziomice nie układają się wzdłuż
+        // osi siatki, więc grzbiety z niego nie są prostymi liniami ani prostokątami.
+        static readonly float[] GradX = new float[64], GradY = new float[64];
+
+        static Noise()
+        {
+            for (int k = 0; k < 64; k++)
+            {
+                float a = (k + 0.5f) / 64 * MathF.PI * 2;
+                GradX[k] = MathF.Cos(a);
+                GradY[k] = MathF.Sin(a);
+            }
+        }
+
+        public static float Gradient(float x, float y, int s)
+        {
+            int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
+            float fx = x - ix, fy = y - iy;
+            float Corner(int cx, int cy)
+            {
+                uint h = Hash(ix + cx, iy + cy, s) & 63;
+                return GradX[h] * (fx - cx) + GradY[h] * (fy - cy);
+            }
+            float u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+            float a = Corner(0, 0), b = Corner(1, 0), c = Corner(0, 1), d = Corner(1, 1);
+            float g = a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+            return Math.Clamp(g * GradientGain, -1f, 1f);
+        }
+
+        // Wzmocnienie, przy którym grzbiety z szumu gradientowego są mniej więcej tak samo częste jak dawniej
+        // z szumu Value (szum gradientowy ma wartości skupione bliżej zera). [propozycja Claude]
+        const float GradientGain = 2.1f;
+
+        // Ridged i RidgedMulti: każda warstwa jest obrócona o inny kąt (jak w Fbm), więc grzbiety nie biegną
+        // wzdłuż osi mapy. [decyzja gracza: bez prostych gór] Dawniej, na szumie Value bez obrotu, dawały proste
+        // grzbiety ze schodkami wzdłuż osi X i Z.
         public static float Ridged(float x, float y, int s, int octaves = 4)
         {
-            float sum = 0, amp = 0.5f, f = 1, norm = 0;
+            float sum = 0, amp = 0.5f, norm = 0;
+            float rx = 0.877f * x - 0.479f * y, ry = 0.479f * x + 0.877f * y;
             for (int o = 0; o < octaves; o++)
             {
-                float n = 1 - MathF.Abs(Value(x * f, y * f, s + o * 7) * 2 - 1);
+                float n = 1 - MathF.Abs(Gradient(rx, ry, s + o * 7));
                 sum += amp * n * n;
                 norm += amp;
                 amp *= 0.5f;
-                f *= 2;
+                float nx = (0.8f * rx - 0.6f * ry) * 2f, ny = (0.6f * rx + 0.8f * ry) * 2f;
+                rx = nx + 3.7f;
+                ry = ny + 1.3f;
             }
             return sum / norm;
         }
@@ -82,16 +121,19 @@ namespace Osada.Simulation.Map
         // Szczegóły skupiają się na graniach, a doliny między nimi są gładsze, jak w terenie rzeźbionym przez erozję.
         public static float RidgedMulti(float x, float y, int s, int octaves = 5)
         {
-            float sum = 0, amp = 0.5f, f = 1, weight = 1, norm = 0;
+            float sum = 0, amp = 0.5f, weight = 1, norm = 0;
+            float rx = 0.766f * x - 0.643f * y, ry = 0.643f * x + 0.766f * y;
             for (int o = 0; o < octaves; o++)
             {
-                float n = 1 - MathF.Abs(Value(x * f + o * 3.1f, y * f + o * 7.7f, s + o * 11) * 2 - 1);
+                float n = 1 - MathF.Abs(Gradient(rx + o * 3.1f, ry + o * 7.7f, s + o * 11));
                 n *= n * weight;
                 weight = n * 2 > 1 ? 1 : n * 2;
                 sum += amp * n;
                 norm += amp;
                 amp *= 0.5f;
-                f *= 2.1f;
+                float nx = (0.8f * rx - 0.6f * ry) * 2.1f, ny = (0.6f * rx + 0.8f * ry) * 2.1f;
+                rx = nx;
+                ry = ny;
             }
             return sum / norm;
         }
