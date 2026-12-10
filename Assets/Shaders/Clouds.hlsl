@@ -63,7 +63,9 @@ float CloudDensity3D(float3 p, float coverage, float base, out float heightFrac)
     float n1 = SAMPLE_TEXTURE3D_LOD(_CloudNoise3D, sampler_CloudNoise3D, q / 420.0, 0).r;
     float n2 = SAMPLE_TEXTURE3D_LOD(_CloudNoise3D, sampler_CloudNoise3D, q / 130.0 + 0.5, 0).r;
     float detail = n1 * 0.65 + n2 * 0.35;
-    return saturate((coverage * dome - detail * 0.5 + 0.12) * 3.5);
+    // Brzegi chmury mocniej wygryzione niż środek: kłęby z wyraźnym zarysem, nie mgiełka.
+    float erode = detail * lerp(0.75, 0.4, coverage);
+    return saturate((coverage * dome - erode + 0.14) * 5);
 }
 
 float CloudDensity3D(float3 p, out float heightFrac)

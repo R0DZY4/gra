@@ -129,11 +129,15 @@ Shader "Osada/CloudLayer"
                                 optical += CloudDensity3D(lp, hh) * ls;
                                 ls *= 1.7;
                             }
-                            float sunT = exp(-optical * _Extinction * 0.8);
-                            // „Proszek”: wnętrze gęstej chmury od strony słońca nie jest całkiem białe.
-                            float powder = 1 - exp(-d * 6);
-                            half3 lit = _CloudSunColor.rgb * sunT * phase * lerp(0.6, 1, powder)
-                                      + lerp(_CloudShadeColor.rgb * 0.75, _CloudLightColor.rgb * 0.75, saturate(h * 0.8 + 0.15));
+                            // Słońce przez chmurę: mocne wygaszanie (chmura rzuca cień sama na siebie) plus słabsze,
+                            // dalekie rozproszenie wewnątrz chmury, żeby cień w środku nie był czarny.
+                            float sunT = exp(-optical * _Extinction * 1.6) + 0.3 * exp(-optical * _Extinction * 0.3);
+                            // „Proszek”: brzegi i wnętrze od strony słońca nie są płasko białe.
+                            float powder = 1 - exp(-d * 4);
+                            // Światło nieba: od dołu chmura widzi ciemną ziemię, więc spód jest szary, a wierzch jasny.
+                            float up = smoothstep(0, 1, h);
+                            half3 ambient = lerp(_CloudShadeColor.rgb * 0.42, _CloudLightColor.rgb * 0.8, up);
+                            half3 lit = _CloudSunColor.rgb * sunT * phase * lerp(0.45, 1, powder) + ambient;
                             float a = 1 - exp(-d * _Extinction * stepLen);
                             color += transmittance * a * lit;
                             transmittance *= 1 - a;

@@ -1384,3 +1384,18 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
   - bagno (mgła tylko nad lustrami wody);
   - staw z niska (odbite trzciny i brzeg).
 - Nie sprawdzone: płynny ruch w czasie i liczba klatek na sekundę. Chmury 3D są najcięższą częścią obrazu (do 64 kroków na piksel). Jeśli gra zwolni, można zmniejszyć liczbę kroków w materiale `CloudLayer.mat`.
+
+## 2026-12-10 — Chmury od dołu nie są płaskie
+
+### Co gracz chciał
+- Patrząc na chmury od dołu albo z boku, widać było płaskie, jednolicie białe plamy.
+
+### Co zrobione (`Shaders/CloudLayer.shader`, `Shaders/Clouds.hlsl`)
+- **Spód szary, wierzch jasny.** Światło nieba zależy od wysokości w chmurze: od dołu chmura widzi ciemną ziemię, więc spód jest szary, a wierzch prawie biały.
+- **Chmura mocniej zacienia samą siebie.** Słońce gaśnie w chmurze dwa razy szybciej niż dotąd, więc strona od słońca i środek chmury są ciemniejsze. Słabe, dalekie rozproszenie światła w środku sprawia, że cień nie jest czarny.
+- **Wyraźniejsze kłęby.** Brzegi chmury są mocniej wygryzione niż środek, a przejście między chmurą a niebem jest ostrzejsze, więc zarys jest kłębiasty, a nie mglisty.
+
+### Sprawdzone
+- Shadery kompilują się bez błędów.
+- Zrzuty z gry z ok. 230 m nad ziemią: patrząc w bok, pod słońce i w górę. Widać szare spody, cieniowane boki i jasne wierzchy.
+- Na brzegach chmur zostały drobne pionowe smużki (od rozrzutu kroków promienia). Są słabo widoczne, więc na razie ich nie usuwałem.
