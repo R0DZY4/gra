@@ -56,6 +56,7 @@ Shader "Osada/Water"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
+            #pragma multi_compile _ _LIGHT_COOKIES   // cienie chmur (SkyView: tekstura na świetle słońca)
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -84,6 +85,7 @@ Shader "Osada/Water"
                 half _SunStrength;
                 half _SkyReflection;
             CBUFFER_END
+            half _OsadaNight;   // 0 dzień, 1 noc (ustawia SkyView)
 
             struct Attributes
             {
@@ -182,7 +184,7 @@ Shader "Osada/Water"
 
                 // --- Światło: rozproszone z cieniami.
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
-                Light light = GetMainLight(shadowCoord);
+                Light light = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
                 half shadow = light.shadowAttenuation;
                 half ndotl = saturate(dot(normalWS, light.direction));
                 color *= SampleSH(half3(0, 1, 0)) * 0.6 + light.color * (0.45 + 0.55 * ndotl * shadow);
@@ -191,6 +193,7 @@ Shader "Osada/Water"
                 half3 viewWS = -rayDir;
                 half fresnel = pow(1 - saturate(dot(normalWS, viewWS)), 4);
                 half3 sky = GlossyEnvironmentReflection(reflect(rayDir, normalWS), 0.08h, 1.0h);
+                sky *= 1 - 0.6 * _OsadaNight;   // nocą niebo w wodzie ciemniejsze (SkyView)
                 half reflection = saturate(_SkyReflection * (1 + 0.8 * still));   // stojąca woda mocniej odbija niebo
                 color = lerp(color, sky, fresnel * reflection);
                 alpha = max(alpha, fresnel * reflection);

@@ -24,10 +24,12 @@ namespace Osada.View
         [SerializeField] Material grassMaterial;
         [SerializeField] Material flowerMaterial;
         [SerializeField] Material mistMaterial;
+        [SerializeField] Material skyMaterial;
         [SerializeField] CameraController cameraController;
 
         GameSimulation simulation;
         MapView mapView;
+        SkyView skyView;
         GameSpeed speedBeforePause = GameSpeed.Normal;
         float generationSeconds;
         GUIStyle hudStyle;
@@ -45,6 +47,9 @@ namespace Osada.View
             var cam = cameraController.GetComponent<Camera>();
             cam.farClipPlane = 9000f;
             SetupPostProcessing(cam);
+            var sun = RenderSettings.sun != null ? RenderSettings.sun : FindFirstLight();
+            if (skyMaterial != null && sun != null)
+                skyView = new SkyView(sun, skyMaterial);
         }
 
         // Obróbka obrazu jak w aparacie (decyzja gracza: teren ma wyglądać jak z prawdziwego świata):
@@ -107,10 +112,22 @@ namespace Osada.View
                 new Vector3(start.X, map.HeightAt(start.X, start.Y), start.Y));
         }
 
+        static Light FindFirstLight()
+        {
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l.type == LightType.Directional)
+                    return l;
+            return null;
+        }
+
         void Update()
         {
             HandleKeys();
             simulation.Advance(Time.unscaledDeltaTime);
+            // Pora dnia płynnie między krokami symulacji (krok to 1/10 s).
+            var clock = simulation.Clock;
+            float day = clock.DayFraction + simulation.StepProgress / GameClock.TicksPerDay;
+            skyView?.Update(day - Mathf.Floor(day), Time.time);
         }
 
         void LateUpdate()

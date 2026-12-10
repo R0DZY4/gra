@@ -211,6 +211,18 @@ Dzięki temu:
   - **Zima:** brak upraw i jagód, a domy zużywają **opał**. Bez opału ludzie marzną, a bez jedzenia głodują. Osadnicy chodzą wolniej przez śnieg.
 - Widok pokazuje porę roku prostymi środkami: kolor terenu, śnieg i światło.
 
+#### Słońce, noc i chmury [decyzja gracza z 2026-12-10]
+- **Słońce wędruje z zegarem gry.** Rano wschodzi nisko na wschodzie, w południe stoi najwyżej, wieczorem zachodzi na zachodzie. Cienie drzew i gór obracają się i wydłużają w ciągu dnia.
+  - **[propozycja Claude]** Wschód o 6:00, zachód o 18:00 (na razie tak samo w każdej porze roku). W południe słońce stoi na południu, ok. 55° nad horyzontem. Kąt światła nie schodzi poniżej ok. 4°, więc cienie są długie, ale nie nieskończone.
+  - **[propozycja Claude]** Gra zaczyna się o 7:00 pierwszego dnia, a nie o północy.
+- **Barwa światła zależy od pory dnia.** Rano i wieczorem światło jest ciepłe, złotopomarańczowe, a cienie długie. W południe jest białe i jasne. Przy zachodzie niebo nad horyzontem robi się pomarańczowo-różowe, najmocniej po stronie słońca. Daleka okolica rozpływa się w barwie nieba nad horyzontem.
+- **Noc.** Po zachodzie światło jest przyciemnione, chłodne i niebieskawe, a na niebie są księżyc i migoczące gwiazdy. Noc jest ciemna tylko lekko, nie czarna, żeby gra pozostała czytelna.
+  - **[propozycja Claude]** Nocą to samo światło świeci jako księżyc z przeciwnej strony nieba, ok. 40% siły słońca. Światło otoczenia jest granatowe, ale dość jasne. Odbicie nieba w wodzie jest nocą ciemniejsze.
+- **Chmury na niebie:** pierzaste (wysokie smugi) i kłębiaste (niżej, z jasnym wierzchem i ciemniejszym spodem). Powoli płyną z wiatrem i najlepiej je widać nad horyzontem. Barwią się z porą dnia: przy zachodzie są różowo-pomarańczowe, a nocą ciemne.
+- **Cienie chmur na ziemi:** duże, miękkie plamy cienia przesuwają się z wiatrem po łąkach, lasach, górach i wodzie.
+  - **[propozycja Claude]** W cieniu chmury słońce słabnie o ok. 40%. Wzór cieni powtarza się co ok. 2,6 km, a wiatr wieje z zachodu na wschód, ok. 9 m/s.
+- Tylko wygląd: nic nie zmienia w symulacji poza godziną startu.
+
 ### 5.5 Osadnicy
 
 - Każdy osadnik to jednostka symulacji. Ma pozycję, dom, miejsce pracy, potrzeby i to, co aktualnie niesie.

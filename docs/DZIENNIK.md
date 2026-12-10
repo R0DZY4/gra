@@ -1279,3 +1279,40 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Shader kompiluje się bez błędów.
 - Na zrzutach mapy 254 bez kołysania i z kołysaniem 3 m płaty mgły są przesunięte.
 - Samego ruchu w czasie nie obejrzałem: w edytorze sterowanym z zewnątrz czas gry stał.
+
+---
+
+## 2026-12-10 · Słońce, pora dnia, noc i chmury
+
+### Co dodano (decyzje gracza; liczby to propozycje Claude)
+- **Słońce** wędruje z zegarem gry:
+  - wschodzi o 6:00 nisko na wschodzie, w południe stoi ok. 55° nad horyzontem na południu, zachodzi o 18:00 na zachodzie;
+  - cienie drzew i gór obracają się i wydłużają w ciągu dnia.
+- **Barwa światła i nieba:**
+  - rano i wieczorem światło jest złotopomarańczowe, w południe białe;
+  - przy zachodzie nad horyzontem jest pomarańczowo-różowa łuna;
+  - daleka okolica rozpływa się w barwie nieba.
+- **Noc:**
+  - chłodne, niebieskawe światło księżyca (ok. 40% siły słońca) i dość jasne, granatowe światło otoczenia;
+  - na niebie księżyc i migoczące gwiazdy;
+  - noc jest lekko ciemna, ale czytelna.
+- **Chmury na niebie:** pierzaste smugi i kłębiaste chmury. Płyną z wiatrem, gęstnieją nad horyzontem i barwią się z porą dnia.
+- **Cienie chmur na ziemi:** duże, miękkie plamy (słońce słabnie w nich o ok. 40%) przesuwają się z wiatrem po całej mapie.
+- **Start gry:** gra zaczyna się o 7:00, a nie o północy (`GameClock.StartHour`).
+- **Jak zrobione:**
+  - `SkyView` co klatkę ustawia kierunek i barwę światła, światło otoczenia, barwę mgły na horyzoncie i niebo.
+  - Niebo rysuje shader `Osada/Sky`: gradient, łuna, słońce, księżyc, gwiazdy i dwie warstwy chmur.
+  - Cienie chmur to tekstura na świetle słońca (light cookie URP), przesuwana z wiatrem. Shadery terenu, trawy, kwiatów i wody ją uwzględniają, drzewa (URP Lit) same z siebie.
+  - Odbicie nieba w wodzie odświeża się co ok. 1 s.
+  - Materiał `Materials/Sky.mat` jest przypięty w scenie do `GameBootstrap`.
+
+### Poprawki po pierwszych zrzutach
+- Noc i zmierzch były za ciemne: rozjaśniłem światło otoczenia, a księżyc zaczyna świecić wcześniej i mocniej.
+- Gwiazdy były słabo widoczne, więc są jaśniejsze i jest ich więcej.
+- Chmur kłębiastych prawie nie było, a te, które były, wyglądały jak rozmyta mgiełka. Jest ich więcej i mają ostrzejsze brzegi.
+
+### Sprawdzone
+- Testy: 54 przechodzą, w tym testy zegara.
+- Shadery kompilują się bez błędów, a konsola gry jest bez błędów.
+- Zrzuty z gry na mapie 475646 o 7:00, 12:00, 16:30, 17:36, 18:18 i 23:00, z poziomu terenu i z góry.
+- Nie oglądałem ruchu w czasie (płynięcia chmur i ich cieni, wędrówki słońca), bo w edytorze sterowanym z zewnątrz czas gry stoi.

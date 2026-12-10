@@ -35,6 +35,7 @@ Shader "Osada/Flowers"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
+            #pragma multi_compile _ _LIGHT_COOKIES   // cienie chmur (SkyView: tekstura na świetle słońca)
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -184,7 +185,7 @@ Shader "Osada/Flowers"
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 n = normalize(input.normalWS);
-                Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS), input.positionWS, half4(1, 1, 1, 1));
                 half ndl = saturate(dot(n, light.direction)) * 0.6 + 0.4;
                 half3 lit = input.color * light.color * ndl * light.shadowAttenuation + input.color * SampleSH(n);
                 return half4(MixFog(lit, input.fogFactor), 1);

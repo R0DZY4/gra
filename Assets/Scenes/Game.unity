@@ -395,6 +395,7 @@ MonoBehaviour:
   grassMaterial: {fileID: 2100000, guid: 2da7d8949d1acf3478fe5c6d4753384d, type: 2}
   flowerMaterial: {fileID: 2100000, guid: bad09f64b7f82f4418dcf2983ac4c35c, type: 2}
   mistMaterial: {fileID: 2100000, guid: 8635d68ab78cca24b8b1089e8731cd06, type: 2}
+  skyMaterial: {fileID: 2100000, guid: 75b2344f362c7824a906332d0616edc2, type: 2}
   cameraController: {fileID: 326026399}
 --- !u!4 &1262566473
 Transform:

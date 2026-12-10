@@ -40,6 +40,7 @@ Shader "Osada/Grass"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
+            #pragma multi_compile _ _LIGHT_COOKIES   // cienie chmur (SkyView: tekstura na świetle słońca)
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -157,7 +158,7 @@ Shader "Osada/Grass"
             half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
                 float3 n = normalize(input.normalWS);
-                Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS), input.positionWS, half4(1, 1, 1, 1));
                 half shadow = light.shadowAttenuation;
                 half ndl = saturate(dot(n, light.direction)) * 0.75 + 0.25;
                 // Prześwitywanie: patrząc pod słońce, źdźbła się żarzą.
