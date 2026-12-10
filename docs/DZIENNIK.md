@@ -1048,16 +1048,16 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 - Mają osobne losowanie, więc pozostałe kamienie na istniejących mapach się nie zmieniły.
 
 **Drobne kamyki** (`VegetationView.Pebbles.cs`):
-- 15–60 cm, w grupkach po 1–5, w dwóch odcieniach. Są tylko obrazem, jak trawa.
+- 25–80 cm (na żwirze 15–45 cm), w grupkach po 1–5, w dwóch odcieniach. Są tylko obrazem, jak trawa.
 - Pojedyncze leżą na całym suchym lądzie.
 - Gęsto leżą na suchych łachach żwiru, na piargach i w kamienistych płatach łąk.
 - Trochę gęściej leżą na stromych zboczach, rzadziej w lesie.
-- Widać je z bliska (do ok. 80 m).
+- Widać je z bliska (do ok. 110 m).
 
 **Skała gór według ich rodzaju** (`MapRecipe.Bedrock`, `MapView.Rock`, decyzja gracza):
 - **Tatry** losują jedną z trzech możliwości:
   - **granit**: chłodna szarość z drobnym, jasnym ziarnem i ciemniejszymi urwiskami;
-  - **wapień**: jasnoszary, prawie biały;
+  - **wapień**: jasny, kremowoszary, z cienkimi ciemniejszymi spoinami ławic. Pierwsza wersja, prawie biała, myliła się ze śniegiem;
   - **oba**: granie i szczyty z granitu, niższe zbocza i boczne żebra z wapienia, z płynnym przejściem wokół ok. 87 m.
 - **Beskidy**:
   - **piaskowiec**: ciepły, szarobrązowy, miejscami rudawy, w grubych ławicach;
@@ -1066,5 +1066,8 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 
 **Sprawdzone:**
 - Testy: 54 przechodzą. Test kamieni sprawdza teraz też głazy narzutowe (są na każdej mapie, nigdy w wodzie).
-- Zrzuty z gry: rzęsa (ols na mapie 254) i trzcina nad rzeką.
-- Nie obejrzane jeszcze w grze: kamyki, głazy narzutowe i nowe kolory skały. Zrobię to, gdy Unity będzie znów połączone.
+- Zrzuty z gry:
+  - rzęsa (ols na mapie 254) i trzcina nad rzeką;
+  - głaz narzutowy na łące;
+  - kamyki w kamienistym płacie łąki. Pierwsze, mniejsze kamyki ginęły w trawie, więc są większe i mniej zakopane;
+  - skała na mapach 2 (granit), 777 (wapień), 461266 (granit i wapień) i 254 (Beskidy, skały mało, jak powinno być).

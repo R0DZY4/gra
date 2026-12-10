@@ -63,7 +63,7 @@ namespace Osada.View
         static readonly float[] BoulderLods = { 120f, 500f };
         static readonly float[] OutcropLods = { 250f, 1500f, 100000f };
         static readonly float[] ErraticLods = { 200f, 900f };
-        static readonly float[] PebbleLods = { 35f, 80f };   // kamyki: drobne, widać je tylko z bliska
+        static readonly float[] PebbleLods = { 45f, 110f };   // kamyki: drobne, widać je tylko z bliska
         static readonly float[] LogLods = { 90f, 400f };   // kłody i pniaki: niskie, z daleka niewidoczne
 
         readonly Material template;

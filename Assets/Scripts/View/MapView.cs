@@ -623,8 +623,12 @@ namespace Osada.View
             return Color.Lerp(c, new Color32(150, 150, 152, 255), Mathf.Clamp01(grain - 0.8f) * 2f);   // jasne ziarna
         }
 
-        static Color Limestone(float strata, float tone, float grain) =>
-            Color.Lerp(new Color32(168, 168, 160, 255), new Color32(214, 212, 202, 255), strata * 0.55f + tone * 0.3f + grain * 0.15f);
+        // Wapień: jasny, ciepło-kremowy, ale wyraźnie ciemniejszy od śniegu; cienkie, ciemniejsze spoiny między ławicami.
+        static Color Limestone(float strata, float tone, float grain)
+        {
+            var c = Color.Lerp(new Color32(150, 147, 136, 255), new Color32(192, 188, 174, 255), tone * 0.6f + grain * 0.4f);
+            return Color.Lerp(c, new Color32(120, 117, 108, 255), Mathf.Pow(1f - strata, 6f) * 0.7f);
+        }
 
         static Texture2D BuildCostTexture(MapData map)
         {

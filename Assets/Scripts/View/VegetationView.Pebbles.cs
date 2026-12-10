@@ -1,6 +1,6 @@
 // Drobne kamyki (decyzja gracza: kamienie mniejsze i większe także w zwykłym terenie, nie tylko w górach).
 // Tylko wygląd, jak trawa i krzaki: nie ma ich w symulacji (większe kamienie i głazy są w Rocks.cs).
-// [propozycja Claude] 0,15–0,6 m, w grupkach po 1–5:
+// [propozycja Claude] 0,25–0,8 m (na żwirze 0,15–0,45 m), w grupkach po 1–5:
 //   - pojedyncze na łąkach i wzgórzach, rzadziej w lesie,
 //   - dużo w kamienistych płatach łąk (te same co dla kamieni w Rocks.cs), na suchych łachach żwiru nad rzeką
 //     i na piargach,
@@ -30,7 +30,7 @@ namespace Osada.View
                 int i = MapData.Index(cx, cz);
                 var t = map.Types[i];
                 var g = map.Ground[i];
-                if (t == TerrainType.DeepWater || t == TerrainType.ShallowWater || map.WaterDepth[i] > 0
+                if (t == TerrainType.DeepWater || (t == TerrainType.ShallowWater && g != GroundKind.Gravel) || map.WaterDepth[i] > 0
                     || map.StillWater[i] > 0 || map.Wetland[i] != WetlandKind.None
                     || g == GroundKind.Rock || g == GroundKind.Snow || g == GroundKind.RiverBed || g == GroundKind.WetMeadow)
                     continue;
@@ -43,7 +43,7 @@ namespace Osada.View
                 {
                     // Kamieniste płaty łąk: ten sam szum co w Rocks.cs.
                     float stony = Noise.Fbm(x / 140f, z / 140f, s + 801, 3);
-                    probability = stony > 0.6f ? 0.18f : stony > 0.52f ? 0.05f : 0.012f;
+                    probability = stony > 0.6f ? 0.3f : stony > 0.52f ? 0.08f : 0.015f;
                     if (map.Forest[i] != 0)
                         probability *= 0.5f;
                     if (t == TerrainType.Hill || t == TerrainType.Mountain)
@@ -59,10 +59,10 @@ namespace Osada.View
                     float a = (float)random.NextDouble() * Mathf.PI * 2, d = k == 0 ? 0 : 0.2f + (float)random.NextDouble() * 0.6f;
                     float px = x + Mathf.Cos(a) * d, pz = z + Mathf.Sin(a) * d;
                     // Najczęściej drobne, czasem większy kamień; na żwirze i piargu drobniejsze.
-                    float size = Mathf.Lerp(0.15f, gravel ? 0.4f : 0.6f, Mathf.Pow((float)random.NextDouble(), 2f));
+                    float size = Mathf.Lerp(gravel ? 0.15f : 0.25f, gravel ? 0.45f : 0.8f, Mathf.Pow((float)random.NextDouble(), 2f));
                     var scale = new Vector3(size, size * (0.45f + (float)random.NextDouble() * 0.35f), size * (0.7f + (float)random.NextDouble() * 0.4f));
                     var rotation = Quaternion.Euler((float)random.NextDouble() * 16f - 8f, (float)random.NextDouble() * 360f, (float)random.NextDouble() * 16f - 8f);
-                    var position = new Vector3(px, map.HeightAt(px, pz) - scale.y * 0.25f, pz);
+                    var position = new Vector3(px, map.HeightAt(px, pz) - scale.y * 0.15f, pz);
                     (random.NextDouble() < 0.6 ? light : dark).Add(position, Matrix4x4.TRS(position, rotation, scale), size);
                 }
             }
