@@ -52,6 +52,8 @@ namespace Osada.View
             // zielonkawa woda), płynnie: najmocniej tuż przy bagnie, a ok. 80 m dalej już zwykła rzeka.
             var swampLook = SwampLook(map, count);
             var lakeLook = LakeLook(map, count, LakeStill, swampLook, out var lakeShare);
+            var fords = FordField.Build(map);
+            grid.Ford = new float[count * count];
             int n = MapData.Resolution;
             for (int gz = 0; gz < count; gz++)
             for (int gx = 0; gx < count; gx++)
@@ -94,6 +96,8 @@ namespace Osada.View
                 // W nurcie szybciej, przy brzegu (płytko) wolniej.
                 float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);
                 var flow = RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor;
+                float ford = FordField.At(fords, gx * MapStep, gz * MapStep);
+                grid.Ford[gz * count + gx] = ford;
                 flow += FallRush(map, gx * MapStep, gz * MapStep);
                 // Woda jeziora stoi: nurt rzeki zanika razem z jej kolorem.
                 flow *= 1 - lakeShare[gz * count + gx];
@@ -148,6 +152,11 @@ namespace Osada.View
                 // Na progu (od ok. 10 m nad nim do jego stóp) najszybciej, w kotle coraz wolniej.
                 float speed = along < 4f ? 6f * Mathf.SmoothStep(0, 1, (along + 14f) / 6f) : Mathf.Lerp(5f, 0f, (along - 4f) / 36f);
                 speed *= 1 - Mathf.SmoothStep(0, 1, (across - f.HalfWidth + 2f) / 6f) * 0.6f;
+                // [decyzja gracza: wodospad naturalniej] Woda nie spada jednolitą białą taflą: w poprzek progu
+                // są pasma szybszej, białej wody i wolniejsze, przez które prześwituje woda (co ok. 3–6 m).
+                float signedAcross = -dx * f.DirZ + dz * f.DirX;
+                float streak = Mathf.PerlinNoise(signedAcross / 4.5f + f.X * 0.13f, along / 18f + f.Z * 0.07f);
+                speed *= 0.1f + 1.2f * Mathf.SmoothStep(0.25f, 0.75f, streak);
                 rush += new Vector2(f.DirX, f.DirZ) * speed;
             }
             return rush;
@@ -459,6 +468,7 @@ namespace Osada.View
             public readonly float Origin, Spacing;
             public readonly float[] Surface; // NaN: brak wody
             public readonly Vector2[] Flow;
+            public float[] Ford;   // 0..1: bród (jaśniejsza, pomarszczona woda z pianą na kamieniach); null: bez brodów
             public readonly float[] Foam;    // ile piany przy brzegu 0..1
             public readonly bool[] Wet;      // prawdziwa woda (a nie brzeg dodany wokół niej)
             public readonly bool[] Blocked;  // pod dokładniejszym terenem
@@ -538,6 +548,7 @@ namespace Osada.View
             int cells = grid.Count - 1;
             var vertices = new List<Vector3>();
             var flows = new List<Vector2>();
+            var extras = new List<Vector2>();
             var colors = new List<Color32>();
             var triangles = new List<int>();
             var index = new Dictionary<int, int>();
@@ -547,6 +558,7 @@ namespace Osada.View
             {
                 vertices.Clear();
                 flows.Clear();
+                extras.Clear();
                 colors.Clear();
                 triangles.Clear();
                 index.Clear();
@@ -560,6 +572,7 @@ namespace Osada.View
                     float wx = grid.Origin + x * grid.Spacing, wz = grid.Origin + z * grid.Spacing;
                     vertices.Add(new Vector3(wx, grid.Surface[i], wz));
                     flows.Add(grid.Flow[i]);
+                    extras.Add(new Vector2(grid.Ford != null ? grid.Ford[i] : 0f, 0f));
                     byte shade = (byte)(MapView.OutsideShade(wx, wz) * 255);
                     byte foam = (byte)(grid.Foam[i] * 255);
                     float look = grid.Still != null ? grid.Still[i] : still;
@@ -589,6 +602,7 @@ namespace Osada.View
                 mesh.indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 mesh.SetVertices(vertices);
                 mesh.SetUVs(0, flows);
+                mesh.SetUVs(1, extras);
                 mesh.SetColors(colors);
                 mesh.SetTriangles(triangles, 0);
                 mesh.RecalculateBounds();

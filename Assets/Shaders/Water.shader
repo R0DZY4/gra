@@ -90,6 +90,7 @@ Shader "Osada/Water"
                 float4 positionOS : POSITION;
                 float2 flow : TEXCOORD0;   // nurt w m/s (X, Z świata)
                 half4 color : COLOR;       // r: jasność, g: piana przy brzegu, b: woda stojąca, a: krycie przy brzegu siatki
+                float2 extra : TEXCOORD1;  // x: bród (0..1)
             };
 
             struct Varyings
@@ -100,6 +101,7 @@ Shader "Osada/Water"
                 float4 screenPos : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
                 half4 color : TEXCOORD4;
+                half ford : TEXCOORD5;
             };
 
             Varyings Vert(Attributes input)
@@ -112,6 +114,7 @@ Shader "Osada/Water"
                 o.screenPos = ComputeScreenPos(p.positionCS);
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
                 o.color = input.color;
+                o.ford = input.extra.x;
                 return o;
             }
 
@@ -144,6 +147,9 @@ Shader "Osada/Water"
                 // Woda stojąca (mokradła, kolor B): prawie gładka, tylko lekkie zmarszczki od wiatru.
                 half still = input.color.b;
                 nxy *= lerp(1, 0.35, still);
+                // Bród (decyzja gracza: jak prawdziwy): płytka woda na kamieniach jest mocno pomarszczona.
+                half ford = input.ford;
+                nxy *= 1 + 0.5 * ford;
                 half3 normalWS = normalize(half3(nxy.x, 1, nxy.y));
 
                 // Szum piany płynie z wodą (osobna skala, żeby nie pokrywał się z falami).
@@ -167,6 +173,7 @@ Shader "Osada/Water"
 
                 // --- Kolor wody: od turkusu przy brzegu do ciemnego błękitu w nurcie.
                 half deep = 1 - exp(-rayDepth * _Absorption * (1 + 3 * still));
+                deep *= 1 - 0.6 * ford;   // bród: jaśniejsza woda, widać kamieniste dno
                 half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, deep);
                 // Woda stojąca jest ciemna i mętna (brunatnozielona), bez turkusu.
                 color = lerp(color, lerp(half3(0.17, 0.21, 0.14), half3(0.05, 0.09, 0.075), deep), still);
@@ -196,7 +203,9 @@ Shader "Osada/Water"
                 // Biała woda (wodospad i kocioł pod nim): gdzie nurt jest bardzo szybki, piana kryje prawie wszystko.
                 half white = saturate((speed - 2.5) / 2.0);
                 half whiteFoam = saturate((white * 1.4 - (1 - foamNoise) * 0.8) * 3);
-                half foam = max(shoreFoam, whiteFoam);
+                // Bród: piana na kamieniach, w drobnych płatach i smugach płynących z nurtem.
+                half fordFoam = saturate((ford * 0.25 - (1 - foamNoise)) * 5) * 0.8;
+                half foam = max(max(shoreFoam, whiteFoam), fordFoam);
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.5 + light.color * (0.5 + 0.5 * shadow));
                 foamLit *= lerp(1, 0.8 + 0.2 * foamNoise, white);   // smugi w spadającej wodzie
                 color = lerp(color, foamLit, foam);

@@ -1078,3 +1078,46 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
 - Grupki liczą 1–3 kamyki zamiast 1–5.
 - Strome zbocza dokładają mniej kamyków.
 - Zrzut z mapy 777: łąki wcześniej gęsto nakrapiane są teraz prawie czyste.
+
+---
+
+## 2026-12-10 · Wodospad naturalniej, brody jak prawdziwe, jary i przełomy rzek
+
+### Co dodano (decyzje gracza)
+**Wodospad** (`WaterView.FallRush`, `MapGenerator.MarkWaterfallRocks`, `VegetationView.Waterside.cs`):
+- Woda nie spada już jednolitą białą taflą. W poprzek progu są pasma szybkiej, białej wody i wolniejsze, przez które prześwituje woda (co ok. 3–6 m).
+- Skała wokół progu nie jest już prostokątem. Jej zasięg zmienia się nieregularnie: sięga dalej na stromym zboczu, ma trawiaste języki i zwęża się w dół rzeki.
+- Dekoracje (tylko obraz):
+  - po bokach progu duże, kanciaste bloki ze skały gór mapy;
+  - kamienie na krawędzi progu;
+  - mokre głazy w kotle i niżej w nurcie, na brzegu część omszała;
+  - drobne kamienie i paprocie na brzegach kotła.
+
+**Brody** (`FordField.cs`, shader `Water.shader`, `MapView`):
+- Koryto w brodzie jest do ok. 25% szersze, ale nie tak, żeby zakręt był za ostry (test ostrych zakrętów).
+- Woda jest jaśniejsza, bardziej pomarszczona i ma drobne płaty piany płynące z nurtem. Pierwsza wersja była cała biała, więc pianę przerzedziłem.
+- Dno jest kamieniste: jasne i ciemniejsze otoczaki z ciemnymi szparami.
+- Z płytkiej wody wystają kamienie.
+- Koszt przejścia przez bród jest bez zmian.
+
+**Jary** (`Gullies.cs`):
+- Wcięcia w kształcie litery V w zboczach wzgórz, 5–20 m głębokie, z 0–2 odnogami.
+- Na mapę wypada ok. 4–13 jarów (średnio 9 na 30 mapach).
+- Żłobi się je po ustaleniu rodzajów terenu, więc nie zmieniają, gdzie da się przejść.
+- Dno to suchy żwir z kamieniami, zbocza porasta las lub krzaki.
+
+**Przełomy rzek** (`MapGenerator.GorgeFactors`, `GorgeField`, `ShapeValley`):
+- Gdzie rzeka przecina pasmo i góry stoją po obu jej stronach, dolina jest węższa i głębsza, ze stromymi ścianami (do ok. 60°).
+- Ściany dostają skałę gór mapy (`Ground`: bardzo strome zbocze to skała).
+- Przełom pojawia się na ok. 18 z 30 map.
+- Siła przełomu jest gładkim polem na mapie (siatka co 8 m). Gdy brałem ją z najbliższego punktu rzeki, przeskakiwała między pętlami meandrów i robiła uskok ponad 5 m.
+
+### Sprawdzone
+- Testy: 54 przechodzą.
+  - Granica udziału gór podniesiona z 15% do 16%, bo przełom zostawia trochę więcej gór (mapa 1: 15,4%).
+  - Test „bez pionowych ścian na lądzie” został bez zmian.
+- Zrzuty z gry:
+  - jar na mapie 777, z bliska i z góry;
+  - wodospad na mapie 23770;
+  - brody na mapach 777 i 23770.
+- Do obejrzenia przez gracza: przełom w grze (mapa 1 albo 15). Ja oglądałem go tylko w liczbach.

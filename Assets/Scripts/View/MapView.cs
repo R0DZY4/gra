@@ -79,6 +79,7 @@ namespace Osada.View
             vegetation.AddBushes(map);
             vegetation.AddRocks(map);
             vegetation.AddPebbles(map);
+            vegetation.AddWaterside(map);
             vegetation.AddWetlandPlants(map);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
             flowers = new FlowerView(flowerMaterial, map.HeightAt, ownedAssets);
@@ -221,6 +222,7 @@ namespace Osada.View
             bool rounded = map.Recipe.RoundedMountains;
             bedrock = map.Recipe.Bedrock;
             riverLevels = bedrock == Bedrock.Sandstone ? BuildRiverLevels(map) : null;
+            var fords = FordField.Build(map);
             var colors = new Color32[n * n];
             var materials = new Color32[n * n];
             var grasses = new Color32[n * n];
@@ -232,6 +234,18 @@ namespace Osada.View
                     float slope = Slope(map.Heights, n, x, z, 1f);
                     colors[i] = GroundColor(map.Types[i], map.Ground[i], map.Forest[i], map.Heights[i], x, z, slope, rounded,
                         out materials[i]);
+                    // Bród (decyzja gracza): kamieniste dno, otoczaki jasne i ciemniejsze, z ciemnymi szparami.
+                    if (map.Ground[i] == GroundKind.RiverBed)
+                    {
+                        float ford = FordField.At(fords, x, z);
+                        if (ford > 0.02f)
+                        {
+                            float cobble = Noise.Value(x / 1.2f, z / 1.2f, 41), tint = Noise.Value(x / 3.5f, z / 3.5f, 42);
+                            Color stones = Color.Lerp(new Color32(112, 106, 94, 255), new Color32(168, 160, 140, 255), tint);
+                            stones = Color.Lerp(new Color32(78, 74, 64, 255), stones, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.5f, cobble)));
+                            colors[i] = Color.Lerp(colors[i], stones, ford);
+                        }
+                    }
                     grasses[i] = Grass(map.Types[i], map.Forest[i], materials[i], x, z);
                     grasses[i] = WithFlowers(grasses[i], map.Ground[i], map.Forest[i], map.Wetland[i], x, z);
                     if (map.StillWater[i] > 0)

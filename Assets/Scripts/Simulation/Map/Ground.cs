@@ -76,6 +76,11 @@ namespace Osada.Simulation.Map
                     return GroundKind.Rock;
             }
 
+            // Ściany przełomu (decyzja gracza: skalne): bardzo strome zbocze to goła skała także poniżej gór.
+            // Zwykły ląd tak stromy nie bywa (doliny do ok. 0,55, jary do ok. 0,75 m na m).
+            if (slope > 1.3f + wobble * 0.3f)
+                return GroundKind.Rock;
+
             if (hN + wobble * 0.08f > HighN || type == TerrainType.Mountain || type == TerrainType.Peak)
                 return slope > ScreeSlope + wobble * 0.2f ? GroundKind.Scree : GroundKind.AlpineMeadow;
 

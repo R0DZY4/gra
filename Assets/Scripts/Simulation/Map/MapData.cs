@@ -98,6 +98,7 @@ namespace Osada.Simulation.Map
         public readonly List<RockData> Rocks = new List<RockData>(); // kamienie, głazy i skałki (Rocks.cs)
         public readonly List<RiverPath> Rivers = new List<RiverPath>();
         public readonly List<WaterfallData> Waterfalls = new List<WaterfallData>();
+        public readonly List<GullyData> Gullies = new List<GullyData>();     // jary na zboczach wzgórz (Gullies.cs)
 
         // Poziom wody w miejscu, gdzie główna rzeka opuszcza mapę (m). Wyżej w biegu lustro rzek jest wyżej
         // (RiverPath.Levels, a w komórkach: Heights + WaterDepth).

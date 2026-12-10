@@ -392,7 +392,8 @@ namespace Osada.Simulation.Tests
                 }
             }
             float share = mountains / (float)(N * N);
-            Assert.That(share, Is.InRange(0.003f, 0.15f), "udział gór");
+            // Do 16%: przełom (decyzja gracza) zwęża dolinę rzeki w paśmie, więc zostaje trochę więcej gór (mapa 1: ok. 15,4%).
+            Assert.That(share, Is.InRange(0.003f, 0.16f), "udział gór");
             Assert.Less(border / (float)borderCells, 0.03f, "góry wzdłuż brzegu mapy");
         }
 

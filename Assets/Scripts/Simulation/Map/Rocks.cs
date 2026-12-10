@@ -37,6 +37,7 @@ namespace Osada.Simulation.Map
             PlaceBoulders(map, r, s);
             PlaceOutcrops(map, r, s);
             PlaceErratics(map, new MapRandom(Noise.Hash(s, 811, 813)), s);
+            PlaceGullyStones(map, new MapRandom(Noise.Hash(s, 821, 823)));
         }
 
         static void PlaceStones(MapData map, MapRandom r, int s)
@@ -154,6 +155,26 @@ namespace Osada.Simulation.Map
                         map.Rocks.Add(new RockData { X = px, Z = pz, Size = size * r.Range(0.4f, 0.7f), Kind = RockKind.Erratic });
                 }
             }
+        }
+
+        // [decyzja gracza] Kamienie na dnie jarów. [propozycja Claude] Co ok. 3 m kamień albo głaz (0,5–1,8 m)
+        // w suchym korycie albo tuż przy nim; w lesie omszały głaz, poza nim zwykły kamień.
+        static void PlaceGullyStones(MapData map, MapRandom r)
+        {
+            foreach (var g in map.Gullies)
+                for (int k = 2; k < g.Bed.Count - 2; k += 3)
+                {
+                    float chance = r.NextFloat(), size = r.Range(0.5f, 1.8f) * (g.Branch ? 0.7f : 1f);
+                    float a = r.NextFloat() * MathF.PI * 2, d = r.Range(0f, 1.6f);
+                    float x = g.Bed[k].X + MathF.Cos(a) * d, z = g.Bed[k].Y + MathF.Sin(a) * d;
+                    if (chance > 0.4f || !Inside(x, z))
+                        continue;
+                    int i = Cell(x, z);
+                    var t = map.Types[i];
+                    if ((t != TerrainType.Meadow && t != TerrainType.Hill) || map.WaterDepth[i] > 0 || map.StillWater[i] > 0)
+                        continue;
+                    map.Rocks.Add(new RockData { X = x, Z = z, Size = size, Kind = map.Forest[i] != 0 ? RockKind.Boulder : RockKind.Stone });
+                }
         }
 
         static float AverageAround(MapData map, float x, float z, float radius)
