@@ -1186,3 +1186,36 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
   - przełom na mapie 363694 (Beskidy, ta ze zrzutu gracza), z daleka, z góry i z dołu;
   - przełom na mapie 10 (wapień) i mapie 18 (granit);
   - hala na mapie 363694.
+
+---
+
+## 2026-12-10 · Poprawki po obejrzeniu: kamienie na ziemi, skała tylko na stokach, śnieg na drzewach, brzozy, brody, powalone drzewa
+
+### Co zmieniono (decyzje gracza; liczby to propozycje Claude)
+- **Kamienie w powietrzu** (mapa 483738, wodospad):
+  - Kamienie przy wodospadzie, w brodach i w przełomach oraz wszystkie kamienie z symulacji stoją na najniższym punkcie gruntu pod sobą.
+  - Kamień w wodzie, który nie wystawałby nad wodę, nie jest rysowany.
+  - Wcześniej kamienie na krawędzi progu stały na wysokości lustra wody, a głazy w kotle na dnie, nie patrząc na stok.
+- **Skała na płaskim** (`MarkWaterfallRocks`):
+  - Przy wodospadzie goła skała jest tylko na stokach (od ok. 14°).
+  - Płaski brzeg przy samej wodzie to żwir, dalej zwykła łąka.
+- **Śnieg na drzewach** (`VegetationView.AddTrees`, `MapView`): drzewa tam, gdzie widok maluje śnieg, mają białawe, przyprószone korony.
+- **Brzozy na wrzosowiskach** (`Woodland.PlaceHeathBirches`): są ok. 2 razy rzadsze i stoją co najmniej 15 m od siebie.
+- **Brody:**
+  - kamieni wystających z wody jest jeszcze więcej;
+  - na płyciznach leżą kamyki 20–50 cm;
+  - mniej piany i zmarszczek, żeby dno i kamienie było widać.
+- **Powalone drzewa** (`Woodland.PlaceFallenTrees`, nowe rodzaje `FallenConifer`, `FallenDeciduous`, `FallenLog`):
+  - W lesie leży jedno na ok. 5700 m², a na polanach przy lesie rzadziej.
+  - Ok. 45% ma koronę, reszta to same kłody.
+  - Leżą wzdłuż gruntu, więc na zboczu żaden koniec nie wisi. To tylko wygląd.
+  - Test uschniętych drzew z bagien ich nie liczy.
+
+### Sprawdzone
+- Testy: 54 przechodzą.
+- Zrzuty z gry:
+  - wodospad na mapie 483738 (bez kamieni w powietrzu, żwir zamiast skały na płaskim);
+  - powalone drzewo z koroną;
+  - drzewo w śniegu na mapie 10;
+  - brody na mapach 483738 i 10.
+- Brzóz z czwartego zdjęcia nie sprawdzałem na zrzucie, bo nie znam numeru tej mapy.

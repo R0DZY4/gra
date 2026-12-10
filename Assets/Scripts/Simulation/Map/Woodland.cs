@@ -6,6 +6,8 @@
 // [propozycja Claude: liczby] Kilkadziesiąt samotnych drzew i ok. 15–30 kęp na mapę; polany tylko tam,
 // gdzie las ciągnie się co najmniej ok. 50 m w każdą stronę.
 using System;
+using System.Collections.Generic;
+using Osada.Simulation.Core;
 
 namespace Osada.Simulation.Map
 {
@@ -299,7 +301,9 @@ namespace Osada.Simulation.Map
         public static void PlaceHeathBirches(MapData map, MapRandom r)
         {
             int s = map.NoiseSeed;
-            const int block = 16;
+            // [decyzja gracza: rzadziej i nie jedna przy drugiej] Kratka 24 m, a brzoza stoi co najmniej 15 m od innej.
+            const int block = 24;
+            var placed = new List<Vec2>();
             for (int bz = 0; bz < N / block; bz++)
             for (int bx = 0; bx < N / block; bx++)
             {
@@ -308,8 +312,14 @@ namespace Osada.Simulation.Map
                 if (map.GroundAt(x, z) != GroundKind.Heath || !OpenMeadow(map, x, z, 0f))
                     continue;
                 float patch = Noise.Fbm(x / 150f, z / 150f, s + 980, 2);
-                if (chance > (patch > 0.55f ? 0.4f : 0.05f))
+                if (chance > (patch > 0.55f ? 0.3f : 0.03f))
                     continue;
+                bool crowded = false;
+                foreach (var q in placed)
+                    if ((q.X - x) * (q.X - x) + (q.Y - z) * (q.Y - z) < 15f * 15f) { crowded = true; break; }
+                if (crowded)
+                    continue;
+                placed.Add(new Vec2(x, z));
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = TreeKind.Birch });
             }
         }
@@ -358,6 +368,53 @@ namespace Osada.Simulation.Map
                     X = x, Z = z, Size = size, Kind = kind,
                     LeanX = MathF.Cos(leanAngle) * tilt, LeanZ = MathF.Sin(leanAngle) * tilt
                 });
+            }
+        }
+
+        // [decyzja gracza] Powalone drzewa w lasach i na polanach, rzadko: z koroną albo sama kłoda (bez korony).
+        // [propozycja Claude] W lesie średnio jedno na ok. 5700 m², na polanach i łąkach do ok. 25 m od lasu jedno
+        // na ok. 20 000 m²; z koroną ok. 55%, iglaste lub liściaste jak las wokół. Nie w wodzie, nie na stromym
+        // zboczu, nie na skale i śniegu. Własny los i na końcu listy drzew, więc reszta lasu się nie zmienia.
+        public static void PlaceFallenTrees(MapData map, MapRandom r)
+        {
+            int s = map.NoiseSeed;
+            const int block = 20;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), crown = r.NextFloat(), size = r.Range(0.75f, 1.15f);
+                int cx = Math.Min((int)x, N - 1), cz = Math.Min((int)z, N - 1);
+                int i = MapData.Index(cx, cz);
+                var t = map.Types[i];
+                var g = map.Ground[i];
+                if (MapGenerator.IsWater(t) || t == TerrainType.Peak || map.WaterDepth[i] > 0 || map.StillWater[i] > 0
+                    || map.Wetland[i] != WetlandKind.None || g == GroundKind.Rock || g == GroundKind.Snow
+                    || g == GroundKind.Gravel || g == GroundKind.RiverBed || MapGenerator.SlopeAt(map.Heights, cx, cz) > 0.5f)
+                    continue;
+                float want;
+                if (map.Forest[i] != 0)
+                    want = 0.07f;
+                else
+                {
+                    bool nearForest = false;
+                    for (int k = 0; k < 8 && !nearForest; k++)
+                    {
+                        float a = k * MathF.PI / 4;
+                        int px = Math.Clamp((int)(x + MathF.Cos(a) * 25f), 0, N - 1), pz = Math.Clamp((int)(z + MathF.Sin(a) * 25f), 0, N - 1);
+                        nearForest = map.Forest[MapData.Index(px, pz)] != 0;
+                    }
+                    want = nearForest ? 0.02f : 0f;
+                }
+                if (chance >= want)
+                    continue;
+                TreeKind kind;
+                if (crown > 0.55f)
+                    kind = TreeKind.FallenLog;
+                else
+                    kind = MapGenerator.ChooseTreeKind(s, x, z, map.Heights[i], t, g) == TreeKind.Conifer
+                        ? TreeKind.FallenConifer : TreeKind.FallenDeciduous;
+                map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }
 

@@ -28,6 +28,7 @@ namespace Osada.View
 
         static readonly Color TrunkColor = new Color32(82, 64, 50, 255);
         static readonly Color ConiferColor = new Color32(40, 70, 46, 255);
+        static readonly Color SnowDust = new Color32(226, 232, 240, 255);   // śnieg na koronach
         static readonly Color DeciduousColor = new Color32(76, 108, 48, 255);
         static readonly Color WillowColor = new Color32(104, 124, 78, 255);   // wierzba: srebrzysta, szarawa zieleń
         static readonly Color AlderColor = new Color32(54, 82, 42, 255);      // olcha: ciemna zieleń
@@ -112,7 +113,7 @@ namespace Osada.View
         // Dodaje drzewa. brightness < 1 przyciemnia je (okolica za granicą mapy).
         // surfaceAt: lustro wody stojącej albo grunt (dla kłód leżących w wodzie); null = grunt.
         public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness,
-                             System.Func<float, float, float> surfaceAt = null)
+                             System.Func<float, float, float> surfaceAt = null, System.Func<float, float, bool> snowyAt = null)
         {
             var deadWood = NewMaterial("DeadWood", DeadWoodColor, brightness);
             var wetWood = NewMaterial("WetWood", WetWoodColor, brightness);
@@ -122,6 +123,9 @@ namespace Osada.View
             var stumps = new Layer(stumpLods, new[] { deadWood, wetWood }, LogLods);
             var trunk = NewMaterial("Trunk", TrunkColor, brightness);
             var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness) }, TreeLods);
+            // [decyzja gracza] Drzewa na śniegu (wysoko w górach) są lekko przyprószone: korona wyraźnie jaśniejsza, biaława.
+            var snowyConifers = new Layer(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness) }, TreeLods);
+            var snowyDeciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness) }, TreeLods);
             var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness) }, TreeLods);
             var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness) }, TreeLods);
             var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness) }, TreeLods);
@@ -175,6 +179,47 @@ namespace Osada.View
                     stumps.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(w, h + 0.3f, w)), h);
                     continue;
                 }
+                if (tree.Kind == TreeKind.FallenLog || tree.Kind == TreeKind.FallenConifer || tree.Kind == TreeKind.FallenDeciduous)
+                {
+                    // [decyzja gracza] Powalone drzewo leży wzdłuż gruntu: kąt z różnicy wysokości między jego końcami,
+                    // więc na zboczu żaden koniec nie wisi w powietrzu.
+                    float yaw = (float)random.NextDouble() * 360f;
+                    var along = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                    if (tree.Kind == TreeKind.FallenLog)
+                    {
+                        float length = (6f + (float)random.NextDouble() * 6f) * tree.Size;
+                        float thick = (0.45f + (float)random.NextDouble() * 0.2f) * Mathf.Sqrt(tree.Size);
+                        var side = Quaternion.Euler(0, yaw, 0) * Vector3.right;   // kłoda leży wzdłuż swojej osi X
+                        float h0 = heightAt(tree.X - side.x * length * 0.5f, tree.Z - side.z * length * 0.5f);
+                        float h1 = heightAt(tree.X + side.x * length * 0.5f, tree.Z + side.z * length * 0.5f);
+                        float tilt = Mathf.Atan2(h1 - h0, length) * Mathf.Rad2Deg;
+                        var at = new Vector3(tree.X, Mathf.Min((h0 + h1) * 0.5f, heightAt(tree.X, tree.Z)) + thick * 0.35f, tree.Z);
+                        logs.Add(at, Matrix4x4.TRS(at, Quaternion.Euler(0, yaw, tilt), new Vector3(length, thick, thick)), thick);
+                    }
+                    else
+                    {
+                        bool conifer = tree.Kind == TreeKind.FallenConifer;
+                        float length = (conifer ? 12f : 10f) * tree.Size;
+                        float h0 = heightAt(tree.X, tree.Z);
+                        float h1 = heightAt(tree.X + along.x * length, tree.Z + along.z * length);
+                        float pitch = Mathf.Atan2(h1 - h0, length) * Mathf.Rad2Deg;
+                        // Siatka drzewa rośnie wzdłuż osi Y: obrót o ok. 90° kładzie ją wzdłuż „along”.
+                        var lying = Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(90f - pitch, 0, 0);
+                        var at = new Vector3(tree.X, h0 + 0.25f, tree.Z);
+                        var scale = conifer ? new Vector3(4.5f * 0.85f, length, 4.5f * 0.6f) : new Vector3(7f * 0.8f, length, 7f * 0.55f);
+                        (conifer ? conifers : deciduous).Add(at, Matrix4x4.TRS(at, lying, scale * 1f), 4f);
+                    }
+                    continue;
+                }
+                bool snowy = snowyAt != null && snowyAt(tree.X, tree.Z);
+                if (snowy && (tree.Kind == TreeKind.Conifer || tree.Kind == TreeKind.Deciduous))
+                {
+                    if (tree.Kind == TreeKind.Conifer)
+                        snowyConifers.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
+                    else
+                        snowyDeciduous.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
+                    continue;
+                }
                 if (tree.Kind == TreeKind.Conifer)
                     conifers.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Alder)
@@ -198,6 +243,8 @@ namespace Osada.View
             Finish(branched);
             Finish(logs);
             Finish(stumps);
+            Finish(snowyConifers);
+            Finish(snowyDeciduous);
             Finish(conifers);
             Finish(deciduous);
             Finish(willows);
@@ -294,7 +341,12 @@ namespace Osada.View
                 }
                 // Skałki wkopane głębiej (wyrastają ze zbocza), kamienie płycej, żeby nie ginęły w trawie.
                 float sink = rock.Kind == RockKind.Outcrop ? 0.25f : rock.Kind == RockKind.Erratic ? 0.18f : 0.12f;
-                var position = new Vector3(rock.X, map.HeightAt(rock.X, rock.Z) - scale.y * sink, rock.Z);
+                // Na najniższym punkcie gruntu pod kamieniem: na zboczu nie wisi w powietrzu (decyzja gracza).
+                float r0 = Mathf.Max(scale.x, scale.z) * 0.4f;
+                float floor = Mathf.Min(map.HeightAt(rock.X, rock.Z), Mathf.Min(
+                    Mathf.Min(map.HeightAt(rock.X + r0, rock.Z), map.HeightAt(rock.X - r0, rock.Z)),
+                    Mathf.Min(map.HeightAt(rock.X, rock.Z + r0), map.HeightAt(rock.X, rock.Z - r0))));
+                var position = new Vector3(rock.X, floor - scale.y * sink, rock.Z);
                 var m = Matrix4x4.TRS(position, rotation, scale);
                 var layer = rock.Kind == RockKind.Outcrop ? outcrops : rock.Kind == RockKind.Boulder ? boulders
                     : rock.Kind == RockKind.Erratic ? erratics : stones;

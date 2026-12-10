@@ -74,6 +74,17 @@ namespace Osada.View
             {
                 int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
                 return map.StillWater[i] > 0 ? map.Heights[i] + map.StillWater[i] : map.HeightAt(x, z);
+            }, (x, z) =>
+            {
+                // Tam, gdzie widok maluje śnieg (te same progi co w MountainColor), drzewa są przyprószone.
+                int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
+                var type = map.Types[i];
+                if (type != TerrainType.Mountain && type != TerrainType.Peak && map.Ground[i] != GroundKind.Snow)
+                    return false;
+                bool rnd = map.Recipe.RoundedMountains;
+                float snowLine = rnd ? (type == TerrainType.Peak ? 131f : 10000f) : type == TerrainType.Peak ? 80f : 92f;
+                float patches = Noise.Fbm(x / 70f, z / 70f, 31, 3);
+                return map.Ground[i] == GroundKind.Snow || map.Heights[i] + (patches - 0.5f) * 14f > snowLine - 4f;
             });
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
             vegetation.AddBushes(map);

@@ -30,7 +30,11 @@ namespace Osada.Simulation.Map
         DeadSnag,     // stojący, nagi pień złamany na różnej wysokości
         DeadBranched, // martwe drzewo z kilkoma gołymi gałęziami
         DeadLog,      // przewrócona kłoda (często w wodzie)
-        DeadStump     // niski pniak
+        DeadStump,    // niski pniak
+        // Powalone drzewa w lasach i na polanach (Woodland.PlaceFallenTrees): z koroną albo sama kłoda.
+        FallenConifer,
+        FallenDeciduous,
+        FallenLog
     }
 
     // Jedno drzewo. Pozycja w metrach, Size to mnożnik wielkości (ok. 0.8–1.3).

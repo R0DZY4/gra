@@ -26,6 +26,10 @@ namespace Osada.View
             var random = new System.Random(map.Seed + 337);
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
             Quaternion Spin(float tilt) => Quaternion.Euler(R(-tilt, tilt), R(0f, 360f), R(-tilt, tilt));
+            // [decyzja gracza: bez kamieni w powietrzu] Kamień stoi na najniższym punkcie gruntu pod sobą
+            // (środek i cztery punkty na obwodzie), więc na zboczu, progu czy dnie nigdy nie wisi.
+            float Floor(float x, float z, float r) => Mathf.Min(map.HeightAt(x, z), Mathf.Min(
+                Mathf.Min(map.HeightAt(x + r, z), map.HeightAt(x - r, z)), Mathf.Min(map.HeightAt(x, z + r), map.HeightAt(x, z - r))));
 
             foreach (var f in map.Waterfalls)
             {
@@ -47,7 +51,7 @@ namespace Osada.View
                     {
                         float size = R(2f, 4.5f);
                         var p = At(R(-7f, 8f), s * (f.HalfWidth + R(0.5f, 5f)));
-                        p.y = map.HeightAt(p.x, p.z);
+                        p.y = Floor(p.x, p.z, size * 0.4f);
                         var scale = new Vector3(size * R(0.8f, 1.1f), size * R(0.6f, 1.1f), size * R(0.7f, 1f));
                         p.y -= scale.y * 0.3f;
                         blocks.Add(p, Matrix4x4.TRS(p, Spin(15f), scale), size);
@@ -60,7 +64,7 @@ namespace Osada.View
                     float size = R(0.7f, 1.5f);
                     var p = At(R(-3f, -0.5f), R(-0.8f, 0.8f) * f.HalfWidth);
                     var scale = new Vector3(size, size * R(0.5f, 0.8f), size * R(0.8f, 1.1f));
-                    p.y = f.Top - scale.y * 0.35f;
+                    p.y = Floor(p.x, p.z, size * 0.4f) - scale.y * 0.2f;
                     wet.Add(p, Matrix4x4.TRS(p, Spin(10f), scale), size);
                 }
                 // Głazy w kotle i niżej w nurcie, częściej przy brzegach.
@@ -70,10 +74,10 @@ namespace Osada.View
                     float size = R(0.8f, 2.2f);
                     float across = (random.NextDouble() < 0.5 ? -1 : 1) * f.HalfWidth * Mathf.Lerp(0.35f, 1.1f, Mathf.Sqrt((float)random.NextDouble()));
                     var p = At(R(7f, 38f), across);
-                    float ground = map.HeightAt(p.x, p.z);
+                    float ground = Floor(p.x, p.z, size * 0.4f);
                     var scale = new Vector3(size, size * R(0.5f, 0.8f), size * R(0.75f, 1.1f));
                     // Wystaje z wody o ok. 1/3 wysokości; na brzegu leży na ziemi.
-                    p.y = Dry(p) ? ground - scale.y * 0.2f : Mathf.Max(ground, f.Bottom - scale.y * 0.6f);
+                    p.y = ground - scale.y * 0.15f;
                     (random.NextDouble() < 0.35 && Dry(p) ? mossy : wet).Add(p, Matrix4x4.TRS(p, Spin(12f), scale), size);
                 }
                 // Drobne kamienie i paprocie na brzegach kotła.
@@ -84,7 +88,7 @@ namespace Osada.View
                     if (!Dry(p))
                         continue;
                     float size = R(0.15f, 0.5f);
-                    p.y = map.HeightAt(p.x, p.z);
+                    p.y = Floor(p.x, p.z, size * 0.4f);
                     var scale = new Vector3(size, size * R(0.45f, 0.8f), size * R(0.7f, 1.1f));
                     p.y -= scale.y * 0.2f;
                     pebbles.Add(p, Matrix4x4.TRS(p, Spin(10f), scale), size);
@@ -114,13 +118,25 @@ namespace Osada.View
                 float x = bx + R(0f, block), z = bz + R(0f, block), chance = R(0f, 1f);
                 int i = MapData.Index(Mathf.Min((int)x, n - 1), Mathf.Min((int)z, n - 1));
                 float depth = map.WaterDepth[i];
-                if (depth <= 0 || depth > 1.1f || chance > 0.26f * ford)
+                if (depth > 0 && depth <= 0.45f && chance < 0.7f * ford)
+                {
+                    // Drobne otoczaki na dnie brodu (decyzja gracza: więcej kamyków), widać je przez jasną, płytką wodę.
+                    float ps = R(0.2f, 0.5f);   // na płyciźnie: wierzch kamyka tuż nad wodą albo tuż pod nią
+                    var pp = new Vector3(x + R(-0.6f, 0.6f), 0, z + R(-0.6f, 0.6f));
+                    pp.y = Floor(pp.x, pp.z, ps * 0.4f) - ps * 0.1f;
+                    pebbles.Add(pp, Matrix4x4.TRS(pp, Spin(10f), new Vector3(ps, ps * R(0.45f, 0.7f), ps * R(0.75f, 1.1f))), ps);
+                }
+                if (depth <= 0 || depth > 1.1f || chance > 0.6f * ford)
                     continue;
                 float size = Mathf.Lerp(0.3f, 1f, Mathf.Pow(R(0f, 1f), 1.5f));
                 var scale = new Vector3(size, size * R(0.45f, 0.75f), size * R(0.75f, 1.1f));
                 float surface = map.Heights[i] + depth;
                 // Wierzch kamienia 2–15 cm nad wodą (o niego rozbija się nurt), ale nie wyżej, niż sięga dno.
-                var p = new Vector3(x, Mathf.Max(map.Heights[i] - scale.y * 0.3f, surface + R(0.02f, 0.15f) - scale.y), z);
+                // Leży na dnie (najniżej pod sobą); za głęboko, żeby wystawał, to go nie ma.
+                float bed = Floor(x, z, size * 0.4f);
+                if (bed + scale.y * 0.8f < surface)
+                    continue;
+                var p = new Vector3(x, bed - scale.y * 0.15f, z);
                 wet.Add(p, Matrix4x4.TRS(p, Spin(8f), scale), size);
             }
 
@@ -141,7 +157,10 @@ namespace Osada.View
                     float size = R(1f, 2.6f);
                     var scale = new Vector3(size, size * R(0.55f, 0.8f), size * R(0.75f, 1.1f));
                     float top = map.Heights[i] + depth + R(0.2f, 0.6f);
-                    var p = new Vector3(x, Mathf.Max(map.Heights[i] - scale.y * 0.3f, top - scale.y), z);
+                    float bed = Floor(x, z, size * 0.4f);
+                    if (bed + scale.y * 0.8f < top - 0.4f)
+                        continue;
+                    var p = new Vector3(x, bed - scale.y * 0.15f, z);
                     wet.Add(p, Matrix4x4.TRS(p, Spin(10f), scale), size);
                 }
                 else if (depth <= 0 && map.Ground[i] == GroundKind.Scree && chance < 0.35f)

@@ -478,7 +478,7 @@ namespace Osada.Simulation.Tests
             var kinds = new System.Collections.Generic.HashSet<TreeKind>();
             foreach (var tree in map.Trees)
             {
-                if (tree.Kind < TreeKind.DeadSnag)
+                if (tree.Kind < TreeKind.DeadSnag || tree.Kind > TreeKind.DeadStump)   // powalone drzewa w lesie to co innego
                     continue;
                 dead++;
                 kinds.Add(tree.Kind);

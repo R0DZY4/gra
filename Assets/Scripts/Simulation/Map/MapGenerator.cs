@@ -106,6 +106,7 @@ namespace Osada.Simulation.Map
             Woodland.PlaceAlpineSpruces(map, new MapRandom(Noise.Hash(seed, attempt, 4747)));
             Woodland.ShapeTrees(map);
             Woodland.PlaceDeadTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4646)));
+            Woodland.PlaceFallenTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4848)));
             Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
 
             map.Costs = new MovementCostGrid(map);
@@ -798,7 +799,15 @@ namespace Osada.Simulation.Map
                     float width = (4f + 12f * MathF.Exp(-along * along / 300f)) * upstream * downstream;
                     width *= 1 + coarse * 0.9f + fine * 0.5f;
                     float slope = SlopeAt(map.Heights, x, z);
-                    bool rock = bank < width || (bank < width * 2.2f && slope > 0.45f + coarse * 0.2f);
+                    // [decyzja gracza: bez skały na płaskim] Goła skała tylko tam, gdzie teren się wznosi lub opada (brzegi
+                    // kotła, boki progu); płaski brzeg przy wodzie to kamienisty żwir, dalej zwykła łąka.
+                    bool rock = (bank < width && slope > 0.25f + coarse * 0.15f) || (bank < width * 2.2f && slope > 0.45f + coarse * 0.2f);
+                    if (!rock && bank < width * 0.45f && bank < 6f)
+                    {
+                        map.Ground[i] = GroundKind.Gravel;
+                        map.Forest[i] = 0;
+                        continue;
+                    }
                     // Języki trawy wchodzą w skałę dalej od wody.
                     if (rock && bank > 3f && coarse + fine * 0.6f > 0.22f)
                         rock = false;

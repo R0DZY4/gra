@@ -149,7 +149,7 @@ Shader "Osada/Water"
                 nxy *= lerp(1, 0.35, still);
                 // Bród (decyzja gracza: jak prawdziwy): płytka woda na kamieniach jest mocno pomarszczona.
                 half ford = input.ford;
-                nxy *= 1 + 0.5 * ford;
+                nxy *= 1 + 0.2 * ford;
                 half3 normalWS = normalize(half3(nxy.x, 1, nxy.y));
 
                 // Szum piany płynie z wodą (osobna skala, żeby nie pokrywał się z falami).
@@ -204,7 +204,7 @@ Shader "Osada/Water"
                 half white = saturate((speed - 2.5) / 2.0);
                 half whiteFoam = saturate((white * 1.4 - (1 - foamNoise) * 0.8) * 3);
                 // Bród: piana na kamieniach, w drobnych płatach i smugach płynących z nurtem.
-                half fordFoam = saturate((ford * 0.25 - (1 - foamNoise)) * 5) * 0.8;
+                half fordFoam = saturate((ford * 0.12 - (1 - foamNoise)) * 5) * 0.7;
                 half foam = max(max(shoreFoam, whiteFoam), fordFoam);
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.5 + light.color * (0.5 + 0.5 * shadow));
                 foamLit *= lerp(1, 0.8 + 0.2 * foamNoise, white);   // smugi w spadającej wodzie
