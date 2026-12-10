@@ -104,7 +104,8 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 - [x] Rzeka płynąca obok bagna płynnie nabiera trochę jego ciemnej, zielonej barwy.
 - [x] Skarpy na zakolach. *(Zmienione: stromo i głębiej jest tylko pod wodą na zewnątrz zakola. Garb skarpy nad wodą usunięto, bo robił nienaturalne grzbiety.)*
 - [x] Naturalny bród, czyli płycizna, przez którą da się przejść. *(Brody są w każdej rzece jako mechanika.)*
-- [ ] Brody wyglądające jak prawdziwe: szersza, jaśniejsza woda, kamieniste dno, zmarszczki i piana na kamieniach.
+- [x] Brody wyglądające jak prawdziwe: szersza, jaśniejsza woda, kamieniste dno, zmarszczki i piana na kamieniach. *(Zrobione 2026-12-10: koryto w brodzie jest do ok. 25% szersze, dno z otoczaków, z wody wystają kamienie, na płyciznach leżą kamyki. Piana i zmarszczki są przerzedzone, żeby było widać dno.)*
+- [x] Żywa rzeka w przełomie: szybszy nurt, co kilkadziesiąt metrów bystrzyna z białą wodą, głazy w korycie otoczone pianą. *(Zrobione 2026-12-10.)*
 
 ## Wyjątkowe miejsca (1–3 na mapę, losowo)
 
@@ -113,16 +114,26 @@ To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
 - [ ] ruiny starego grodu (materiały do odzysku),
 - [ ] stary dąb albo krąg kamieni (później coś dla wiary lub zadowolenia mieszkańców),
 - [ ] źródło z czystą wodą,
-- [x] wodospad. *(Zrobiony jako wygląd, losowo 0–2 na mapę, tylko tam, gdzie rzeka naturalnie spada.)* Na później: idealne miejsce na młyn wodny. Bystrzyny i kaskady nie zostały zrobione.
+- [x] wodospad. *(Zrobiony jako wygląd, losowo 0–2 na mapę, tylko tam, gdzie rzeka naturalnie spada. 2026-12-10 wygląda naturalniej: woda spada pasmami, a nie jednolitą białą taflą, skała wokół progu ma nieregularny zasięg, po bokach leżą kanciaste bloki, w kotle mokre głazy, a na brzegach kamienie i paprocie. Na płaskim brzegu przy samej wodzie jest żwir zamiast gołej skały.)* Na później: idealne miejsce na młyn wodny. Kaskad nie zrobiono.
 - [ ] jaskinia.
 
 ## Ukształtowanie terenu i atmosfera
 
-- [ ] **Wąwozy** (autor wybrał 2026-12-10 rodzaje A i C):
+- [x] **Wąwozy** (autor wybrał 2026-12-10 rodzaje A i C). *(Zrobione 2026-12-10, tylko jako wygląd. Jary mają 0–2 odnogi, a na mapę wypada ich ok. 4–13. Przełom pojawia się na ok. 18 z 30 map. Jego ściany są strome i skaliste po zewnętrznej stronie zakola, łagodniejsze i zalesione po wewnętrznej, z łamaną linią, ostrogami i zatokami. W Beskidach przełom to głównie stromy, zalesiony stok zamiast skalnej ściany.)*
   - **A. Jary (parowy):** rozcięcia w zboczach wzgórz w kształcie litery V, wyżłobione przez wodę spływającą po deszczach. Mają 5–20 m głębokości, ciągną się od kilkudziesięciu do kilkuset metrów w dół zbocza i często rozgałęziają się jak gałęzie drzewa. Zbocza zarośnięte lasem albo krzakami, na dnie kamienie i suche koryto, którym woda płynie tylko po deszczu. To najczęstszy typ w pogórzu. **Autor wybrał go do gry.**
   - **C. Przełomy rzek** (jak Dunajec w Pieninach): rzeka przecina pasmo gór i płynie głęboką, wąską doliną ze stromymi, skalnymi ścianami po obu stronach, w kolorze skały gór mapy. Częściowo już jest w grze, bo rzeka czasem przecina pasmo. Chodzi o to, żeby takie miejsce wyglądało bardziej dramatycznie: wyższe ściany, węższa dolina. **Autor wybrał go do gry.**
   - *(Propozycje Claude, do potwierdzenia:)* tylko wygląd, czyli wąwozy zmieniają kształt terenu, ale nie to, gdzie można chodzić. Jary losowo, kilka do kilkunastu na mapę, tylko na zboczach wzgórz. Przełom tylko tam, gdzie rzeka naprawdę przecina pasmo, więc nie na każdej mapie. Zboczom jarów nie wolno łamać zasady „bez pionowych ścian” na lądzie. Strome, skalne ściany są tylko w przełomie, czyli w górach.
   - *(Autor nie wybrał:)* B. wąwozy lessowe o pionowych, gliniastych ścianach i z tunelem drzew nad nimi.
+- [x] **Zbocza jak w prawdziwych górach** (uwagi autora do zrzutów z gry, 2026-12-10). Autor pokazał trzy zrzuty: przełom z gołymi, brązowymi ścianami jak spękana glina, dolinę z góry z równymi brązowymi pasami wzdłuż rzeki, „jakby wykopanymi koparką”, oraz Beskidy z pustą, gładką halą. Zrobione:
+  - las schodzi po zboczu wszędzie, gdzie nie ma skały, z polanami, a na skale stoją pojedyncze drzewa pochylone od ściany,
+  - strome ściany układają się w poziome ławice skały z półkami, na których rośnie trawa, krzaki i drzewa,
+  - u stóp skał leży rumowisko z kamieniami, głazami, krzakami i paprociami, a na dnie doliny jest pas łęgu i kamieniste łachy,
+  - faktura skały to ławice z ciemnymi spoinami zamiast spękanej gliny, skała jest wyraźna, a nie rozmazana,
+  - hala ma nierówną granicę lasu (las wchodzi na nią językami), pojedyncze świerki i ich kępy, krzewinki, kamienie i głazy,
+  - las stoi w skupiskach z prześwitami, z płatami większych i mniejszych drzew.
+- [ ] **Ostre szpice i samotne stożki w Beskidach** (uwaga do trzeciego zrzutu, 2026-12-10): na gładkim, okrągłym grzbiecie sterczą małe, ostre szpice, a na płaskich łąkach stoją pojedyncze brązowe stożki, jak kretowiska. Do łagodnych Beskidów to nie pasuje. Skałki w Beskidach powinny być grupami kanciastych bloków piaskowca wystających spod lasu. *(Nie widać tego w opisach zmian, trzeba sprawdzić w grze.)*
+- [x] **Powalone drzewa** w lesie i rzadziej na polanach przy lesie, z koroną albo jako same kłody, leżące wzdłuż gruntu. *(Zrobione 2026-12-10, tylko wygląd.)*
+- [x] **Śnieg na drzewach:** tam, gdzie leży śnieg, korony drzew są przyprószone na biało. *(Zrobione 2026-12-10.)*
 - [ ] Poranna mgła w dolinach i nad wodą.
 - [ ] Cienie chmur przesuwające się po terenie.
 
