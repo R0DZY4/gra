@@ -94,7 +94,7 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 - [x] Trzcina także nad rzekami, wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt jest słaby. Nad rwącymi odcinkami i przy wodospadach jej nie ma. *(Zrobione 2026-12-10. Po wewnętrznej stronie zakola pas ma do ok. 8 m, po zewnętrznej prawie go nie ma.)*
 - [x] Dokładniejsza rzęsa: zamiast jednolitej, jaskrawej płachty kożuch drobnych listków, z ząbkowanym brzegiem i przerwami wolnej wody. *(Zrobione 2026-12-10.)*
 - [ ] **Lekka mgła nad bagnami** (pomysł autora z 2026-12-09): niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą, powoli płynąca. Pnie i trzcina z niej wystają. Słabsza także nad starorzeczami i stawami. Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z kosztownej mgły przestrzennej.
-  - *(Otwarte, autor jeszcze nie zdecydował:)* czy mgła zmienia się z porą dnia (najgęstsza o świcie, znika do południa, lekko wraca wieczorem, więcej wiosną i jesienią), czy jest zawsze, lekka i stała.
+  - **Mgła jest zawsze, ale lekka (decyzja autora z 2026-12-10).** Nie zmienia się z porą dnia ani porą roku.
 - [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
 
 ## Rzeki
