@@ -27,6 +27,8 @@ Oznaczenia:
 - [x] Hale górskie: łąki wysoko w górach. *(Zrobione jako wygląd.)* Na później: latem pastwiska.
 - [x] Piargi: kamieniste zbocza u stóp gór. *(Zrobione jako wygląd.)* Na później: łatwy kamień, ale nic tam nie rośnie.
 - [x] Głazy i skałki: kamienie na łąkach, omszałe głazy w lesie, skałki na wzgórzach.
+- [x] Głazy narzutowe: duże głazy (2,5–5 m) na łąkach, wzgórzach i w lesie, ok. 200–330 na mapę, miejscami całe pola głazów. *(Zrobione 2026-12-10.)*
+- [x] Drobne kamyki: widoczne tylko z bliska, jak trawa. Pojedyncze leżą na suchym lądzie, gęściej na łachach żwiru, piargach i w kamienistych płatach łąk. *(Zrobione 2026-12-10, potem na prośbę autora przerzedzone. Na zwykłej łące są teraz rzadko.)*
 - [x] Samotne, rozłożyste drzewa i małe kępy drzew na łąkach.
 - [x] **Kolorowe kwiatki na łąkach** (pomysł autora z 2026-12-09):
   - **Widać je tylko z bliska, tak jak trawę (decyzja autora):** pojedyncze kwiaty między źdźbłami wokół kamery, do ok. 140 m. Z daleka łąka jest po prostu zielona.
@@ -42,7 +44,7 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 
 - [x] **A. Góry wysokie, skaliste** (jak Tatry): ostre granie, nagie skały, śnieg na szczytach, piargi i kosodrzewina. *(To jedyny typ, który jest teraz w grze. 2026-12-09 jego wygląd poprawiono: grań się wije, ma szczyty, przełęcze i boczne żebra, masywy mają nieregularny zarys, nie ma już prostych grzbietów i schodków.)* **Autor wybrał go do gry.**
 - [x] **B. Góry zaokrąglone, zalesione** (jak Beskidy): łagodne, okrągłe szczyty i długie grzbiety, prawie po sam wierzchołek porośnięte lasem iglastym, na szczytach polany i hale, prawie bez śniegu i z niewielką ilością skał. Spokojne i zielone, ale wciąż duże. **Autor wybrał go do gry.** *(Zrobione. Rodzaj gór jest losowany dla całej mapy, więc wszystkie góry na mapie i w okolicy są takie same. Mniej więcej co druga mapa ma Beskidy, a co druga Tatry. Beskidy nadal są górami: nie da się po nich chodzić ani na nich budować.)*
-- [ ] **Kolor skały zależy od rodzaju gór** (decyzja autora z 2026-12-09, wariant A: kolor skały idzie za rodzajem gór losowanym dla całej mapy):
+- [x] **Kolor skały zależy od rodzaju gór** (decyzja autora z 2026-12-09, wariant A: kolor skały idzie za rodzajem gór losowanym dla całej mapy). *(Zrobione 2026-12-10, z jedną różnicą: mapa z Tatrami losuje jedną z trzech możliwości, czyli sam granit, sam wapień albo oba jak w naturze, z przejściem na wysokości ok. 87 m. Wapień jest kremowoszary, bo prawie biały mylił się ze śniegiem. Jeśli Tatry mają mieć zawsze oba rodzaje skały, trzeba to zgłosić.)*
   - **Tatry, tak jak w naturze (decyzja autora):** wysokie granie i szczyty z szarego, chłodnego granitu o drobnym ziarnie, a niższe zbocza i boczne żebra z jasnoszarego, prawie białego wapienia. Przejście między nimi jest płynne, a nie ostre.
   - **Beskidy:** ciepły, szarobrązowy, miejscami lekko rudawy piaskowiec na urwiskach i skałkach, tam gdzie spod lasu wychodzi skała. Ciemniejszy, szary, warstwowany łupek tylko tam, gdzie woda wcięła się głębiej, np. w wąwozach rzek.
   - **Co dostaje kolor skały z okolicy:** urwiska i ściany gór, głazy w lesie i na łąkach, skałki na wzgórzach oraz żwir na łachach i dnie rzek, bo rzeka niesie kamienie z gór, przez które płynie. Piarg zachowuje szarozieloną barwę i tylko lekko przejmuje odcień skały.
@@ -89,7 +91,10 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
   | Uschnięte drzewa | stoją w wodzie albo na kępach między oczkami | najwięcej w biomie bagien, trochę w olsach, pojedyncze przy starorzeczach |
 
   Pas trzciny nie otacza oczka równo dookoła. Ma przerwy, w których woda dochodzi do samego brzegu, i jest szerszy w płytkich zatoczkach. *(Zrobione: przerwy są co kilkadziesiąt metrów, w jeziorze trzcina kończy się na ok. 1 m głębokości, a przy oczkach bagna jest węższa. Wszystkie rośliny to tylko obraz.)*
-- [ ] Trzcina także nad rzekami, wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt jest słaby. Nad rwącymi odcinkami jej nie ma. *(Otwarte, autor jeszcze nie zdecydował. Teraz trzcina rośnie tylko na mokradłach i jeziorach.)*
+- [x] Trzcina także nad rzekami, wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt jest słaby. Nad rwącymi odcinkami i przy wodospadach jej nie ma. *(Zrobione 2026-12-10. Po wewnętrznej stronie zakola pas ma do ok. 8 m, po zewnętrznej prawie go nie ma.)*
+- [x] Dokładniejsza rzęsa: zamiast jednolitej, jaskrawej płachty kożuch drobnych listków, z ząbkowanym brzegiem i przerwami wolnej wody. *(Zrobione 2026-12-10.)*
+- [ ] **Lekka mgła nad bagnami** (pomysł autora z 2026-12-09): niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą, powoli płynąca. Pnie i trzcina z niej wystają. Słabsza także nad starorzeczami i stawami. Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z kosztownej mgły przestrzennej.
+  - *(Otwarte, autor jeszcze nie zdecydował:)* czy mgła zmienia się z porą dnia (najgęstsza o świcie, znika do południa, lekko wraca wieczorem, więcej wiosną i jesienią), czy jest zawsze, lekka i stała.
 - [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
 
 ## Rzeki
