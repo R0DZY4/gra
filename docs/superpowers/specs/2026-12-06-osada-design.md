@@ -202,7 +202,8 @@ Dzięki temu:
 
 ### 5.4 Pory roku (rdzeń 2)
 
-- Rok = 4 pory: wiosna, lato, jesień, zima. **[propozycja Claude]** Pora roku trwa około 6 minut przy prędkości ×1, czyli rok to około 24 minut. Wartość można łatwo zmienić.
+- Rok = 4 pory: wiosna, lato, jesień, zima. Pora roku ma 6 dni.
+  - **[decyzja gracza z 2026-12-10]** Doba trwa 6 minut przy prędkości ×1 (wcześniej 2 minuty), więc pora roku to ok. 36 minut, a rok ok. 2,4 godziny.
 - Kalendarz: dzień i noc oraz numer dnia w porze roku. Noc oznacza krótszą pracę.
 - Co zmieniają pory roku:
   - **Wiosna:** siew na polach.
@@ -218,9 +219,14 @@ Dzięki temu:
 - **Barwa światła zależy od pory dnia.** Rano i wieczorem światło jest ciepłe, złotopomarańczowe, a cienie długie. W południe jest białe i jasne. Przy zachodzie niebo nad horyzontem robi się pomarańczowo-różowe, najmocniej po stronie słońca. Daleka okolica rozpływa się w barwie nieba nad horyzontem.
 - **Noc.** Po zachodzie światło jest przyciemnione, chłodne i niebieskawe, a na niebie są księżyc i migoczące gwiazdy. Noc jest ciemna tylko lekko, nie czarna, żeby gra pozostała czytelna.
   - **[propozycja Claude]** Nocą to samo światło świeci jako księżyc z przeciwnej strony nieba, ok. 40% siły słońca. Światło otoczenia jest granatowe, ale dość jasne. Odbicie nieba w wodzie jest nocą ciemniejsze.
-- **Chmury na niebie:** pierzaste (wysokie smugi) i kłębiaste (niżej, z jasnym wierzchem i ciemniejszym spodem). Powoli płyną z wiatrem i najlepiej je widać nad horyzontem. Barwią się z porą dnia: przy zachodzie są różowo-pomarańczowe, a nocą ciemne.
-- **Cienie chmur na ziemi:** duże, miękkie plamy cienia przesuwają się z wiatrem po łąkach, lasach, górach i wodzie.
-  - **[propozycja Claude]** W cieniu chmury słońce słabnie o ok. 40%. Wzór cieni powtarza się co ok. 2,6 km, a wiatr wieje z zachodu na wschód, ok. 9 m/s.
+- **Słońce, które gracz widzi [decyzja gracza z 2026-12-10]:** na niebie jest wyraźna tarcza słońca z poświatą, przesuwająca się z godziną. Żeby ją zobaczyć, kamerę można odchylić w górę, ponad horyzont.
+  - **[propozycja Claude]** Tarcza ma ok. 2,5°, kilka razy więcej niż prawdziwa, żeby była czytelna. Odchylanie kamery (środkowy przycisk myszy): poniżej kąta 12° kamera nie schodzi niżej, tylko podnosi wzrok, najwyżej ok. 35° nad horyzont. Księżyc nocą też jest większy.
+- **Chmury w świecie [decyzja gracza z 2026-12-10]:** kłębiaste chmury to warstwa nad mapą, a nie obraz na niebie. Przy oddalaniu kamera zbliża się do chmur, a po pełnym oddaleniu jest nad nimi i widzi je z góry. Chmury płyną z wiatrem wyraźnie, a nie stoją w miejscu.
+  - **[propozycja Claude]** Spód chmur jest na wysokości ok. 650 m, a kamera w pełnym oddaleniu jest wyżej (ok. 1150–1500 m). Chmury mają ok. 200–700 m i zakrywają ok. 30–40% nieba. Wiatr wieje z zachodu, ok. 15 m/s, a kształt chmur powoli się zmienia. Z góry chmura składa się z trzech płatów, więc ma grubość, i jest jaśniejsza od strony słońca. Gdy kamera przechodzi przez chmury, płat przy niej zanika.
+  - Pierzaste smugi zostają wysoko na niebie i płyną powoli.
+  - Chmury barwią się z porą dnia: przy zachodzie są różowo-pomarańczowe, a nocą ciemne.
+- **Cienie chmur na ziemi:** każdy cień leży dokładnie pod swoją chmurą, przy obecnym kierunku słońca; rano i wieczorem jest daleko przesunięty. Cienie przesuwają się razem z chmurami po łąkach, lasach, górach i wodzie.
+  - **[propozycja Claude]** W cieniu chmury słońce słabnie o ok. 40%. Cienie są liczone co klatkę na obszarze 12 km wokół kamery.
 - Tylko wygląd: nic nie zmienia w symulacji poza godziną startu.
 
 ### 5.5 Osadnicy

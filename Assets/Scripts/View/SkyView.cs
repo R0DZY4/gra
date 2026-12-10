@@ -10,8 +10,9 @@
 //
 // [propozycja Claude] Słońce wschodzi o 6:00 i zachodzi o 18:00 (na razie tak samo w każdej porze roku),
 // w południe stoi ok. 55° nad horyzontem. Nocą to samo światło kierunkowe świeci jako księżyc (z przeciwnej
-// strony nieba), słabo i niebiesko. Cienie chmur to tekstura („cookie”) na świetle słońca, przesuwana z wiatrem,
-// więc padają na wszystko, co oświetla słońce. Wiatr wieje z zachodu na wschód.
+// strony nieba), słabo i niebiesko. Chmury to warstwa w świecie (Clouds.hlsl), widoczna z dołu na niebie i z góry
+// po oddaleniu kamery. Cienie chmur to tekstura („cookie”) na świetle słońca liczona co klatkę z tej warstwy,
+// więc padają na wszystko, co oświetla słońce, dokładnie pod chmurami. Wiatr wieje z zachodu na wschód.
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -21,20 +22,39 @@ namespace Osada.View
     public sealed class SkyView
     {
         const float NoonElevation = 55f * Mathf.Deg2Rad;
-        const float CloudShadowTile = 2600f;            // m: jeden powtarzalny wzór cieni chmur
+        // [decyzja gracza] Chmury to warstwa w świecie na stałej wysokości: kamera może wyjść ponad nie.
+        // [propozycja Claude] Spód chmur ok. 650 m nad poziomem morza (kamera w pełnym oddaleniu jest wyżej),
+        // ok. 45% nieba zakryte. Cienie chmur liczone co klatkę na obszarze 12 km wokół kamery.
+        const float CloudHeight = 650f;
+        const float CloudCover = 0.45f;
+        const float CloudLayerSpacing = 45f;            // m między płatami warstwy chmur (z góry chmury mają grubość)
+        const float CloudLayerSize = 40000f;
+        const float CookieArea = 12000f;
+        const int CookieResolution = 1024;
         const float CloudShadowStrength = 0.42f;        // o tyle słabnie słońce w cieniu chmury
-        static readonly Vector2 WindMetersPerSecond = new Vector2(9f, 3f);
+        // [decyzja gracza: chmury żywsze] Chmury płyną z wiatrem ok. 15 m/s (z zachodu), a ich kształt powoli się zmienia
+        // (druga, szersza warstwa szumu płynie w innym kierunku).
+        static readonly Vector2 WindMetersPerSecond = new Vector2(14f, 5f);
+        static readonly Vector2 ShapeDriftMetersPerSecond = new Vector2(-4f, 6f);
 
         readonly Light light;
         readonly UniversalAdditionalLightData lightData;
         readonly Material sky;
+        readonly Material cookieMaterial;
+        readonly RenderTexture cookie;
+        readonly Transform cloudLayer;
         float lastReflectionUpdate = -999f;
 
         static readonly int ZenithId = Shader.PropertyToID("_ZenithColor"), HorizonId = Shader.PropertyToID("_HorizonColor"),
             GlowId = Shader.PropertyToID("_GlowColor"), SunColorId = Shader.PropertyToID("_SunColor"),
             SunDirId = Shader.PropertyToID("_SunDir"), NightId = Shader.PropertyToID("_Night"),
             SunsetId = Shader.PropertyToID("_Sunset"), CloudLightId = Shader.PropertyToID("_CloudLight"),
-            CloudShadeId = Shader.PropertyToID("_CloudShade"), GlobalNightId = Shader.PropertyToID("_OsadaNight");
+            CloudShadeId = Shader.PropertyToID("_CloudShade"), GlobalNightId = Shader.PropertyToID("_OsadaNight"),
+            CloudHeightId = Shader.PropertyToID("_CloudHeight"), CloudOffsetId = Shader.PropertyToID("_CloudOffset"),
+            CloudCoverId = Shader.PropertyToID("_CloudCover"), CloudLightGlobalId = Shader.PropertyToID("_CloudLightColor"),
+            CloudShadeGlobalId = Shader.PropertyToID("_CloudShadeColor"), CloudSunDirId = Shader.PropertyToID("_CloudSunDir"),
+            LightToWorldId = Shader.PropertyToID("_LightToWorld"), CookieCenterId = Shader.PropertyToID("_CookieCenter"),
+            CookieSizeId = Shader.PropertyToID("_CookieSize"), WindId = Shader.PropertyToID("_Wind");
 
         // Klucze barw według wysokości słońca (sinus kąta nad horyzontem).
         static readonly (float y, Color c)[] Zenith =
@@ -68,22 +88,81 @@ namespace Osada.View
             (0.15f, new Color(0.62f, 0.62f, 0.70f)), (0.35f, new Color(0.64f, 0.68f, 0.77f))
         };
 
-        public SkyView(Light sunLight, Material skyTemplate)
+        public SkyView(Light sunLight, Material skyTemplate, Material cloudLayerTemplate, Material cloudShadowTemplate)
         {
             light = sunLight;
             sky = new Material(skyTemplate) { name = "Sky (instance)" };
+            sky.SetVector(WindId, new Vector4(0.02f, 0.007f, 0, 0));   // smugi pierzastych chmur
             RenderSettings.skybox = sky;
             RenderSettings.sun = light;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+            Shader.SetGlobalFloat(CloudHeightId, CloudHeight);
+            Shader.SetGlobalFloat(CloudCoverId, CloudCover);
 
-            light.cookie = CloudShadowTexture(256);
             lightData = light.GetUniversalAdditionalLightData();
-            lightData.lightCookieSize = new Vector2(CloudShadowTile, CloudShadowTile);
+            lightData.lightCookieSize = new Vector2(CookieArea, CookieArea);
+            if (cloudShadowTemplate != null)
+            {
+                cookieMaterial = new Material(cloudShadowTemplate) { name = "Cloud shadows (instance)" };
+                cookieMaterial.SetFloat("_ShadowStrength", CloudShadowStrength);
+                cookie = new RenderTexture(CookieResolution, CookieResolution, 0, RenderTextureFormat.R8, RenderTextureReadWrite.Linear)
+                {
+                    name = "Cloud shadows", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+                };
+                cookie.Create();
+                light.cookie = cookie;
+            }
+            if (cloudLayerTemplate != null)
+                cloudLayer = BuildCloudLayer(new Material(cloudLayerTemplate) { name = "Cloud layer (instance)" });
         }
 
-        // dayFraction: 0 północ, 0,5 południe. time: sekundy (do ruchu chmur).
-        public void Update(float dayFraction, float time)
+        // Kilka poziomych płatów (siatka, żeby mgła odległości liczyła się poprawnie), środek pod kamerą.
+        static Transform BuildCloudLayer(Material material)
+        {
+            const int cells = 40;
+            const int layers = 3;
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var colors = new System.Collections.Generic.List<Color32>();
+            var triangles = new System.Collections.Generic.List<int>();
+            for (int layer = 0; layer < layers; layer++)
+            {
+                int start = vertices.Count;
+                for (int z = 0; z <= cells; z++)
+                for (int x = 0; x <= cells; x++)
+                {
+                    vertices.Add(new Vector3((x / (float)cells - 0.5f) * CloudLayerSize, layer * CloudLayerSpacing, (z / (float)cells - 0.5f) * CloudLayerSize));
+                    colors.Add(new Color32((byte)(255 * layer / (layers - 1)), 0, 0, 255));
+                }
+                for (int z = 0; z < cells; z++)
+                for (int x = 0; x < cells; x++)
+                {
+                    int v = start + z * (cells + 1) + x;
+                    // Widoczne od góry (normalna w górę).
+                    triangles.Add(v); triangles.Add(v + cells + 1); triangles.Add(v + 1);
+                    triangles.Add(v + 1); triangles.Add(v + cells + 1); triangles.Add(v + cells + 2);
+                }
+            }
+            var mesh = new Mesh { name = "Cloud layer" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.bounds = new Bounds(new Vector3(0, CloudLayerSpacing, 0), new Vector3(CloudLayerSize, 400f, CloudLayerSize));
+            var go = new GameObject("Cloud layer");
+            Object.DontDestroyOnLoad(go);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.lightProbeUsage = LightProbeUsage.Off;
+            r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            return go.transform;
+        }
+
+        // dayFraction: 0 północ, 0,5 południe. time: sekundy (do ruchu chmur). camera: pozycja kamery.
+        public void Update(float dayFraction, float time, Vector3 camera)
         {
             float a = (dayFraction - 0.25f) * 2f * Mathf.PI;   // 0 o 6:00 (wschód), π o 18:00 (zachód)
             // Wschód to +X, południe to -Z. W południe słońce na południu, NoonElevation nad horyzontem.
@@ -125,8 +204,23 @@ namespace Osada.View
             sky.SetColor(CloudShadeId, Evaluate(CloudShade, y));
             Shader.SetGlobalFloat(GlobalNightId, night);
 
-            // Cienie chmur płyną z wiatrem.
-            lightData.lightCookieOffset = WindMetersPerSecond * time;
+            // Chmury płyną z wiatrem; ich cienie liczymy z tej samej warstwy, przy obecnym kierunku światła.
+            Shader.SetGlobalVector(CloudOffsetId, new Vector4(-WindMetersPerSecond.x * time, -WindMetersPerSecond.y * time,
+                -ShapeDriftMetersPerSecond.x * time, -ShapeDriftMetersPerSecond.y * time));
+            Shader.SetGlobalColor(CloudLightGlobalId, Evaluate(CloudLight, y));
+            Shader.SetGlobalColor(CloudShadeGlobalId, Evaluate(CloudShade, y));
+            Shader.SetGlobalVector(CloudSunDirId, lightDir);
+            if (cloudLayer != null)
+                cloudLayer.position = new Vector3(camera.x, CloudHeight, camera.z);
+            if (cookie != null)
+            {
+                Vector3 center = light.transform.InverseTransformPoint(camera);
+                lightData.lightCookieOffset = new Vector2(center.x, center.y);
+                cookieMaterial.SetMatrix(LightToWorldId, light.transform.localToWorldMatrix);
+                cookieMaterial.SetVector(CookieCenterId, new Vector4(center.x, center.y, 0, 0));
+                cookieMaterial.SetFloat(CookieSizeId, CookieArea);
+                Graphics.Blit(null, cookie, cookieMaterial);
+            }
 
             // Odbicie nieba w wodzie: odświeżane co ok. 1 s (to rysuje niebo do małej mapy otoczenia).
             if (Time.realtimeSinceStartup - lastReflectionUpdate > 1f)
@@ -146,26 +240,5 @@ namespace Osada.View
             return keys[keys.Length - 1].c;
         }
 
-        // Duże, miękkie plamy cienia chmur (1 = pełne słońce). Bez szwu, bo tekstura się powtarza.
-        static Texture2D CloudShadowTexture(int size)
-        {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
-            {
-                name = "Cloud shadows", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear
-            };
-            var px = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float u = (float)x / size, v = (float)y / size;
-                float n = TileNoise.Fbm(u, v, 5, 4, 8101) * 0.8f + TileNoise.Fbm(u, v, 13, 2, 8102) * 0.2f;
-                float cloud = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.66f, n));
-                byte b = (byte)(255 * (1f - CloudShadowStrength * cloud));
-                px[y * size + x] = new Color32(b, b, b, 255);
-            }
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
-            return tex;
-        }
     }
 }

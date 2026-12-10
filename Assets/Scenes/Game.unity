@@ -155,7 +155,7 @@ MonoBehaviour:
   mouseRotateSpeed: 0.25
   minDistance: 15
   maxDistance: 1500
-  minPitch: 25
+  minPitch: -35
   maxPitch: 85
 --- !u!81 &326026400
 AudioListener:
@@ -396,6 +396,8 @@ MonoBehaviour:
   flowerMaterial: {fileID: 2100000, guid: bad09f64b7f82f4418dcf2983ac4c35c, type: 2}
   mistMaterial: {fileID: 2100000, guid: 8635d68ab78cca24b8b1089e8731cd06, type: 2}
   skyMaterial: {fileID: 2100000, guid: 75b2344f362c7824a906332d0616edc2, type: 2}
+  cloudLayerMaterial: {fileID: 2100000, guid: 5918b6d7d09ca62479093c997881305b, type: 2}
+  cloudShadowMaterial: {fileID: 2100000, guid: 85f0e66d7da9bed46846c06ae07d4127, type: 2}
   cameraController: {fileID: 326026399}
 --- !u!4 &1262566473
 Transform:

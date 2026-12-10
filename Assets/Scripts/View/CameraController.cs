@@ -14,8 +14,11 @@ namespace Osada.View
         [SerializeField] float mouseRotateSpeed = 0.25f;
         [SerializeField] float minDistance = 15f;
         [SerializeField] float maxDistance = 1500f;
-        [SerializeField] float minPitch = 25f;
+        // [decyzja gracza: słońce, które gracz może zobaczyć] Poniżej OrbitMinPitch kamera nie schodzi niżej, tylko
+        // unosi wzrok: przy minPitch patrzy ok. 35° nad horyzont, więc widać słońce wysoko na niebie.
+        [SerializeField] float minPitch = -35f;
         [SerializeField] float maxPitch = 85f;
+        const float OrbitMinPitch = 12f;
 
         Vector3 focus;
         float yaw;
@@ -79,13 +82,16 @@ namespace Osada.View
             focus.z = Mathf.Clamp(focus.z, 0, mapSize);
             focus.y = groundHeight(focus.x, focus.z);
 
-            var rotation = Quaternion.Euler(pitch, yaw, 0);
+            var rotation = Quaternion.Euler(Mathf.Max(pitch, OrbitMinPitch), yaw, 0);
             Vector3 position = focus - rotation * Vector3.forward * distance;
             // Kamera nie może wejść pod ziemię (np. przy górach).
             float minY = groundHeight(position.x, position.z) + 3f;
             if (position.y < minY)
                 position.y = minY;
-            transform.SetPositionAndRotation(position, Quaternion.LookRotation(focus - position));
+            var look = Quaternion.LookRotation(focus - position);
+            if (pitch < OrbitMinPitch)
+                look *= Quaternion.Euler(pitch - OrbitMinPitch, 0, 0);   // wzrok w górę, kamera zostaje na miejscu
+            transform.SetPositionAndRotation(position, look);
         }
     }
 }

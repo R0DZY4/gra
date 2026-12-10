@@ -17,9 +17,8 @@ Shader "Osada/Sky"
         _Sunset ("Sunset (0..1)", Float) = 0
         _CloudLight ("Cloud light", Color) = (1, 1, 1, 1)
         _CloudShade ("Cloud shade", Color) = (0.62, 0.67, 0.75, 1)
-        _CloudCover ("Cumulus cover", Range(0, 1)) = 0.42
         _CirrusCover ("Cirrus cover", Range(0, 1)) = 0.5
-        _Wind ("Wind (xy: direction * speed, sky units/s)", Vector) = (0.006, 0.002, 0, 0)
+        _Wind ("Cirrus wind (xy, sky units/s)", Vector) = (0.02, 0.007, 0, 0)
     }
 
     SubShader
@@ -35,11 +34,12 @@ Shader "Osada/Sky"
             #pragma fragment Frag
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Clouds.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ZenithColor, _HorizonColor, _GlowColor, _SunColor, _CloudLight, _CloudShade;
                 float4 _SunDir, _Wind;
-                float _Night, _Sunset, _CloudCover, _CirrusCover;
+                float _Night, _Sunset, _CirrusCover;
             CBUFFER_END
 
             struct Attributes { float3 positionOS : POSITION; };
@@ -122,38 +122,50 @@ Shader "Osada/Sky"
                 }
                 sky += stars * half3(0.9, 0.93, 1.0) * 2.5;
 
-                // Słońce: tarcza i poświata. Księżyc: jasna tarcza po przeciwnej stronie nieba.
+                // [decyzja gracza] Słońce, które gracz widzi i które wędruje z godziną: wyraźna tarcza (ok. 2,5°,
+                // większa niż prawdziwa, żeby było ją widać z daleka) z poświatą. Księżyc: jasna tarcza po przeciwnej stronie.
                 float sd = dot(v, sun);
-                sky += _SunColor.rgb * (smoothstep(0.99965, 0.9999, sd) * 6 + pow(saturate(sd), 300) * 0.5 + pow(saturate(sd), 12) * 0.12 * (1 - _Night));
+                float sunDisc = smoothstep(0.99895, 0.99925, sd);
+                sky += _SunColor.rgb * (sunDisc * 8 + pow(saturate(sd), 900) * 1.2 + pow(saturate(sd), 60) * 0.25
+                                        + pow(saturate(sd), 8) * 0.12) * (1 - _Night);
                 float md = dot(v, -sun);
-                float moonDisc = smoothstep(0.99955, 0.9998, md);
+                float moonDisc = smoothstep(0.99915, 0.9994, md);
                 float2 moonUv = float2(dot(v, normalize(cross(sun, float3(0, 1, 0)))), v.y);
-                half moonShade = 0.8 + 0.2 * ValueNoise(moonUv * 1800);
+                half moonShade = 0.78 + 0.22 * ValueNoise(moonUv * 900);
                 sky = lerp(sky, half3(0.92, 0.94, 0.98) * moonShade, moonDisc * _Night);
                 sky += half3(0.5, 0.6, 0.8) * pow(saturate(md), 60) * 0.15 * _Night;
 
-                // Chmury na płaszczyźnie nad ziemią: przy horyzoncie gęstsze i mniejsze.
-                float2 wind = _Wind.xy * _Time.y;
-                if (up > 0.005)
+                if (up > 0.002)
                 {
+                    float fade = smoothstep(0.002, 0.06, up);
+                    // Pierzaste: bardzo wysoko, cienkie smugi rozciągnięte wzdłuż wiatru, powoli płyną.
                     float2 plane = v.xz / (up + 0.06);
-                    // Pierzaste: wysoko, cienkie smugi rozciągnięte wzdłuż wiatru.
-                    float2 cp = plane * 0.55 + wind * 0.6;
+                    float2 cp = plane * 0.55 + _Wind.xy * _Time.y;
                     float2 streak = float2(cp.x * 0.35 + cp.y * 0.2, cp.y * 2.6 - cp.x * 0.4);
                     float cirrus = Fbm(streak * 1.4 + 11.3, 5);
-                    cirrus = smoothstep(1 - _CirrusCover * 0.9, 1.0, cirrus + 0.25) * 0.55;
-                    // Kłębiaste: niżej, puszyste, z jasnym wierzchem od strony słońca i ciemniejszym spodem.
-                    float2 kp = plane * 1.1 + wind;
-                    float shape = Fbm(kp * 0.9, 5) + 0.3 * Fbm(kp * 3.1 + 5.2, 3);
-                    float cover = 1.0 - _CloudCover * 0.6;
-                    float cumulus = smoothstep(cover - 0.07, cover + 0.07, shape);
-                    float ahead = Fbm((kp + normalize(sun.xz + 1e-4) * 0.08) * 0.9, 5) + 0.3 * Fbm((kp + normalize(sun.xz + 1e-4) * 0.08) * 3.1 + 5.2, 3);
-                    float lit = saturate(0.5 + (shape - ahead) * 9) * saturate(0.6 + (shape - cover) * 2.5);
-                    half3 cloudColor = lerp(_CloudShade.rgb, _CloudLight.rgb, lit);
-                    // Zanikają tuż nad horyzontem (rozmywają się w mgle) i nie zasłaniają całkiem gwiazd nocą.
-                    float fade = smoothstep(0.005, 0.08, up);
+                    cirrus = smoothstep(1 - _CirrusCover * 0.9, 1.0, cirrus + 0.25) * 0.5;
                     sky = lerp(sky, lerp(_CloudShade.rgb, _CloudLight.rgb, 0.85), cirrus * fade * (1 - 0.4 * _Night));
-                    sky = lerp(sky, cloudColor, cumulus * fade * (1 - 0.35 * _Night));
+
+                    // Kłębiaste: ta sama warstwa chmur w świecie co cienie na ziemi i chmury widziane z góry
+                    // (Clouds.hlsl). Widać je, gdy kamera jest pod chmurami; przy horyzoncie gęstnieją i maleją.
+                    float3 cam = GetCameraPositionWS();
+                    if (cam.y < _CloudHeight)
+                    {
+                        float t = (_CloudHeight - cam.y) / up;
+                        float2 xz = cam.xz + v.xz * t;
+                        int oct = t < 6000 ? 6 : t < 20000 ? 4 : 3;
+                        float d = CloudDensity(xz, oct);
+                        float ahead = CloudDensity(xz + normalize(sun.xz + 1e-4) * 70, oct > 4 ? 4 : oct);
+                        float lit = saturate(0.55 + (d - ahead) * 2.2) * saturate(0.45 + d * 0.8);
+                        half3 cloudColor = lerp(_CloudShade.rgb, _CloudLight.rgb, lit);
+                        // Daleko chmury rozpływają się w barwie horyzontu.
+                        float far = smoothstep(9000, 45000, t);
+                        cloudColor = lerp(cloudColor, _HorizonColor.rgb, far * 0.7);
+                        float cumulus = smoothstep(0.03, 0.4, d) * fade * (1 - far * 0.5);
+                        // Słońce za chmurą: chmura świeci jaśniej na brzegu (prześwit).
+                        cloudColor += _SunColor.rgb * pow(saturate(sd), 40) * 0.5 * (1 - d) * (1 - _Night);
+                        sky = lerp(sky, cloudColor, cumulus * (1 - 0.35 * _Night));
+                    }
                 }
                 return half4(sky, 1);
             }

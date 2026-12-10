@@ -1316,3 +1316,32 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Shadery kompilują się bez błędów, a konsola gry jest bez błędów.
 - Zrzuty z gry na mapie 475646 o 7:00, 12:00, 16:30, 17:36, 18:18 i 23:00, z poziomu terenu i z góry.
 - Nie oglądałem ruchu w czasie (płynięcia chmur i ich cieni, wędrówki słońca), bo w edytorze sterowanym z zewnątrz czas gry stoi.
+
+## 2026-12-10 — Dłuższa doba, chmury w świecie, widoczne słońce
+
+### Co gracz chciał
+- Dłuższa doba.
+- Chmury żywsze. Dotąd były obrazem na niebie, więc przy oddalaniu kamery „oddalały się razem z nią”.
+- Chmury widoczne po pełnym oddaleniu kamery, jakby się wyszło ponad chmury.
+- Słońce, które gracz widzi i które przesuwa się z godziną.
+
+### Co zrobione
+- **Doba trwa 6 minut** przy prędkości ×1, a nie 2. Pora roku nadal ma 6 dni (decyzja gracza), więc trwa ok. 36 minut.
+- **Chmury to warstwa w świecie** na wysokości ok. 650 m (`Shaders/Clouds.hlsl`). Ta sama funkcja chmur jest używana w trzech miejscach:
+  - na niebie (`Osada/Sky`): gdy kamera jest pod chmurami, promień patrzenia trafia w warstwę chmur, więc chmury przesuwają się względem kamery i rosną, gdy się do nich zbliża;
+  - w warstwie widzianej z góry (`Osada/CloudLayer`): trzy poziome płaty przesuwane za kamerą, widoczne tylko od góry; z pełnego oddalenia widać chmury pod kamerą, z kłębami i stroną cienia;
+  - w cieniach chmur (`Hidden/Osada/CloudShadowCookie`): tekstura na świetle słońca jest liczona co klatkę; dla każdego punktu szukamy, gdzie promień światła przecina warstwę chmur, więc cień leży dokładnie pod chmurą.
+- Chmury płyną z wiatrem ok. 15 m/s (wcześniej przesuwały się ledwo widocznie), a ich kształt powoli się zmienia.
+- **Słońce widać:** tarcza jest kilka razy większa (ok. 2,5°), ma jasną poświatę i nie świeci nocą. Kamerę można odchylić w górę (środkowym przyciskiem myszy, jak dotąd obrót): poniżej 12° kamera nie schodzi niżej, tylko podnosi wzrok, do ok. 35° nad horyzont. Księżyc też jest większy.
+- Nowe materiały `Materials/CloudLayer.mat` i `Materials/CloudShadow.mat` są przypięte w scenie do `GameBootstrap`.
+
+### Poprawki po zrzutach
+- Tekstura cieni była w formacie sRGB R8, którego karta nie obsługuje, więc jest teraz liniowa.
+- Chmur było mało, a z góry wyglądały jak płaskie białe plamy. Jest ich więcej, są mniejsze i mają kłęby oraz ciemniejszą stronę od cienia.
+- Ciemny kwadrat wokół mapy na zrzutach z daleka to zamierzone przyciemnienie okolicy za brzegiem mapy, nie cień.
+
+### Sprawdzone
+- Testy: 54 przechodzą.
+- Shadery kompilują się bez błędów.
+- Zrzuty z gry na mapie 475646: z pełnego oddalenia w kilku chwilach (chmury nad mapą i obok niej), w południe i o zachodzie, nisko nad ziemią (cień chmury na zboczu) i z wzrokiem w niebo (tarcza słońca o 11:00, 12:00 i przy zachodzie).
+- Nie oglądałem płynnego ruchu chmur, bo w edytorze sterowanym z zewnątrz czas stoi; ruch widać tylko na zrzutach w różnych chwilach.

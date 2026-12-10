@@ -16,7 +16,8 @@ namespace Osada.Simulation.Core
         public const float TickSeconds = 1f / TicksPerSecond;
 
         // [propozycja Claude] Długość doby i pory roku. Do strojenia w etapie 4 i 7.
-        public const int SecondsPerDay = 120;
+        // [decyzja gracza 2026-12-10] Doba trwa 6 minut przy prędkości ×1 (była 2 minuty), pora roku nadal 6 dni.
+        public const int SecondsPerDay = 360;
         public const int DaysPerSeason = 6;
 
         public const int TicksPerDay = SecondsPerDay * TicksPerSecond;
