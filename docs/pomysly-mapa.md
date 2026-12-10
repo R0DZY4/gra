@@ -131,7 +131,6 @@ To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
   - faktura skały to ławice z ciemnymi spoinami zamiast spękanej gliny, skała jest wyraźna, a nie rozmazana,
   - hala ma nierówną granicę lasu (las wchodzi na nią językami), pojedyncze świerki i ich kępy, krzewinki, kamienie i głazy,
   - las stoi w skupiskach z prześwitami, z płatami większych i mniejszych drzew.
-- [ ] **Ostre szpice i samotne stożki w Beskidach** (uwaga do trzeciego zrzutu, 2026-12-10): na gładkim, okrągłym grzbiecie sterczą małe, ostre szpice, a na płaskich łąkach stoją pojedyncze brązowe stożki, jak kretowiska. Do łagodnych Beskidów to nie pasuje. Skałki w Beskidach powinny być grupami kanciastych bloków piaskowca wystających spod lasu. *(Nie widać tego w opisach zmian, trzeba sprawdzić w grze.)*
 - [x] **Powalone drzewa** w lesie i rzadziej na polanach przy lesie, z koroną albo jako same kłody, leżące wzdłuż gruntu. *(Zrobione 2026-12-10, tylko wygląd.)*
 - [x] **Śnieg na drzewach:** tam, gdzie leży śnieg, korony drzew są przyprószone na biało. *(Zrobione 2026-12-10.)*
 - [ ] Poranna mgła w dolinach i nad wodą.
