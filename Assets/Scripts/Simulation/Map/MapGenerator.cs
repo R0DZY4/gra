@@ -89,9 +89,11 @@ namespace Osada.Simulation.Map
             ConvertToMeters(map, h, rivers);
             // Jary dopiero teraz, w metrach: rodzaj terenu (a więc i koszty ruchu) jest już ustalony.
             var gullyBeds = Gullies.Carve(map, new MapRandom(Noise.Hash(seed, attempt, 7171)));
+            GorgeWalls.Terrace(map);
             var waterDistance = BuildGround(map, isRiver);
             foreach (int i in gullyBeds)
                 map.Ground[i] = GroundKind.Gravel;   // suche, kamieniste koryto na dnie jaru
+            GorgeWalls.Dress(map, waterDistance, WaterCell);
             ApplyRiverFeatures(map, rivers);
             MarkWaterfallRocks(map);
             Wetlands.BuildLakes(map, new MapRandom(Noise.Hash(seed, attempt, 6262)));
@@ -101,6 +103,7 @@ namespace Osada.Simulation.Map
             PlaceTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4242)));
             Woodland.PlaceMeadowTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4444)));
             Woodland.PlaceHeathBirches(map, new MapRandom(Noise.Hash(seed, attempt, 4545)));
+            Woodland.PlaceAlpineSpruces(map, new MapRandom(Noise.Hash(seed, attempt, 4747)));
             Woodland.ShapeTrees(map);
             Woodland.PlaceDeadTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4646)));
             Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
@@ -510,7 +513,7 @@ namespace Osada.Simulation.Map
                         fallsLeft--;
                 map.Rivers.Add(path);
 
-                CarveRiver(path, s + k * 13, h, cells);
+                CarveRiver(map, path, s + k * 13, h, cells);
             }
         }
 
@@ -974,18 +977,27 @@ namespace Osada.Simulation.Map
 
         // Ten sam współczynnik jako gładkie pole na mapie (siatka co 8 m, czytana dwuliniowo). Brany z najbliższego
         // punktu rzeki przeskakiwałby między pętlami meandrów i robił uskoki.
-        const int GorgeCell = 8;
+        // [decyzja gracza: ściany nie wszędzie takie same] Druga siatka (cliff, 0..1) mówi, jak stroma jest tu ściana:
+        // po zewnętrznej stronie zakola stromo i skaliście, po wewnętrznej łagodniej i w lesie, a do tego plamy
+        // co ok. 150–200 m (miejscami urwisko, miejscami zalesiony stok aż do wody). Strona zakola jest uśredniona
+        // z okolicznych punktów rzeki z wagami, więc siatka jest gładka także między pętlami. [liczby: propozycja Claude]
+        const int GorgeCell = MapData.GorgeCell;
 
-        static float[] GorgeField(RiverPath path, float[] factors)
+        static (float[] gorge, float[] cliff) GorgeField(RiverPath path, float[] factors, float[] bends, int s)
         {
-            int g = N / GorgeCell + 1;
+            int g = MapData.GorgeCount;
             var field = new float[g * g];
-            const float inner = 120f, outer = 220f;
+            var outerSum = new float[g * g];
+            var weightSum = new float[g * g];
+            const float inner = 120f, outer = 220f, sideReach = 160f;
             for (int i = 0; i < path.Points.Count; i++)
             {
                 if (factors[i] <= 0.001f)
                     continue;
                 var p = path.Points[i];
+                var dir = path.Points[Math.Min(i + 1, path.Points.Count - 1)] - path.Points[Math.Max(i - 1, 0)];
+                float len = MathF.Max(dir.Length, 1e-4f);
+                float bendStrength = Noise.SmoothStep(0.05f, 0.5f, MathF.Abs(bends[i])) * MathF.Sign(bends[i]);
                 int r = (int)(outer / GorgeCell) + 1, cx = (int)(p.X / GorgeCell), cz = (int)(p.Y / GorgeCell);
                 for (int dz = -r; dz <= r; dz++)
                 for (int dx = -r; dx <= r; dx++)
@@ -994,27 +1006,37 @@ namespace Osada.Simulation.Map
                     if (gx < 0 || gz < 0 || gx >= g || gz >= g)
                         continue;
                     float ox = gx * GorgeCell - p.X, oz = gz * GorgeCell - p.Y;
-                    float v = factors[i] * (1 - Noise.SmoothStep(inner, outer, MathF.Sqrt(ox * ox + oz * oz)));
+                    float dist = MathF.Sqrt(ox * ox + oz * oz);
+                    float v = factors[i] * (1 - Noise.SmoothStep(inner, outer, dist));
                     int c = gz * g + gx;
                     if (v > field[c])
                         field[c] = v;
+                    if (dist < sideReach)
+                    {
+                        // sideOffset * bend < 0 to strona zewnętrzna zakola (jak w CarveCell).
+                        float side = (dir.X * oz - dir.Y * ox) / len;
+                        float sideSign = Noise.SmoothStep(-6f, 6f, side) * 2f - 1f;
+                        float w = factors[i] * MathF.Exp(-dist * dist / (70f * 70f));
+                        outerSum[c] += w * -sideSign * bendStrength;
+                        weightSum[c] += w;
+                    }
                 }
             }
-            return field;
+            var cliff = new float[g * g];
+            for (int gz = 0; gz < g; gz++)
+            for (int gx = 0; gx < g; gx++)
+            {
+                int c = gz * g + gx;
+                float outerSide = weightSum[c] > 1e-4f ? outerSum[c] / weightSum[c] : 0;
+                float patches = Noise.Fbm(gx * GorgeCell / 170f, gz * GorgeCell / 170f, s + 960, 3) - 0.5f;
+                cliff[c] = Clamp01(0.4f + 0.55f * outerSide + 1.3f * patches);
+            }
+            return (field, cliff);
         }
 
-        static float GorgeAt(float[] field, float x, float z)
-        {
-            int g = N / GorgeCell + 1;
-            float fx = Math.Clamp(x / GorgeCell, 0, g - 1.001f), fz = Math.Clamp(z / GorgeCell, 0, g - 1.001f);
-            int x0 = (int)fx, z0 = (int)fz;
-            float tx = fx - x0, tz = fz - z0;
-            float a = field[z0 * g + x0] + (field[z0 * g + x0 + 1] - field[z0 * g + x0]) * tx;
-            float b = field[(z0 + 1) * g + x0] + (field[(z0 + 1) * g + x0 + 1] - field[(z0 + 1) * g + x0]) * tx;
-            return a + (b - a) * tz;
-        }
+        static float GorgeAt(float[] field, float x, float z) => MapData.SampleGorgeGrid(field, x, z);
 
-        static void CarveRiver(RiverPath path, int s, float[] h, RiverCells cells)
+        static void CarveRiver(MapData map, RiverPath path, int s, float[] h, RiverCells cells)
         {
             var pts = path.Points;
             int segments = pts.Count - 1;
@@ -1023,7 +1045,14 @@ namespace Osada.Simulation.Map
                 maxHalf = MathF.Max(maxHalf, w);
             float reach = maxHalf * 1.5f + MaxValleyReachMeters + 4;
             var bends = SmoothBends(pts, path.HalfWidths, RiverShape.Curvature(pts));
-            var gorgeAt = GorgeField(path, GorgeFactors(path, h));
+            var (gorgeAt, cliffAt) = GorgeField(path, GorgeFactors(path, h), bends, s);
+            // Na mapę: przełom najsilniejszej rzeki w danym miejscu (widok, las na zboczach, rumowisko).
+            for (int c = 0; c < gorgeAt.Length; c++)
+                if (gorgeAt[c] > map.Gorge[c])
+                {
+                    map.Gorge[c] = gorgeAt[c];
+                    map.Cliff[c] = cliffAt[c];
+                }
 
             // Fragmenty rzeki z prostokątami granicznymi, żeby szybko pomijać te daleko.
             const int chunk = 16;
@@ -1174,7 +1203,7 @@ namespace Osada.Simulation.Map
                             float cross = tangent.X * (pz - pts[vertex].Y) - tangent.Y * (px - pts[vertex].X);
                             side = cross >= 0 ? d : -d;
                         }
-                        CarveCell(path, pts, segments, bends, gorgeAt, s, h, cells, x, z, d, seg, side, valleyLevel, valleyHalf);
+                        CarveCell(path, pts, segments, bends, gorgeAt, cliffAt, s, h, cells, x, z, d, seg, side, valleyLevel, valleyHalf);
                     }
                 }
             });
@@ -1218,7 +1247,7 @@ namespace Osada.Simulation.Map
             return smooth;
         }
 
-        static void CarveCell(RiverPath path, List<Vec2> pts, int segments, float[] bends, float[] gorgeAt, int s, float[] h,
+        static void CarveCell(RiverPath path, List<Vec2> pts, int segments, float[] bends, float[] gorgeAt, float[] cliffAt, int s, float[] h,
                               RiverCells cells, int x, int z, float d, float fi, float sideOffset,
                               float valleyLevel, float valleyHalfWidth)
         {
@@ -1246,6 +1275,7 @@ namespace Osada.Simulation.Map
             // i robił pionowe ściany.
             float gentle = BankGentleness(s, x + 0.5f, z + 0.5f);
             float gorgeHere = GorgeAt(gorgeAt, x + 0.5f, z + 0.5f);
+            float cliffHere = GorgeAt(cliffAt, x + 0.5f, z + 0.5f);
 
             // Przy wodospadzie próg jest ostry tylko w korycie. Poziom doliny wokół liczymy z położenia względem
             // linii progu (FallUpstream), a nie z najbliższego punktu rzeki: najbliższy punkt przeskakuje między
@@ -1256,11 +1286,11 @@ namespace Osada.Simulation.Map
                 landLevelN += path.FallHeights[f] * FallUpstream(path, f, x + 0.5f, z + 0.5f) / HeightScale;
 
             float floor = d < halfWidth
-                ? ShapeValley(gentle, d, halfWidth, levelN, ref h[idx], 1f, gorgeHere)
+                ? ShapeValley(gentle, d, halfWidth, levelN, ref h[idx], 1f, gorgeHere, cliffHere)
                 : ShapeValley(gentle, d, valleyHalfWidth, landLevelN, ref h[idx],
                               // Rzeźba działa dopiero przy stoku ponad 8 m nad doliną: niżej szumu nie liczymy.
                               MathF.Max(0, h[idx] - landLevelN) * HeightScale > 8f ? ValleyRelief(s, x + 0.5f, z + 0.5f) : 1f,
-                              gorgeHere);
+                              gorgeHere, cliffHere);
             // Najniższa wysokość lądu: średnia z rzek ważona odległością (bliższa rzeka liczy się dużo bardziej).
             // Brana z samej najbliższej rzeki przeskakiwała tam, gdzie dwie rzeki o różnym lustrze są tak samo
             // daleko, i między nimi stała prosta ściana (do ok. 10 m). Floor/FloorDist to tu suma i suma wag.
@@ -1485,9 +1515,10 @@ namespace Osada.Simulation.Map
         // traci płaskie łąki i długie zejście do wody, a jej zbocza mogą mieć do ok. 1,7 m na m (ok. 60°); skałę
         // na takich ścianach rysuje widok (stromo = skała).
         const float GorgeSlope = 1.7f;
+        const float GorgeGentleSlope = 0.85f;
 
         internal static float ShapeValley(float gentle, float d, float halfWidth, float levelN, ref float h, float relief = 1f,
-                                          float gorgeAt = 0f)
+                                          float gorgeAt = 0f, float cliff = 1f)
         {
             float gorge = gorgeAt * Noise.SmoothStep(MountainN - 0.25f, MountainN + 0.05f, h);
             float flat = MaxFlatMeters * gentle * (1 - gorge);
@@ -1496,12 +1527,16 @@ namespace Osada.Simulation.Map
             // (np. góra), zbocze robi się szersze zamiast urwiska (SmoothStep jest w środku 1,5 raza bardziej
             // stromy niż średnio). Najwyżej do pełnego zasięgu doliny. W przełomie ściany mogą być strome.
             float dropMeters = MathF.Max(0, h - levelN) * HeightScale;
-            float maxSlope = MaxValleySlope + (GorgeSlope - MaxValleySlope) * gorge;
+            // Stromizna ściany zmienia się wzdłuż przełomu (cliff): urwisko do GorgeSlope, łagodniejszy, zalesiony stok
+            // ok. 0,85 m na m (ok. 40°).
+            float wallSlope = GorgeGentleSlope + (GorgeSlope - GorgeGentleSlope) * cliff;
+            float maxSlope = MaxValleySlope + (wallSlope - MaxValleySlope) * gorge;
             falloff = MathF.Min(MathF.Max(falloff, 1.5f * dropMeters / maxSlope), ValleyFalloffMeters + MaxExtraFalloff);
             float valley = Noise.SmoothStep(halfWidth + flat, halfWidth + flat + falloff, d);
             // Rzeźba tylko tam, gdzie dolina wcina się wysoko w teren (stok góry): łąki i płaskie brzegi bez zmian.
             // W przełomie bez rzeźby: ściana i tak jest stroma, a żebra robiłyby z niej uskoki.
-            relief += (1f - relief) * gorge;
+            // Na łagodniejszych odcinkach przełomu rzeźba wraca: żleby (zielone rynny) i żebra między nimi.
+            relief += (1f - relief) * gorge * Noise.SmoothStep(0.25f, 0.6f, cliff);
             if (relief != 1f)
                 valley = MathF.Pow(valley, 1 + (relief - 1) * Noise.SmoothStep(8f, 25f, dropMeters));
             h = MathF.Min(h, levelN + (h + 0.02f - levelN) * valley);
@@ -1580,8 +1615,13 @@ namespace Osada.Simulation.Map
             // Także wysokie wzgórza u ich stóp porasta las, a nie hala.
             if (p.RoundedMountains && (t == TerrainType.Mountain || t == TerrainType.Peak || hN > Ground.HighN))
             {
-                if (hN > RoundedMeadowN - 0.02f)
+                // [decyzja gracza] Nierówna górna granica lasu: las wchodzi na halę językami (ok. 100 m), a pod halą
+                // rzednie stopniowo (pas ok. 5 m wysokości). [liczby: propozycja Claude]
+                float tongues = (Noise.Fbm(u * N / 90f, v * N / 90f, s + 131, 3) - 0.5f) * 0.09f;
+                if (hN + tongues > RoundedMeadowN - 0.02f)
                     return f > p.ForestThreshold + 0.1f ? (byte)1 : (byte)0;
+                if (hN + tongues > RoundedMeadowN - 0.06f)
+                    return f > p.ForestThreshold - 0.26f ? (byte)1 : (byte)0;
                 return f > p.ForestThreshold - 0.2f ? (byte)2 : f > p.ForestThreshold - 0.26f ? (byte)1 : (byte)0;
             }
             if ((t == TerrainType.Meadow || t == TerrainType.Hill) && f > p.ForestThreshold)
@@ -1606,7 +1646,11 @@ namespace Osada.Simulation.Map
                 // Zaokrąglenie float może dać dokładnie N na ostatnim kwadracie: trzymamy się w mapie.
                 int i = MapData.Index(Math.Min((int)x, N - 1), Math.Min((int)z, N - 1));
                 byte f = map.Forest[i];
-                if (f == 0 || chance > (f == 2 ? 0.8f : 0.3f))
+                // [decyzja gracza] Las nie jest równo rozsypany: skupiska i prześwity (co ok. 30 m), a płaty
+                // starszych, większych i młodszych, mniejszych drzew (co ok. 100 m). [liczby: propozycja Claude]
+                float clusters = Math.Clamp(0.9f + 1.1f * (Noise.Fbm(x / 30f, z / 30f, map.NoiseSeed + 161, 2) - 0.5f) * 2f, 0.2f, 1.25f);
+                size *= 0.8f + 0.45f * Noise.Fbm(x / 110f, z / 110f, map.NoiseSeed + 162, 2);
+                if (f == 0 || chance > (f == 2 ? 0.8f : 0.3f) * clusters)
                     continue;
                 var t = map.Types[i];
                 if (t == TerrainType.Peak || IsWater(t) || map.StillWater[i] > 0.08f)

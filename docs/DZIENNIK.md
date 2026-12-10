@@ -1121,3 +1121,68 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
   - wodospad na mapie 23770;
   - brody na mapach 777 i 23770.
 - Do obejrzenia przez gracza: przełom w grze (mapa 1 albo 15). Ja oglądałem go tylko w liczbach.
+
+---
+
+## 2026-12-10 · Zbocza jak w prawdziwych górach: las, ławice skały, rumowisko, żywa rzeka w przełomie, hala
+
+Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
+- gołe, brązowe ściany przełomu z fakturą spękanej gliny;
+- las ucięty ostrą linią na krawędzi zbocza;
+- brązowe pasy równej szerokości wzdłuż rzeki, jakby wykopane koparką;
+- pusta, gładka hala;
+- rozmazane plamy skały;
+- równo rozsypany las.
+
+### Co zmieniono (decyzje gracza; liczby to propozycje Claude)
+**Przyczyna gołych ścian.** Ściany przełomu z poprzedniego etapu miały wszędzie nachylenie ok. 60°, a tak stromy teren zawsze był skałą, więc cała ściana była goła.
+
+**Ściany przełomu** (`MapGenerator.GorgeField`, `ShapeValley`):
+- Stromizna zmienia się wzdłuż przełomu (nowa siatka `MapData.Cliff`):
+  - po zewnętrznej stronie zakola ściana jest stroma i skalista (do ok. 60°);
+  - po wewnętrznej łagodniejsza (ok. 40°) i zalesiona;
+  - do tego plamy co ok. 150–200 m.
+- Na łagodniejszych odcinkach wraca rzeźba zbocza: żleby i żebra.
+
+**Ławice** (`GorgeWalls.Terrace`):
+- Strome ściany układają się w poziome warstwy, każda to stroma ścianka i nad nią łagodna półka.
+- Warstwy mają ok. 5 m w piaskowcu, 3,8 m w wapieniu i 7 m w granicie (tam słabiej).
+- Na półkach rośnie trawa, krzaki i drzewa.
+
+**Las, rumowisko i dno doliny** (`GorgeWalls.Dress`, krok po rodzaju ziemi):
+- Las schodzi po zboczu wszędzie, gdzie nie jest skała, z polanami.
+- Na skale stoją pojedyncze drzewa, pochylone od ściany (`Woodland.ShapeTrees`).
+- U stóp skał jest piarg (rumowisko). Leżą na nim kamienie i głazy (`Rocks.PlaceTalus`), krzaki i paprocie.
+- Przy wodzie są kamieniste łachy, a na dnie doliny pas łęgu.
+- W Beskidach strome zbocza wzgórz porasta las także poza przełomami.
+
+**Rzeka w przełomie** (`WaterView`, `VegetationView.Waterside.cs`):
+- Nurt jest szybszy, a co kilkadziesiąt metrów jest bystrzyna z białą wodą.
+- W korycie leżą głazy, wokół których jest piana.
+
+**Skała** (`GroundTextures.Rock`, `MapView.Rock`):
+- Faktura to poziome ławice z ciemnymi spoinami zamiast spękanej gliny, a każda ławica ma swój odcień.
+- W Beskidach przejście trawa–skała jest krótkie, więc skała jest wyraźna, a nie rozmazana.
+- Na gołej skale w Beskidach i w przełomach leżą kanciaste bloki.
+- Pod lasem zbocze zostaje zielone, nie brązowieje.
+
+**Hala** (`MapGenerator.ForestDensity`, `Woodland.PlaceAlpineSpruces`, `VegetationView.AddBushes`, `Rocks.PlaceTalus`):
+- Górna granica lasu jest nierówna: las wchodzi na halę językami, a pod halą rzednie.
+- Na hali rosną świerki pojedynczo i w kępach, są kępy krzewinek oraz kamienie i głazy w trawie.
+
+**Las** (`PlaceTrees`):
+- Drzewa stoją w skupiskach i z prześwitami (co ok. 30 m).
+- Płaty większych i mniejszych drzew mają po ok. 100 m.
+
+**Brody:** kamieni wystających z wody jest ok. 1,6 raza więcej.
+
+### Co warto wiedzieć
+- Las na zboczach to zwykły las, więc jak każdy las spowalnia ruch. Rodzaj terenu się nie zmienia.
+- Test kamieni pozwala teraz na kamienie także w górach (rumowisko, hale, bloki na urwiskach). Nadal nie na szczytach i nie w wodzie.
+
+### Sprawdzone
+- Testy: 54 przechodzą. 30 map przechodzi sprawdzenie grywalności; przełom ma nadal ok. 18 z 30.
+- Zrzuty z gry:
+  - przełom na mapie 363694 (Beskidy, ta ze zrzutu gracza), z daleka, z góry i z dołu;
+  - przełom na mapie 10 (wapień) i mapie 18 (granit);
+  - hala na mapie 363694.

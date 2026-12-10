@@ -231,7 +231,17 @@ namespace Osada.View
                 if (slope > 0.8f)
                     continue;
                 float probability;
-                if (t == TerrainType.Mountain)
+                bool dwarf = false;
+                // [decyzja gracza] Krzewinki na hali (kępami) i krzaki na rumowisku w przełomach.
+                if (map.Ground[i] == GroundKind.AlpineMeadow && t != TerrainType.Peak)
+                {
+                    float heath = Noise.Fbm(x / 35f, z / 35f, 79, 3);
+                    probability = heath > 0.58f ? 0.3f : 0.012f;
+                    dwarf = true;
+                }
+                else if (map.Ground[i] == GroundKind.Scree && map.GorgeAt(x, z) > 0.05f)
+                    probability = 0.14f;
+                else if (t == TerrainType.Mountain)
                     probability = map.Heights[i] < 70f ? 0.03f : 0f;
                 else if (map.Forest[i] == 1)
                     probability = 0.4f;                  // skraj lasu
@@ -248,7 +258,9 @@ namespace Osada.View
                 // Jałowce częściej wyżej i na zboczach, liściaste krzaki w dolinach.
                 bool dark = Noise.Fbm(x / 150f, z / 150f, 78, 2) + map.Heights[i] / 120f > 0.85f;
                 var position = new Vector3(x, map.HeightAt(x, z) - 0.15f, z);
-                var scale = new Vector3(2.2f, 1.6f, 2.2f) * size;
+                var scale = dwarf ? new Vector3(1.7f, 0.65f, 1.7f) * size : new Vector3(2.2f, 1.6f, 2.2f) * size;
+                if (dwarf)
+                    dark = Noise.Fbm(x / 20f, z / 20f, 80, 2) > 0.45f;
                 (dark ? juniper : leafy).Add(position, Matrix4x4.TRS(position, Quaternion.Euler(0, angle, 0), scale), scale.y);
             }
             Finish(leafy);

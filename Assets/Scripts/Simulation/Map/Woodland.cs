@@ -88,6 +88,16 @@ namespace Osada.Simulation.Map
                         lz += oz / len * 4f * edge;
                     }
                 }
+                // Na stromej ścianie (przełom) drzewo wyrasta krzywo, odchylone od zbocza w dół (do ok. 14°).
+                float hgx = map.Heights[MapData.Index(Math.Min(x + 1, N - 1), z)] - map.Heights[MapData.Index(Math.Max(x - 1, 0), z)];
+                float hgz = map.Heights[MapData.Index(x, Math.Min(z + 1, N - 1))] - map.Heights[MapData.Index(x, Math.Max(z - 1, 0))];
+                float steep = MathF.Sqrt(hgx * hgx + hgz * hgz) * 0.5f;
+                if (steep > 0.6f)
+                {
+                    float crooked = 14f * Noise.SmoothStep(0.6f, 1.4f, steep) / (2f * steep);
+                    lx -= hgx * crooked;
+                    lz -= hgz * crooked;
+                }
                 lx += windX * 6f * alt;
                 lz += windZ * 6f * alt;
                 tree.LeanX = lx;
@@ -261,6 +271,31 @@ namespace Osada.Simulation.Map
         }
 
         // [decyzja gracza] Brzozy na wrzosowiskach: rzadko rozsiane, gęściej w płatach (brzezina na wrzosowisku).
+
+        // [decyzja gracza] Hala żyje: pojedyncze świerki i ich kępy rozrzucone po całej hali (Beskidy). Wiatr i wysokość
+        // robią je niższe i pochylone (ShapeTrees). [propozycja Claude] Kępy co ok. 50 m: w kępie świerk na ok. 100 m²,
+        // poza kępami pojedynczy na ok. 2000 m².
+        public static void PlaceAlpineSpruces(MapData map, MapRandom r)
+        {
+            if (!map.Recipe.RoundedMountains)
+                return;
+            const int block = 5;
+            int s = map.NoiseSeed;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), size = r.Range(0.55f, 1.05f);
+                int i = MapData.Index(Math.Min((int)x, N - 1), Math.Min((int)z, N - 1));
+                if (map.Ground[i] != GroundKind.AlpineMeadow || map.Types[i] == TerrainType.Peak || map.Forest[i] != 0
+                    || map.WaterDepth[i] > 0 || map.StillWater[i] > 0)
+                    continue;
+                float clump = Noise.Fbm(x / 50f, z / 50f, s + 1311, 3);
+                if (chance > (clump > 0.6f ? 0.25f : 0.0125f))
+                    continue;
+                map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = TreeKind.Conifer });
+            }
+        }
         public static void PlaceHeathBirches(MapData map, MapRandom r)
         {
             int s = map.NoiseSeed;

@@ -114,7 +114,7 @@ namespace Osada.View
                 float x = bx + R(0f, block), z = bz + R(0f, block), chance = R(0f, 1f);
                 int i = MapData.Index(Mathf.Min((int)x, n - 1), Mathf.Min((int)z, n - 1));
                 float depth = map.WaterDepth[i];
-                if (depth <= 0 || depth > 1.1f || chance > 0.16f * ford)
+                if (depth <= 0 || depth > 1.1f || chance > 0.26f * ford)
                     continue;
                 float size = Mathf.Lerp(0.3f, 1f, Mathf.Pow(R(0f, 1f), 1.5f));
                 var scale = new Vector3(size, size * R(0.45f, 0.75f), size * R(0.75f, 1.1f));
@@ -122,6 +122,34 @@ namespace Osada.View
                 // Wierzch kamienia 2–15 cm nad wodą (o niego rozbija się nurt), ale nie wyżej, niż sięga dno.
                 var p = new Vector3(x, Mathf.Max(map.Heights[i] - scale.y * 0.3f, surface + R(0.02f, 0.15f) - scale.y), z);
                 wet.Add(p, Matrix4x4.TRS(p, Spin(8f), scale), size);
+            }
+
+            // [decyzja gracza] Przełom: w korycie leżą głazy (1–2,6 m), wierzchem 0,2–0,6 m nad wodą; woda opływa je
+            // z pianą (piana przy brzegu w shaderze), a nurt jest tu szybszy (WaterView). Na rumowisku paprocie.
+            const float gorgeBlock = 5f;
+            for (float bz = 0; bz < MapData.SizeMeters; bz += gorgeBlock)
+            for (float bx = 0; bx < MapData.SizeMeters; bx += gorgeBlock)
+            {
+                float gorge = map.GorgeAt(bx, bz);
+                if (gorge < 0.2f)
+                    continue;
+                float x = bx + R(0f, gorgeBlock), z = bz + R(0f, gorgeBlock), chance = R(0f, 1f);
+                int i = MapData.Index(Mathf.Min((int)x, n - 1), Mathf.Min((int)z, n - 1));
+                float depth = map.WaterDepth[i];
+                if (depth > 0.15f && depth < 1.6f && chance < 0.14f * gorge)
+                {
+                    float size = R(1f, 2.6f);
+                    var scale = new Vector3(size, size * R(0.55f, 0.8f), size * R(0.75f, 1.1f));
+                    float top = map.Heights[i] + depth + R(0.2f, 0.6f);
+                    var p = new Vector3(x, Mathf.Max(map.Heights[i] - scale.y * 0.3f, top - scale.y), z);
+                    wet.Add(p, Matrix4x4.TRS(p, Spin(10f), scale), size);
+                }
+                else if (depth <= 0 && map.Ground[i] == GroundKind.Scree && chance < 0.35f)
+                {
+                    var p = new Vector3(x, map.HeightAt(x, z) - 0.05f, z);
+                    float size = R(0.8f, 1.3f);
+                    ferns.Add(p, Matrix4x4.TRS(p, Quaternion.Euler(0, R(0f, 360f), 0), new Vector3(1.9f, 1.3f, 1.9f) * size), 1.9f);
+                }
             }
 
             Finish(blocks);

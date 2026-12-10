@@ -164,7 +164,8 @@ namespace Osada.Simulation.Tests
                                       System.Math.Min((int)rock.Z, MapData.Resolution - 1));
                 Assert.AreEqual(0f, map.WaterDepth[i], $"kamień w rzece ({rock.X}, {rock.Z})");
                 Assert.AreEqual(0f, map.StillWater[i], $"kamień w wodzie stojącej ({rock.X}, {rock.Z})");
-                Assert.That(map.Types[i], Is.EqualTo(TerrainType.Meadow).Or.EqualTo(TerrainType.Hill));
+                // Także w górach (decyzja gracza): rumowisko u stóp ścian, kamienie na halach, bloki na urwiskach.
+                Assert.That(map.Types[i], Is.EqualTo(TerrainType.Meadow).Or.EqualTo(TerrainType.Hill).Or.EqualTo(TerrainType.Mountain));
                 if (rock.Kind == RockKind.Stone) { stones++; Assert.AreEqual(0, map.Forest[i]); }
                 if (rock.Kind == RockKind.Boulder) { boulders++; Assert.AreNotEqual(0, map.Forest[i]); }
                 if (rock.Kind == RockKind.Outcrop) outcrops++;

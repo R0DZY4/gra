@@ -38,6 +38,7 @@ namespace Osada.Simulation.Map
             PlaceOutcrops(map, r, s);
             PlaceErratics(map, new MapRandom(Noise.Hash(s, 811, 813)), s);
             PlaceGullyStones(map, new MapRandom(Noise.Hash(s, 821, 823)));
+            PlaceTalus(map, new MapRandom(Noise.Hash(s, 831, 833)), s);
         }
 
         static void PlaceStones(MapData map, MapRandom r, int s)
@@ -176,6 +177,48 @@ namespace Osada.Simulation.Map
                     map.Rocks.Add(new RockData { X = x, Z = z, Size = size, Kind = map.Forest[i] != 0 ? RockKind.Boulder : RockKind.Stone });
                 }
         }
+
+        // [decyzja gracza] Rumowisko u stóp skalnych ścian, kamienie na halach i wyraźne bloki skały zamiast rozmazanych
+        // plam. [propozycja Claude]
+        //   - Na piargu (rumowisku) co ok. 3 m z szansą ok. 1/4 kamień albo głaz 0,4–2,4 m (większe rzadziej).
+        //   - Na hali z rzadka kamienie i głazy wystające z trawy, w skupiskach (średnio jeden na ok. 1000 m²).
+        //   - Na gołej skale (urwiska, ściany przełomów) kanciaste bloki 2,5–6 m, które dają ścianie ostre krawędzie i cień.
+        static void PlaceTalus(MapData map, MapRandom r, int s)
+        {
+            const int block = 3;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), size = 0.4f + 2f * MathF.Pow(r.NextFloat(), 2.2f);
+                int i = Cell(x, z);
+                var g = map.Ground[i];
+                bool talus = g == GroundKind.Scree && map.GorgeAt(x, z) > 0.05f;
+                bool alpine = g == GroundKind.AlpineMeadow
+                              && Noise.Fbm(x / 70f, z / 70f, s + 831, 2) > 0.55f;
+                if (!(talus ? chance < 0.25f : alpine && chance < 0.03f) || !Wet0(map, i))
+                    continue;
+                map.Rocks.Add(new RockData { X = x, Z = z, Size = alpine ? size * 0.8f : size,
+                                             Kind = map.Forest[i] != 0 ? RockKind.Boulder : RockKind.Stone });
+            }
+            const int big = 10;
+            for (int bz = 0; bz < N / big; bz++)
+            for (int bx = 0; bx < N / big; bx++)
+            {
+                float x = bx * big + r.NextFloat() * big, z = bz * big + r.NextFloat() * big;
+                float chance = r.NextFloat(), size = r.Range(2.5f, 6f);
+                int i = Cell(x, z);
+                if (map.Ground[i] != GroundKind.Rock || chance > 0.3f || !Wet0(map, i) || map.Types[i] == TerrainType.Peak)
+                    continue;
+                // Tylko na niższych skałach (przełomy, skały w Beskidach); wysokie Tatry mają swoje urwiska z terenu.
+                if (!map.Recipe.RoundedMountains && map.GorgeAt(x, z) < 0.05f)
+                    continue;
+                map.Rocks.Add(new RockData { X = x, Z = z, Size = size, Kind = RockKind.Outcrop });
+            }
+        }
+
+        static bool Wet0(MapData map, int i) =>
+            map.WaterDepth[i] <= 0 && map.StillWater[i] <= 0 && !MapGenerator.IsWater(map.Types[i]) && map.Types[i] != TerrainType.Peak;
 
         static float AverageAround(MapData map, float x, float z, float radius)
         {

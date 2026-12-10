@@ -98,6 +98,13 @@ namespace Osada.View
                 var flow = RiverFlow(world, gx * MapStep, gz * MapStep) * depthFactor;
                 float ford = FordField.At(fords, gx * MapStep, gz * MapStep);
                 grid.Ford[gz * count + gx] = ford;
+                // [decyzja gracza] W przełomie rzeka żyje: nurt szybszy, a co kilkadziesiąt metrów bystrzyna z białą wodą.
+                float gorge = map.GorgeAt(gx * MapStep, gz * MapStep);
+                if (gorge > 0.05f)
+                {
+                    float rapids = Mathf.PerlinNoise(gx * MapStep / 23f + 31.7f, gz * MapStep / 23f + 12.3f);
+                    flow *= 1 + gorge * (0.5f + 1.6f * Mathf.SmoothStep(0.55f, 0.8f, rapids));
+                }
                 flow += FallRush(map, gx * MapStep, gz * MapStep);
                 // Woda jeziora stoi: nurt rzeki zanika razem z jej kolorem.
                 flow *= 1 - lakeShare[gz * count + gx];

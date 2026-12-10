@@ -100,6 +100,26 @@ namespace Osada.Simulation.Map
         public readonly List<WaterfallData> Waterfalls = new List<WaterfallData>();
         public readonly List<GullyData> Gullies = new List<GullyData>();     // jary na zboczach wzgórz (Gullies.cs)
 
+        // Przełomy rzek na siatce co GorgeCell m (czytać przez GorgeAt / CliffAt): Gorge = jak bardzo to przełom (0..1),
+        // Cliff = jak stroma i skalista jest tu ściana (0: łagodny, zalesiony stok; 1: urwisko). Tylko wygląd terenu.
+        public const int GorgeCell = 8;
+        public static readonly int GorgeCount = Resolution / GorgeCell + 1;
+        public readonly float[] Gorge = new float[GorgeCount * GorgeCount];
+        public readonly float[] Cliff = new float[GorgeCount * GorgeCount];
+        public float GorgeAt(float x, float z) => SampleGorgeGrid(Gorge, x, z);
+        public float CliffAt(float x, float z) => SampleGorgeGrid(Cliff, x, z);
+
+        public static float SampleGorgeGrid(float[] field, float x, float z)
+        {
+            int g = GorgeCount;
+            float fx = Math.Clamp(x / GorgeCell, 0, g - 1.001f), fz = Math.Clamp(z / GorgeCell, 0, g - 1.001f);
+            int x0 = (int)fx, z0 = (int)fz;
+            float tx = fx - x0, tz = fz - z0;
+            float a = field[z0 * g + x0] + (field[z0 * g + x0 + 1] - field[z0 * g + x0]) * tx;
+            float b = field[(z0 + 1) * g + x0] + (field[(z0 + 1) * g + x0 + 1] - field[(z0 + 1) * g + x0]) * tx;
+            return a + (b - a) * tz;
+        }
+
         // Poziom wody w miejscu, gdzie główna rzeka opuszcza mapę (m). Wyżej w biegu lustro rzek jest wyżej
         // (RiverPath.Levels, a w komórkach: Heights + WaterDepth).
         public float WaterLevel { get; internal set; }

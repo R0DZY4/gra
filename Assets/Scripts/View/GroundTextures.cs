@@ -127,11 +127,16 @@ namespace Osada.View
             TileNoise.Cells(wu, wv, 3, 301, out float f1, out float f2, out float id);
             float crack = Mathf.SmoothStep(0, 1, Mathf.Clamp01((f2 - f1) / 0.04f));
             float grain = TileNoise.Fbm(u, v, 12, 5, 302);
-            float layers = 0.5f + 0.5f * Mathf.Sin((v + grain * 0.08f) * 6.2832f * 6f);
-            h = Mathf.Clamp01(0.3f + grain * 0.5f + layers * 0.15f + id * 0.1f) * (0.6f + 0.4f * crack);
+            // [decyzja gracza: skała, a nie spękana glina] Poziome ławice z ciemnymi spoinami (na ścianach oś v to wysokość),
+            // każda ławica w trochę innym odcieniu; szczeliny między blokami słabsze niż dawniej.
+            float bedding = v * 7f + (grain - 0.5f) * 0.12f;
+            float bed = Mathf.Floor(bedding), inBed = bedding - bed;
+            float layers = 0.5f + 0.5f * Mathf.Sin(((bed % 7f) + 7f) % 7f * 2.4f);
+            float seam = Mathf.SmoothStep(0, 1, Mathf.Clamp01(inBed / 0.07f)) * Mathf.SmoothStep(0, 1, Mathf.Clamp01((1 - inBed) / 0.03f));
+            h = Mathf.Clamp01(0.3f + grain * 0.4f + layers * 0.15f + id * 0.05f) * (0.75f + 0.25f * crack) * (0.55f + 0.45f * seam);
             c = Color.Lerp(new Color(0.82f, 0.82f, 0.8f), new Color(1.16f, 1.14f, 1.1f), grain * 0.7f + layers * 0.3f)
                 * (0.92f + id * 0.16f);
-            c *= Mathf.Lerp(0.7f, 1f, crack);
+            c *= Mathf.Lerp(0.86f, 1f, crack) * Mathf.Lerp(0.62f, 1f, seam);
             float lichen = TileNoise.Fbm(u, v, 10, 3, 303);
             if (lichen > 0.64f)
                 c = Color.Lerp(c, new Color(1.12f, 1.15f, 0.88f), Mathf.Clamp01((lichen - 0.64f) * 6f) * 0.5f);

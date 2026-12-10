@@ -454,7 +454,8 @@ namespace Osada.View
             grass = Color.Lerp(grass, grass * 0.9f, fine);
             grass = Color.Lerp(grass, new Color32(74, 80, 50, 255), litter);    // ściółka i cień lasu
             // Góry zaokrąglone i wzgórza u ich stóp: zbocze porasta las, ziemia i skała prześwitują dopiero na urwiskach.
-            float steepFrom = rounded && h > 50f ? 1.25f : 0.55f;
+            // Pod lasem (także na zboczach przełomów, decyzja gracza: las schodzi po zboczu) zbocze zostaje zielone.
+            float steepFrom = (rounded && h > 50f) || forestDensity != 0 ? 1.25f : 0.55f;
             return Steepness(grass, slope, h, x, z, litter, steepFrom, out material);
         }
 
@@ -475,7 +476,8 @@ namespace Osada.View
             under = Color.Lerp(under, new Color32(74, 80, 50, 255), litter);
             // Góry zaokrąglone (jak Beskidy): skała dopiero na bardzo stromych zboczach, śnieg tylko na najwyższych
             // szczytach (te same progi co w Ground.cs) [propozycja Claude].
-            float rockW = rounded ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.25f, 1.6f, slope))
+            // [decyzja gracza: skała wyraźna, nie rozmazana plama] W Beskidach przejście trawa–skała jest krótkie.
+            float rockW = rounded ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.42f, 1.58f, slope))
                 : Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.85f, 1.25f, slope));
             if (ground == GroundKind.Rock)
                 rockW = Mathf.Max(rockW, 0.7f);
@@ -559,7 +561,12 @@ namespace Osada.View
         static Color Rock(float h, float x, float z, float slope)
         {
             float warp = Noise.Fbm(x / 40f, z / 40f, 33, 2) * 6f;
-            float strata = 0.5f + 0.5f * Mathf.Sin((h + warp) * 0.9f);
+            // Ławice co kilka metrów (jak półki terenu w przełomach, GorgeWalls): każda w swoim odcieniu,
+            // z ciemną spoiną pod spodem. Piaskowiec i wapień wyraźnie, granit słabiej.
+            float bandMeters = bedrock == Bedrock.Sandstone ? 5f : bedrock == Bedrock.Limestone ? 3.8f : bedrock == Bedrock.GraniteLimestone ? 4.5f : 7f;
+            float hb = (h + warp * 0.25f + 1000f) / bandMeters, band = Mathf.Floor(hb), inBand = hb - band;
+            float strata = Mathf.Lerp(0.5f + 0.5f * Mathf.Sin((h + warp) * 0.9f), Noise.Value(band * 0.61f, 3.7f, 36), bedrock == Bedrock.Granite ? 0.4f : 0.8f);
+            float seamShade = Mathf.Lerp(0.72f, 1f, Mathf.SmoothStep(0, 1, Mathf.Clamp01(inBand / 0.12f)));
             float tone = Noise.Value(x / 25f, z / 25f, 34);
             float grain = Noise.Value(x / 1.5f, z / 1.5f, 38);
             Color c;
@@ -592,7 +599,7 @@ namespace Osada.View
                     break;
                 }
             }
-            return c * Mathf.Lerp(1f, 0.8f, Mathf.InverseLerp(1.2f, 2.2f, slope));
+            return c * seamShade * Mathf.Lerp(1f, 0.8f, Mathf.InverseLerp(1.2f, 2.2f, slope));
         }
 
         // Dla Beskidów: najniższy poziom rzeki (m) w promieniu ok. 60 m, na siatce co 8 m; +∞ z dala od rzek.
