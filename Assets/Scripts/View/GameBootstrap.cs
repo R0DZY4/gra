@@ -23,6 +23,7 @@ namespace Osada.View
         [SerializeField] Material groundMaterial;
         [SerializeField] Material grassMaterial;
         [SerializeField] Material flowerMaterial;
+        [SerializeField] Material mistMaterial;
         [SerializeField] CameraController cameraController;
 
         GameSimulation simulation;
@@ -99,7 +100,7 @@ namespace Osada.View
             seed = mapSeed;
 
             mapView?.Destroy();
-            mapView = new MapView(map, transform, treeMaterial, waterMaterial, groundMaterial, grassMaterial, flowerMaterial);
+            mapView = new MapView(map, transform, treeMaterial, waterMaterial, groundMaterial, grassMaterial, flowerMaterial, mistMaterial);
 
             var start = map.StartPosition;
             cameraController.Setup(MapData.SizeMeters, map.HeightAt,

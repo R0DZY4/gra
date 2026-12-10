@@ -118,6 +118,14 @@ Dzięki temu:
   - Linia ściany ma wysunięte ostrogi i wcięte zatoki, więc nie biegnie w stałej odległości od rzeki. **[propozycja Claude]** Co ok. 50–120 m przesuwa się do ok. 30 m w każdą stronę, a drobniej co ok. 20–40 m.
   - Na urwisku zostaje ok. 40% rzeźby stoku: płytkie żleby i żebra.
   - W górach zaokrąglonych (jak Beskidy) przełom to stromy, zalesiony stok, a nie skalne urwisko **[propozycja Claude]**.
+- **Lekka mgła nad bagnami. [decyzja gracza]**
+  - Niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą i powoli płynąca. Pnie i trzcina z niej wystają.
+  - Słabsza nad starorzeczami, olsami, jeziorami i stawami.
+  - Jest zawsze, ale lekka: nie zmienia się z porą dnia ani porą roku.
+  - Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z mgły przestrzennej.
+  - **[propozycja Claude]** Cztery cienkie warstwy: ok. 0,3, 0,8, 1,5 i 2,4 m nad ziemią lub lustrem wody, każda wyżej rzadsza. Po warstwach powoli płyną (ok. 0,25 m/s) dwie warstwy szumu: płaty ok. 70 m i kłęby ok. 25 m.
+  - **[propozycja Claude]** Gęstość: nad wodą bagna pełna, nad kępami i łąką bagna ok. 30%, nad innymi mokradłami ok. 40% nad wodą i ok. 12% przy brzegu. Skraj mgły jest miękki, na ok. 12 m.
+  - Tylko wygląd.
 - **Skała ma charakter. [decyzja gracza]** Faktura skały to poziome ławice z ciemnymi spoinami, a nie spękana glina; każda ławica ma trochę inny odcień.
 - **Trzy wyglądy lasu. [decyzja gracza]** Liściasty (dęby, buki) w dolinach i na niskich wzgórzach, iglasty (sosny, świerki) wyżej i w górach, a wąskim pasem wzdłuż rzek, na mokrej łące, **łęg nadrzeczny** z wierzb i olch. Rodzaje lasu różnią się **tylko wyglądem drzew**. Drzewostany tworzą płaty po kilkaset metrów. Rodzaj drzewa zapisuje symulacja.
 - **Teren wygląda jak z prawdziwego świata. [decyzja gracza]** Z daleka widać duże płaty (łąki, las, skała, śnieg). Z bliska ziemia ma drobną fakturę trawy, ziemi, skały, śniegu i żwiru, którą wydobywa światło; skała na stromych ścianach się nie rozciąga. Obraz jest obrabiany jak w aparacie (filmowe tony, lekka poświata), a cienie sięgają ok. 280 m od kamery.

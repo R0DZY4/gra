@@ -37,7 +37,7 @@ namespace Osada.View
         readonly FlowerView flowers;
 
         public MapView(MapData map, Transform parent, Material treeMaterial, Material waterMaterial, Material groundMaterial,
-                       Material grassMaterial, Material flowerMaterial)
+                       Material grassMaterial, Material flowerMaterial, Material mistMaterial = null)
         {
             this.map = map;
             groundTemplate = groundMaterial;
@@ -92,6 +92,7 @@ namespace Osada.View
             vegetation.AddPebbles(map);
             vegetation.AddWaterside(map);
             vegetation.AddWetlandPlants(map);
+            MistView.Build(map, root.transform, mistMaterial, ownedAssets);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
             flowers = new FlowerView(flowerMaterial, map.HeightAt, ownedAssets);
         }

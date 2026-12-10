@@ -1240,3 +1240,27 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Zrzuty z gry:
   - mapa 21667 z tego samego miejsca co zdjęcie: zamiast prostej ściany jest łamany, zalesiony stok;
   - przełom w górach skalistych na mapie 475646.
+
+---
+
+## 2026-12-10 · Lekka mgła nad bagnami
+
+### Co dodano (decyzja gracza; liczby to propozycje Claude)
+- **Gdzie i jak wygląda:** nad bagnem leży niska, cienka, nierówna mgła, gęstsza nad wodą. Powoli płynie, a pnie i trzcina z niej wystają.
+- **Inne mokradła:** nad starorzeczami, olsami, jeziorami i stawami mgła jest słabsza.
+- **Zawsze tak samo:** mgła jest zawsze, ale lekka, i nie zmienia się z porą dnia ani porą roku.
+- **Jak zrobiona:**
+  - Cztery cienkie, półprzezroczyste warstwy siatki na ok. 0,3, 0,8, 1,5 i 2,4 m nad ziemią lub wodą, każda wyżej rzadsza.
+  - Shader `Osada/SwampMist` przesuwa po nich dwie warstwy szumu: płaty ok. 70 m i kłęby ok. 25 m, z prędkością ok. 0,25 m/s.
+  - To nie jest mgła przestrzenna, więc kosztuje mało.
+- **Pliki:**
+  - `MistView` buduje mgłę z mapy mokradeł.
+  - Materiał `Materials/SwampMist.mat` jest przypięty w scenie do `GameBootstrap`.
+- **Poprawka po pierwszych zrzutach:** na pochyłej łące wokół bagna szum układał się w jasne prążki. Przesunięcie szumu zależało od wysokości w świecie, a teraz jest stałe dla każdej warstwy. Tekstura szumu jest zmiennoprzecinkowa, bez schodków.
+- Pomysł odhaczony w `docs/pomysly-mapa.md` (ten plik jest poza repozytorium).
+
+### Sprawdzone
+- Testy: 54 przechodzą.
+- Zrzuty z gry na mapie 254:
+  - bagno z góry, z ukosa i z poziomu ziemi;
+  - jezioro.
