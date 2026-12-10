@@ -120,6 +120,7 @@ Dzięki temu:
   - W górach zaokrąglonych (jak Beskidy) przełom to stromy, zalesiony stok, a nie skalne urwisko **[propozycja Claude]**.
 - **Lekka mgła nad bagnami. [decyzja gracza]**
   - Niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą i powoli płynąca. Pnie i trzcina z niej wystają.
+  - Lekko kołysze się na boki. **[propozycja Claude]** Ok. 3 m w każdą stronę, tam i z powrotem co ok. 20–30 s. Faza zmienia się z miejscem i warstwą, więc mgła faluje, a nie przesuwa się cała naraz.
   - Słabsza nad starorzeczami, olsami, jeziorami i stawami.
   - Jest zawsze, ale lekka: nie zmienia się z porą dnia ani porą roku.
   - Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z mgły przestrzennej.

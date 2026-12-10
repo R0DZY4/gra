@@ -12,6 +12,7 @@ Shader "Osada/SwampMist"
         _Opacity ("Opacity", Float) = 0.32
         _NoiseTex ("Noise (R)", 2D) = "white" {}
         _DriftSpeed ("Drift speed (m/s)", Float) = 0.25
+        _SwayMeters ("Sway (m)", Float) = 3
     }
 
     SubShader
@@ -39,6 +40,7 @@ Shader "Osada/SwampMist"
                 float _Opacity;
                 float4 _NoiseTex_ST;
                 float _DriftSpeed;
+                float _SwayMeters;
             CBUFFER_END
 
             TEXTURE2D(_NoiseTex); SAMPLER(sampler_NoiseTex);
@@ -74,6 +76,13 @@ Shader "Osada/SwampMist"
                 // Duże płaty (ok. 70 m) i drobniejsze kłęby (ok. 25 m), płynące w różne strony; każda warstwa
                 // (inna wysokość) ma trochę inne przesunięcie, więc warstwy się nie pokrywają.
                 float layer = i.density.y * 4.25;
+                // [decyzja gracza] Mgła lekko kołysze się na boki: płaty wolno przesuwają się tam i z powrotem.
+                // [propozycja Claude] Ok. 3 m w każdą stronę, jeden ruch w tę i z powrotem co ok. 20–30 s.
+                // Faza zmienia się z miejscem (co ok. 60 m) i z warstwą, więc nie przesuwa się cała mgła naraz,
+                // tylko faluje.
+                float phase = p.x / 60 + p.y / 85 + layer * 1.7;
+                float2 sway = float2(sin(_Time.y * 0.27 + phase), cos(_Time.y * 0.21 + phase * 1.3)) * _SwayMeters;
+                p += sway;
                 half big = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (p + float2(t, t * 0.35) + layer * 13) / 70).r;
                 half small = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (p + float2(-t * 0.6, t * 0.8) + layer * 29) / 25).r;
                 half mist = saturate((big * 0.65 + small * 0.55 - 0.38) * 2.2);

@@ -1264,3 +1264,18 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Zrzuty z gry na mapie 254:
   - bagno z góry, z ukosa i z poziomu ziemi;
   - jezioro.
+
+---
+
+## 2026-12-10 · Mgła nad bagnami lekko się kołysze
+
+### Co dodano (decyzja gracza; liczby to propozycje Claude)
+- Płaty mgły przesuwają się tam i z powrotem na boki, o ok. 3 m w każdą stronę, raz na ok. 20–30 s.
+- Faza zmienia się z miejscem (co ok. 60 m) i z warstwą, więc mgła faluje, a nie przesuwa się cała naraz.
+- Dalej powoli płynie jak wcześniej.
+- Siłę kołysania ustawia właściwość materiału `_SwayMeters` w `SwampMist.mat`.
+
+### Sprawdzone
+- Shader kompiluje się bez błędów.
+- Na zrzutach mapy 254 bez kołysania i z kołysaniem 3 m płaty mgły są przesunięte.
+- Samego ruchu w czasie nie obejrzałem: w edytorze sterowanym z zewnątrz czas gry stał.
