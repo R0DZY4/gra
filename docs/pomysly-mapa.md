@@ -93,7 +93,7 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
   Pas trzciny nie otacza oczka równo dookoła. Ma przerwy, w których woda dochodzi do samego brzegu, i jest szerszy w płytkich zatoczkach. *(Zrobione: przerwy są co kilkadziesiąt metrów, w jeziorze trzcina kończy się na ok. 1 m głębokości, a przy oczkach bagna jest węższa. Wszystkie rośliny to tylko obraz.)*
 - [x] Trzcina także nad rzekami, wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt jest słaby. Nad rwącymi odcinkami i przy wodospadach jej nie ma. *(Zrobione 2026-12-10. Po wewnętrznej stronie zakola pas ma do ok. 8 m, po zewnętrznej prawie go nie ma.)*
 - [x] Dokładniejsza rzęsa: zamiast jednolitej, jaskrawej płachty kożuch drobnych listków, z ząbkowanym brzegiem i przerwami wolnej wody. *(Zrobione 2026-12-10.)*
-- [ ] **Lekka mgła nad bagnami** (pomysł autora z 2026-12-09): niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą, powoli płynąca. Pnie i trzcina z niej wystają. Słabsza także nad starorzeczami i stawami. Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z kosztownej mgły przestrzennej.
+- [x] **Lekka mgła nad bagnami** (pomysł autora z 2026-12-09): niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą, powoli płynąca. Pnie i trzcina z niej wystają. Słabsza także nad starorzeczami i stawami. Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z kosztownej mgły przestrzennej.
   - **Mgła jest zawsze, ale lekka (decyzja autora z 2026-12-10).** Nie zmienia się z porą dnia ani porą roku.
 - [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
 
@@ -134,7 +134,21 @@ To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
 - [x] **Powalone drzewa** w lesie i rzadziej na polanach przy lesie, z koroną albo jako same kłody, leżące wzdłuż gruntu. *(Zrobione 2026-12-10, tylko wygląd.)*
 - [x] **Śnieg na drzewach:** tam, gdzie leży śnieg, korony drzew są przyprószone na biało. *(Zrobione 2026-12-10.)*
 - [ ] Poranna mgła w dolinach i nad wodą.
-- [ ] Cienie chmur przesuwające się po terenie.
+
+## Słońce i chmury
+
+Ustalone z autorem 2026-12-10. W grze płynie już czas (zegar w rogu ekranu), ale słońce stoi w miejscu i na niebie nie ma chmur.
+
+**Słońce** (autor wybrał A, B i C):
+- [ ] **A. Słońce wędruje z zegarem gry:** rano wschodzi nisko na wschodzie, w południe stoi najwyżej, wieczorem zachodzi na zachodzie. Cienie drzew i gór obracają się i wydłużają w ciągu dnia.
+- [ ] **B. Barwa światła zależy od pory dnia:** rano i wieczorem ciepłe, złotopomarańczowe światło i długie cienie, w południe białe i jasne. Przy zachodzie niebo nad horyzontem robi się pomarańczowo-różowe.
+- [ ] **C. Noc:** po zachodzie przyciemnione, chłodne, niebieskawe światło, księżyc i gwiazdy. Noc jest ciemna **tylko lekko**, nie czarna, żeby gra była czytelna.
+- *(Na później, razem z porami roku w całej grze:)* D. słońce zależne od pory roku, czyli latem wyżej i dłuższy dzień, zimą nisko, krótki dzień i blade światło.
+
+**Chmury** (autor wybrał E i F):
+- [ ] **E. Chmury na niebie:** pierzaste i kłębiaste, powoli płynące z wiatrem, widoczne zwłaszcza nad horyzontem, gdy kamera patrzy daleko.
+- [ ] **F. Cienie chmur na ziemi:** duże, miękkie plamy cienia przesuwające się po łąkach, lasach i górach, zgodnie z chmurami na niebie.
+- *(Na później:)* G. pogoda: dni pochmurne, szare i bez cieni, deszcz, śnieg zimą, mgła.
 
 ## Zmiany z porami roku na mapie (łączą mapę z drugim rdzeniem gry)
 
