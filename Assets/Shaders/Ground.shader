@@ -65,6 +65,7 @@ Shader "Osada/Ground"
             #pragma multi_compile _ _LIGHT_COOKIES   // cienie chmur (SkyView: tekstura na świetle słońca)
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "CloudShade.hlsl"
 
             struct Attributes
             {
@@ -186,7 +187,7 @@ Shader "Osada/Ground"
                 // Światło liczymy sami (rozproszone + odbicie nieba + lekki połysk śniegu): dane o świetle,
                 // które Unity podaje zwykłym obiektom, przy terenie rysowanym bez instancingu bywają puste.
                 Light light = GetMainLight(TransformWorldToShadowCoord(pos), pos, half4(1, 1, 1, 1));
-                half3 ambient = SampleSH(normalWS);
+                half3 ambient = SampleSH(normalWS) * OsadaAmbientCloudShade(pos);
                 half aoDirect = 1, aoIndirect = 1;
             #if defined(_SCREEN_SPACE_OCCLUSION)
                 AmbientOcclusionFactor ao = GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS));

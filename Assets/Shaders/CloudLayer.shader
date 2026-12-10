@@ -1,12 +1,15 @@
-// Warstwa chmur widziana z góry (decyzja gracza: po pełnym oddaleniu kamery chmury są widoczne, jakby się wyszło
-// ponad chmury). Kilka poziomych płatów na wysokości chmur (Clouds.hlsl), każdy wyżej rzadszy: z góry chmury mają
-// grubość. Płaty są widoczne tylko od góry (Cull Back); spod chmur chmury rysuje niebo (Osada/Sky) tą samą funkcją.
-// Kolor wierzchołka R: numer płatu (0..1). Barwy chmur ustawia SkyView (te same co na niebie).
+// Chmury 3D (decyzje gracza z 2026-12-10: realistyczne chmury 3D, widoczne z góry po pełnym oddaleniu kamery,
+// na różnych wysokościach). Rysowane na pudle wokół kamery (SkyView): dla każdego piksela idziemy promieniem
+// przez warstwę chmur (Clouds.hlsl) i zbieramy światło. W każdym kroku patrzymy też kilka kroków w stronę słońca:
+// im więcej chmury nad punktem, tym ciemniej, więc chmura ma jasny wierzch i ciemny spód.
+// Promień kończy się na terenie (tekstura głębi), więc góry i drzewa zasłaniają chmury i na odwrót.
+// Dalej niż ok. 5 km chmury rysuje niebo (Osada/Sky).
 Shader "Osada/CloudLayer"
 {
     Properties
     {
-        _Opacity ("Opacity", Range(0, 1)) = 0.9
+        _Extinction ("Extinction (1/m at full density)", Float) = 0.012
+        _Steps ("Steps", Range(16, 96)) = 64
     }
 
     SubShader
@@ -15,60 +18,138 @@ Shader "Osada/CloudLayer"
 
         Pass
         {
-            Name "CloudLayer"
+            Name "CloudVolume"
             Tags { "LightMode" = "UniversalForward" }
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend One OneMinusSrcAlpha
             ZWrite Off
-            Cull Back
+            ZTest Always
+            Cull Front
 
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Clouds.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                float _Opacity;
+                float _Extinction;
+                float _Steps;
             CBUFFER_END
 
-            half4 _CloudLightColor, _CloudShadeColor;
+            half4 _CloudLightColor, _CloudShadeColor, _CloudSunColor;
             float4 _CloudSunDir;
+            float _CloudRadius;
 
-            struct Attributes { float3 positionOS : POSITION; half4 color : COLOR; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half layer : TEXCOORD1; half fogFactor : TEXCOORD2; };
+            struct Attributes { float3 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
 
             Varyings Vert(Attributes v)
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
-                o.layer = v.color.r;
-                o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
+            }
+
+            float IGN(float2 pixel)
+            {
+                return frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
-                float2 xz = i.positionWS.xz;
-                float d = CloudDensity(xz, 6);
-                // Wyższe płaty tylko w grubszym środku chmury: chmura ma kopułę.
-                float threshold = 0.05 + i.layer * 0.5;
-                half a = smoothstep(threshold, threshold + 0.3, d);
-                if (a <= 0.001)
+                float3 cam = GetCameraPositionWS();
+                float3 dir = normalize(i.positionWS - cam);
+
+                // Odcinek promienia w warstwie chmur.
+                float yMin = _CloudHeight - CLOUD_BASE_SPREAD * 0.5;
+                float yMax = _CloudHeight + CLOUD_BASE_SPREAD * 0.5 + 60 + CLOUD_MAX_THICKNESS;
+                float dy = abs(dir.y) < 1e-4 ? 1e-4 : dir.y;
+                float ta = (yMin - cam.y) / dy, tb = (yMax - cam.y) / dy;
+                float t0 = max(0, min(ta, tb));
+                float t1 = max(ta, tb);
+                if (cam.y > yMin && cam.y < yMax)
+                    t0 = 0;
+                // Teren zasłania chmury.
+                float2 uv = i.positionCS.xy / _ScaledScreenParams.xy;
+                float raw = SampleSceneDepth(uv);
+            #if UNITY_REVERSED_Z
+                bool sky = raw <= 0.00001;
+            #else
+                bool sky = raw >= 0.99999;
+            #endif
+                if (!sky)
+                {
+                    float eye = LinearEyeDepth(raw, _ZBufferParams);
+                    t1 = min(t1, eye / max(0.01, dot(dir, -UNITY_MATRIX_V[2].xyz)));
+                }
+                // Promień przez warstwę chmur najwyżej 4 km (dalej chmury zanikają), żeby kroki były gęste.
+                t1 = min(t1, min(_CloudRadius * 1.5, t0 + 4000));
+                if (t1 <= t0)
                     discard;
-                // Kłęby na wierzchu: drobny szum płynący razem z chmurą.
-                float billow = CloudFbm((xz + _CloudOffset.xy) / 90.0 + 7.1, 4);
-                // Strona od słońca jaśniejsza, od cienia ciemniejsza; wyższe płaty i środek chmury jaśniejsze.
-                float2 toSun = normalize(_CloudSunDir.xz + 1e-4);
-                float ahead = CloudDensity(xz + toSun * 120, 4);
-                half lit = saturate(0.02 + i.layer * 0.4 + d * 0.3 + (d - ahead) * 2.0 + (billow - 0.5) * 1.5);
-                half3 color = lerp(_CloudShadeColor.rgb * 0.7, _CloudLightColor.rgb, lit);
-                // Kamera przechodząca przez chmury: płat tuż przy niej zanika, a nie przecina obrazu ostrą krawędzią.
-                float above = GetCameraPositionWS().y - i.positionWS.y;
-                a *= saturate(above / 60) * _Opacity * saturate(0.75 + billow * 0.5);
-                return half4(MixFog(color, i.fogFactor), a);
+
+                float3 sun = normalize(_CloudSunDir.xyz);
+                float cosAngle = dot(dir, sun);
+                // Światło rozprasza się głównie do przodu: chmury pod słońce mają jasne brzegi.
+                float phase = 0.75 + 1.6 * pow(saturate(cosAngle), 6) + 0.15 * cosAngle * cosAngle;
+
+                int steps = (int)_Steps;
+                float stepLen = max((t1 - t0) / steps, 8);
+                float t = t0 + stepLen * IGN(i.positionCS.xy);
+                float transmittance = 1;
+                half3 color = 0;
+                float firstHit = -1;
+                [loop]
+                for (int k = 0; k < steps && t < t1; k++)
+                {
+                    float3 p = cam + dir * t;
+                    float coverage = CloudCoverage(p.xz);
+                    if (coverage > 0.001)
+                    {
+                        float base = CloudBase(p.xz);
+                        float h;
+                        float d = CloudDensity3D(p, coverage, base, h);
+                        // Chmury zanikają przy krawędzi obszaru (dalej rysuje je niebo).
+                        d *= saturate((_CloudRadius - length(p.xz - cam.xz)) / 1500) * saturate((t0 + 4000 - t) / 1200);
+                        // Tuż przy kamerze chmura zanika: przelot przez chmurę nie zasłania całego widoku.
+                        d *= saturate((t - 120) / 350);
+                        if (d > 0.005)
+                        {
+                            if (firstHit < 0) firstHit = t;
+                            // Ile chmury między punktem a słońcem.
+                            float optical = 0, ls = 30;
+                            float3 lp = p;
+                            [unroll]
+                            for (int j = 0; j < 5; j++)
+                            {
+                                lp += sun * ls;
+                                float hh;
+                                optical += CloudDensity3D(lp, hh) * ls;
+                                ls *= 1.7;
+                            }
+                            float sunT = exp(-optical * _Extinction * 0.8);
+                            // „Proszek”: wnętrze gęstej chmury od strony słońca nie jest całkiem białe.
+                            float powder = 1 - exp(-d * 6);
+                            half3 lit = _CloudSunColor.rgb * sunT * phase * lerp(0.6, 1, powder)
+                                      + lerp(_CloudShadeColor.rgb * 0.75, _CloudLightColor.rgb * 0.75, saturate(h * 0.8 + 0.15));
+                            float a = 1 - exp(-d * _Extinction * stepLen);
+                            color += transmittance * a * lit;
+                            transmittance *= 1 - a;
+                            if (transmittance < 0.02)
+                                break;
+                        }
+                    }
+                    t += stepLen;
+                }
+                float alpha = 1 - transmittance;
+                if (alpha <= 0.002)
+                    discard;
+                // Mgła odległości tak jak na reszcie świata (liniowa, barwa nieba nad horyzontem).
+                float fog = saturate((firstHit - 2500) / 5000) * 0.85;
+                color = lerp(color, unity_FogColor.rgb * alpha, fog);
+                return half4(color, alpha);
             }
             ENDHLSL
         }

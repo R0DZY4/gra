@@ -10,7 +10,8 @@
 //   - Głębokość: z tekstury głębi kamery liczymy, ile wody jest pod lustrem w pionie (do piany i brzegu)
 //     i wzdłuż promienia widzenia (do koloru). Płytko woda jest jasna, turkusowa i przejrzysta, głęboko ciemniejsza.
 //   - Przy brzegu woda rytmicznie podchodzi i cofa się, a za nią przesuwa się pasek piany.
-//   - Światło: rozproszone z cieniami, błyski słońca (Blinn-Phong) i odbicie nieba zależne od kąta patrzenia.
+//   - Światło: rozproszone z cieniami, błyski słońca (Blinn-Phong) i odbicie zależne od kąta patrzenia (Fresnel):
+//     brzegi, drzewa i góry z obrazu sceny (odbicie w ekranie), a reszta to niebo.
 Shader "Osada/Water"
 {
     Properties
@@ -60,7 +61,9 @@ Shader "Osada/Water"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "CloudShade.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
 
             TEXTURE2D(_NormalMap);
             SAMPLER(sampler_NormalMap);
@@ -127,6 +130,59 @@ Shader "Osada/Water"
                 return half3(t.rg * 2 - 1, t.a);
             }
 
+            // Odbicie w ekranie: idziemy odbitym promieniem od lustra coraz dłuższymi krokami i patrzymy, czy punkt
+            // schował się za czymś z obrazu sceny (tekstura głębi). Trafienie dopracowujemy połowieniem kroku.
+            // Wynik: rgb barwa odbitego miejsca, a pewność (0 nic, przy brzegu ekranu i daleko zanika).
+            half4 TraceReflection(float3 origin, float3 dir)
+            {
+                float stepLen = 1.5;
+                float3 p = origin + dir * 0.5;
+                float travelled = 0;
+                [loop]
+                for (int k = 0; k < 28; k++)
+                {
+                    float3 prev = p;
+                    p += dir * stepLen;
+                    travelled += stepLen;
+                    float4 clip = TransformWorldToHClip(p);
+                    if (clip.w <= 0)
+                        break;
+                    float2 uv = ComputeScreenPos(clip).xy / clip.w;
+                    if (any(uv < 0) || any(uv > 1))
+                        break;
+                    float sceneEye = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+                    float diff = clip.w - sceneEye;
+                    if (diff > 0)
+                    {
+                        // Za grubą przeszkodą (np. punkt daleko za drzewem) to nie trafienie.
+                        if (diff > 3 + stepLen * 2)
+                            break;
+                        float3 a = prev, b = p;
+                        for (int r = 0; r < 5; r++)
+                        {
+                            float3 m = (a + b) * 0.5;
+                            float4 mc = TransformWorldToHClip(m);
+                            float2 muv = ComputeScreenPos(mc).xy / mc.w;
+                            if (mc.w > LinearEyeDepth(SampleSceneDepth(muv), _ZBufferParams)) b = m; else a = m;
+                        }
+                        float4 bc = TransformWorldToHClip(b);
+                        float2 buv = ComputeScreenPos(bc).xy / bc.w;
+                        // Daleki obraz (niebo) nie jest trafieniem: niebo bierzemy z mapy otoczenia.
+                        float rawDepth = SampleSceneDepth(buv);
+                        #if UNITY_REVERSED_Z
+                            if (rawDepth <= 0.00001) break;
+                        #else
+                            if (rawDepth >= 0.99999) break;
+                        #endif
+                        float2 edge = saturate(min(buv, 1 - buv) * 12);
+                        half confidence = edge.x * edge.y * saturate(1 - travelled / 400);
+                        return half4(SampleSceneColor(buv), confidence);
+                    }
+                    stepLen *= 1.18;
+                }
+                return half4(0, 0, 0, 0);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 xz = input.positionWS.xz;
@@ -187,16 +243,25 @@ Shader "Osada/Water"
                 Light light = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));
                 half shadow = light.shadowAttenuation;
                 half ndotl = saturate(dot(normalWS, light.direction));
-                color *= SampleSH(half3(0, 1, 0)) * 0.6 + light.color * (0.45 + 0.55 * ndotl * shadow);
+                color *= SampleSH(half3(0, 1, 0)) * 0.6 * OsadaAmbientCloudShade(input.positionWS) + light.color * (0.45 + 0.55 * ndotl * shadow);
 
-                // --- Odbicie nieba: mocniejsze, gdy patrzymy pod małym kątem.
+                // --- Odbicie (decyzja gracza: realistyczne odbicie w wodzie): brzeg, drzewa i góry z obrazu sceny,
+                // a gdzie odbity promień nic nie trafi albo wychodzi poza ekran, niebo. Siła wg Fresnela, jak na
+                // prawdziwej wodzie: z góry woda jest przejrzysta, pod małym kątem prawie lustrem.
                 half3 viewWS = -rayDir;
-                half fresnel = pow(1 - saturate(dot(normalWS, viewWS)), 4);
-                half3 sky = GlossyEnvironmentReflection(reflect(rayDir, normalWS), 0.08h, 1.0h);
+                // Do odbicia fale są łagodniejsze niż do światła, żeby odbite brzegi drżały, a nie rozpadały się.
+                half3 reflN = normalize(lerp(half3(0, 1, 0), normalWS, 0.45));
+                float3 reflDir = reflect(rayDir, reflN);
+                half3 sky = GlossyEnvironmentReflection(reflDir, 0.08h, 1.0h);
                 sky *= 1 - 0.6 * _OsadaNight;   // nocą niebo w wodzie ciemniejsze (SkyView)
-                half reflection = saturate(_SkyReflection * (1 + 0.8 * still));   // stojąca woda mocniej odbija niebo
-                color = lerp(color, sky, fresnel * reflection);
-                alpha = max(alpha, fresnel * reflection);
+                half4 hit = TraceReflection(input.positionWS, reflDir);
+                half3 reflected = lerp(sky, hit.rgb, hit.a);
+                half cosV = saturate(dot(reflN, viewWS));
+                half fresnel = 0.02 + 0.98 * pow(1 - cosV, 5);
+                // [propozycja Claude] Trochę mocniej niż w naturze (z góry gra patrzy prawie pionowo), stojąca woda mocniej.
+                half reflection = saturate((fresnel + 0.1 + 0.3 * still) * _SkyReflection * 2) * (1 - 0.5 * ford);
+                color = lerp(color, reflected, reflection);
+                alpha = max(alpha, reflection);
 
                 // --- Piana: pasek przy brzegu (idzie za falą).
                 half shore = 1 - saturate(shoreDepth / _FoamDepth);

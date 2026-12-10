@@ -35,6 +35,7 @@ Shader "Osada/Sky"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Clouds.hlsl"
+            float _CloudRadius;
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ZenithColor, _HorizonColor, _GlowColor, _SunColor, _CloudLight, _CloudShade;
@@ -162,6 +163,8 @@ Shader "Osada/Sky"
                         float far = smoothstep(9000, 45000, t);
                         cloudColor = lerp(cloudColor, _HorizonColor.rgb, far * 0.7);
                         float cumulus = smoothstep(0.03, 0.4, d) * fade * (1 - far * 0.5);
+                        // Bliżej niż ok. 5 km chmury są bryłami 3D (Osada/CloudLayer); niebo rysuje tylko dalsze.
+                        cumulus *= smoothstep(_CloudRadius * 0.8, _CloudRadius * 1.05, t * length(v.xz));
                         // Słońce za chmurą: chmura świeci jaśniej na brzegu (prześwit).
                         cloudColor += _SunColor.rgb * pow(saturate(sd), 40) * 0.5 * (1 - d) * (1 - _Night);
                         sky = lerp(sky, cloudColor, cumulus * (1 - 0.35 * _Night));

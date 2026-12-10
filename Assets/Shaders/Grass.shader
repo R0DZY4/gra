@@ -44,6 +44,7 @@ Shader "Osada/Grass"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "CloudShade.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _WindStrength;
@@ -164,7 +165,7 @@ Shader "Osada/Grass"
                 // Prześwitywanie: patrząc pod słońce, źdźbła się żarzą.
                 float3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 half back = pow(saturate(dot(-view, light.direction)), 4) * _Translucency;
-                half3 lit = input.color * light.color * (ndl + back) * shadow + input.color * SampleSH(n);
+                half3 lit = input.color * light.color * (ndl + back) * shadow + input.color * SampleSH(n) * OsadaAmbientCloudShade(input.positionWS);
                 lit = MixFog(lit, input.fogFactor);
                 return half4(lit, 1);
             }

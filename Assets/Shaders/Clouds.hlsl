@@ -1,54 +1,74 @@
-// Chmury w świecie (decyzja gracza): jedna warstwa kłębiastych chmur na stałej wysokości nad mapą, płynąca
-// z wiatrem. Tę samą funkcję widzą: niebo (Osada/Sky, gdy kamera jest pod chmurami), warstwa chmur widziana
-// z góry (Osada/CloudLayer, gdy kamera wyjdzie ponad chmury) i cienie chmur na ziemi (Osada/CloudShadowCookie).
-// Dzięki temu cień zawsze leży pod swoją chmurą.
+// Chmury w świecie (decyzje gracza z 2026-12-10): kłębiaste chmury 3D nad mapą, płynące z wiatrem, na różnych
+// wysokościach; po pełnym oddaleniu kamery widać je z góry. Tę samą funkcję widzą:
+//   - Osada/CloudLayer: chmury 3D (promień przez warstwę chmur) w promieniu ok. 5 km od kamery,
+//   - Osada/Sky: dalekie chmury na niebie za tym promieniem (płaski obraz, bo z daleka i tak nie widać bryły),
+//   - Hidden/Osada/CloudShadowCookie: cienie chmur na ziemi, dzięki czemu cień leży pod swoją chmurą.
 //
-// Globalne wartości ustawia co klatkę SkyView:
-//   _CloudHeight: wysokość spodu chmur (m), _CloudOffset.xy: przesunięcie z wiatrem (m), _CloudCover: 0..1.
+// Globalne wartości ustawia SkyView:
+//   _CloudHeight: średnia wysokość podstawy chmur (m), _CloudOffset: przesunięcie z wiatrem (xy) i powolna zmiana
+//   kształtu (zw), _CloudCover: 0..1, _CloudShapeTex: powtarzalny szum (r: zarys chmur, g: wysokość podstawy,
+//   b: powolna zmiana kształtu), _CloudNoise3D: powtarzalny szum 3D (kłęby).
 #ifndef OSADA_CLOUDS_INCLUDED
 #define OSADA_CLOUDS_INCLUDED
 
 float _CloudHeight;
 float4 _CloudOffset;
 float _CloudCover;
+TEXTURE2D(_CloudShapeTex);
+SAMPLER(sampler_CloudShapeTex);
+TEXTURE3D(_CloudNoise3D);
+SAMPLER(sampler_CloudNoise3D);
 
-float CloudHash(float2 p)
-{
-    p = frac(p * float2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return frac(p.x * p.y);
-}
+// [propozycja Claude] Wzór zarysu powtarza się co 5,2 km (chmury ok. 200–700 m); podstawa chmur zmienia się
+// na odległości kilku kilometrów o ok. ±150 m; grubość od ok. 60 m (strzępy) do ok. 420 m (duże kłęby).
+#define CLOUD_TILE 5200.0
+#define CLOUD_BASE_SPREAD 300.0
+#define CLOUD_MAX_THICKNESS 360.0
 
-float CloudValueNoise(float2 p)
+// Zarys chmur w punkcie (x, z) świata: 0 brak, 1 środek dużej chmury.
+float CloudCoverage(float2 xz)
 {
-    float2 i = floor(p), f = frac(p);
-    f = f * f * (3 - 2 * f);
-    float a = CloudHash(i), b = CloudHash(i + float2(1, 0)), c = CloudHash(i + float2(0, 1)), d = CloudHash(i + float2(1, 1));
-    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
-}
-
-float CloudFbm(float2 p, int octaves)
-{
-    float sum = 0, amp = 0.5;
-    for (int k = 0; k < octaves; k++)
-    {
-        sum += amp * CloudValueNoise(p);
-        p = p * 2.03 + float2(1.7, 9.2);
-        amp *= 0.5;
-    }
-    return sum;
-}
-
-// Kształt chmur w punkcie (x, z) świata: 0 brak, 1 środek chmury. octaves: mniej dla dalekich chmur i cieni.
-// [propozycja Claude] Chmury ok. 200–700 m, z drobniejszymi kłębami na brzegach. Wolniejsza, duża zmiana kształtu
-// (chmury rosną i zanikają) przez drugie przesunięcie w innym kierunku.
-float CloudDensity(float2 xz, int octaves)
-{
-    float2 p = (xz + _CloudOffset.xy) / 650.0;
-    float2 q = (xz + _CloudOffset.zw) / 2600.0;
-    float shape = CloudFbm(p, octaves) + 0.35 * CloudFbm(q + 3.7, 3);
+    float r = SAMPLE_TEXTURE2D_LOD(_CloudShapeTex, sampler_CloudShapeTex, (xz + _CloudOffset.xy) / CLOUD_TILE, 0).r;
+    float b = SAMPLE_TEXTURE2D_LOD(_CloudShapeTex, sampler_CloudShapeTex, (xz + _CloudOffset.zw) / (CLOUD_TILE * 2.3) + 0.37, 0).b;
+    float shape = r + 0.35 * b;
     float cover = 0.93 - _CloudCover * 0.55;
     return smoothstep(cover - 0.05, cover + 0.2, shape);
+}
+
+// Dawna nazwa (niebo i cienie): to samo co zarys.
+float CloudDensity(float2 xz, int octaves)
+{
+    return CloudCoverage(xz);
+}
+
+// [decyzja gracza] Chmury na różnych wysokościach: podstawa chmury zależy od miejsca (płynie razem z chmurą).
+float CloudBase(float2 xz)
+{
+    float g = SAMPLE_TEXTURE2D_LOD(_CloudShapeTex, sampler_CloudShapeTex, (xz + _CloudOffset.xy) / (CLOUD_TILE * 1.6) + 0.71, 0).g;
+    return _CloudHeight + (saturate((g - 0.3) / 0.4) - 0.5) * CLOUD_BASE_SPREAD;
+}
+
+// Gęstość chmury 3D w punkcie świata (0..1). heightFrac: wysokość w chmurze (0 spód, 1 wierzch).
+float CloudDensity3D(float3 p, float coverage, float base, out float heightFrac)
+{
+    float top = base + 60 + CLOUD_MAX_THICKNESS * coverage;
+    float h = (p.y - base) / (top - base);
+    heightFrac = h;
+    if (coverage <= 0.001 || h <= 0 || h >= 1)
+        return 0;
+    // Płaski spód i zaokrąglony wierzch: kopuła nad zarysem.
+    float dome = saturate(h * 6) * (1 - h * h);
+    // Kłęby: szum 3D płynący z wiatrem, mocniej wygryza brzegi niż środek.
+    float3 q = float3(p.x + _CloudOffset.x, p.y, p.z + _CloudOffset.y);
+    float n1 = SAMPLE_TEXTURE3D_LOD(_CloudNoise3D, sampler_CloudNoise3D, q / 420.0, 0).r;
+    float n2 = SAMPLE_TEXTURE3D_LOD(_CloudNoise3D, sampler_CloudNoise3D, q / 130.0 + 0.5, 0).r;
+    float detail = n1 * 0.65 + n2 * 0.35;
+    return saturate((coverage * dome - detail * 0.5 + 0.12) * 3.5);
+}
+
+float CloudDensity3D(float3 p, out float heightFrac)
+{
+    return CloudDensity3D(p, CloudCoverage(p.xz), CloudBase(p.xz), heightFrac);
 }
 
 #endif

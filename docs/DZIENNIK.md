@@ -1345,3 +1345,42 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Shadery kompilują się bez błędów.
 - Zrzuty z gry na mapie 475646: z pełnego oddalenia w kilku chwilach (chmury nad mapą i obok niej), w południe i o zachodzie, nisko nad ziemią (cień chmury na zboczu) i z wzrokiem w niebo (tarcza słońca o 11:00, 12:00 i przy zachodzie).
 - Nie oglądałem płynnego ruchu chmur, bo w edytorze sterowanym z zewnątrz czas stoi; ruch widać tylko na zrzutach w różnych chwilach.
+
+## 2026-12-10 — Mgła tylko nad wodą, widoczne cienie chmur, chmury 3D, odbicia w wodzie
+
+### Co gracz chciał
+- Gdy bagno leży na pagórkach, mgła ma być tylko w dolinie bagna, nad wodą, a nie na całym terenie bagna.
+- Cieni chmur w ogóle nie było widać na mapie.
+- Realistyczne chmury 3D, na różnych wysokościach.
+- Bardziej realistyczne odbicie w wodzie.
+
+### Co zrobione
+- **Mgła tylko nad wodą:** nad kępami, łąką i zboczami bagna nie ma już mgły. Na brzeg wychodzi tylko jej miękki skraj (ok. 12 m). Nad wodą innych mokradeł mgła jest słabsza (40%).
+- **Cienie chmur:** tekstura cieni działała, ale była prawie niewidoczna. Teren w dużej części rozjaśnia światło nieba, a nie słońce, więc osłabienie samego słońca o 42% dawało kilka procent różnicy. Teraz:
+  - słońce w cieniu chmury słabnie o 75%;
+  - światło nieba słabnie o połowę tego; to robią shadery terenu, trawy, kwiatów i wody (`Shaders/CloudShade.hlsl`).
+- **Chmury 3D** (`Shaders/CloudLayer.shader`, przepisany):
+  - Na pudle wokół kamery każdy piksel idzie promieniem przez warstwę chmur i zbiera światło. W każdym kroku patrzy kilka kroków w stronę słońca, więc chmury mają jasny wierzch, ciemny spód i jasne brzegi pod słońce.
+  - Promień kończy się na terenie (tekstura głębi), więc góry zasłaniają chmury.
+  - Kształt chmury to zarys z powtarzalnej tekstury, kopuła nad nim i kłęby z szumu 3D (`SkyView` tworzy obie tekstury przy starcie, ok. 0,15 s).
+  - Podstawa każdej chmury ma inną wysokość (ok. 330–630 m), a grubość zależy od wielkości chmury (do ok. 420 m).
+  - Chmury tuż przy kamerze zanikają, więc przelot przez chmurę nie zasłania widoku.
+  - Dalej niż ok. 5 km chmury rysuje niebo, jak dotąd płasko, z tego samego zarysu. Cienie chmur też liczą się z tego zarysu.
+- **Odbicia w wodzie** (`Shaders/Water.shader`):
+  - Odbity promień idzie od lustra wody przez obraz sceny (tekstura głębi i obrazu). W wodzie odbijają się więc brzeg, trzciny, drzewa i góry, a gdzie promień nic nie trafi, niebo.
+  - Siła odbicia liczy się ze wzoru Fresnela: z góry woda jest przejrzysta, pod małym kątem prawie lustrem. Jest trochę podbita, bo gra patrzy zwykle z góry.
+  - Fale w odbiciu są łagodniejsze niż w świetle, więc odbicie drży, ale się nie rozpada.
+
+### Poprawki po zrzutach
+- Pierwsza warstwa chmur 3D była za wysoko: kamera w pełnym oddaleniu wpadała w środek chmury i widziała tylko biel. Chmury są teraz niżej, a tuż przy kamerze zanikają.
+- Przy płaskim kącie patrzenia na horyzoncie były prążki, bo długie promienie miały za mało kroków. Promień przez chmury ma teraz najwyżej 4 km, a dalej chmury łagodnie zanikają.
+
+### Sprawdzone
+- Testy: 54 przechodzą.
+- Shadery kompilują się bez błędów.
+- Test cieni: czarna tekstura na świetle ciemni teren, więc tekstura cieni działa (wcześniej była po prostu za słaba).
+- Zrzuty z gry na mapie 475646:
+  - chmury 3D z pełnego oddalenia (z góry, z cieniami na ziemi), z niska (bryły z płaskim spodem) i pod niskim kątem;
+  - bagno (mgła tylko nad lustrami wody);
+  - staw z niska (odbite trzciny i brzeg).
+- Nie sprawdzone: płynny ruch w czasie i liczba klatek na sekundę. Chmury 3D są najcięższą częścią obrazu (do 64 kroków na piksel). Jeśli gra zwolni, można zmniejszyć liczbę kroków w materiale `CloudLayer.mat`.

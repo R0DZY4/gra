@@ -5,7 +5,9 @@
 //   - zrobiona z półprzezroczystych płatów nisko nad ziemią (shader Osada/SwampMist), a nie z mgły przestrzennej.
 // [propozycja Claude] Cztery cienkie warstwy: ok. 0,3, 0,8, 1,5 i 2,4 m nad ziemią albo lustrem wody, każda wyżej
 // rzadsza. Gęstość liczona w oczkach 4 m i rozmyta na ok. 12 m, więc skraj mgły jest miękki.
-// Nad bagnem: nad wodą 1, nad kępami i łąką bagna 0,3. Nad innymi mokradłami: nad wodą 0,4, przy brzegu 0,12.
+// [decyzja gracza z 2026-12-10] Mgła leży tylko nad wodą (w dolinie bagna), a nie na całym terenie bagna: nad
+// suchszymi kępami, łąką i zboczami bagna jej nie ma, tylko rozmyty skraj ok. 12 m wychodzi na brzeg.
+// Nad wodą bagna gęstość 1, nad wodą innych mokradeł 0,4.
 using System.Collections.Generic;
 using Osada.Simulation.Map;
 using UnityEngine;
@@ -77,9 +79,9 @@ namespace Osada.View
                 bool water = map.StillWater[i] > 0;
                 d[z * n + x] = map.Wetland[i] switch
                 {
-                    WetlandKind.Swamp => water ? 1f : 0.3f,
+                    WetlandKind.Swamp => water ? 1f : 0f,
                     WetlandKind.None => 0f,
-                    _ => water ? 0.4f : 0.12f
+                    _ => water ? 0.4f : 0f
                 };
             }
             // Rozmycie (dwa razy ramka 7 oczek): ok. 12 m miękkiego skraju.
