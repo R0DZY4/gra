@@ -118,7 +118,11 @@ To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
 
 ## Ukształtowanie terenu i atmosfera
 
-- [ ] Wąwozy i jary: głębokie, wąskie rozcięcia we wzgórzach, często zarośnięte lasem.
+- [ ] **Wąwozy** (autor wybrał 2026-12-10 rodzaje A i C):
+  - **A. Jary (parowy):** rozcięcia w zboczach wzgórz w kształcie litery V, wyżłobione przez wodę spływającą po deszczach. Mają 5–20 m głębokości, ciągną się od kilkudziesięciu do kilkuset metrów w dół zbocza i często rozgałęziają się jak gałęzie drzewa. Zbocza zarośnięte lasem albo krzakami, na dnie kamienie i suche koryto, którym woda płynie tylko po deszczu. To najczęstszy typ w pogórzu. **Autor wybrał go do gry.**
+  - **C. Przełomy rzek** (jak Dunajec w Pieninach): rzeka przecina pasmo gór i płynie głęboką, wąską doliną ze stromymi, skalnymi ścianami po obu stronach, w kolorze skały gór mapy. Częściowo już jest w grze, bo rzeka czasem przecina pasmo. Chodzi o to, żeby takie miejsce wyglądało bardziej dramatycznie: wyższe ściany, węższa dolina. **Autor wybrał go do gry.**
+  - *(Propozycje Claude, do potwierdzenia:)* tylko wygląd, czyli wąwozy zmieniają kształt terenu, ale nie to, gdzie można chodzić. Jary losowo, kilka do kilkunastu na mapę, tylko na zboczach wzgórz. Przełom tylko tam, gdzie rzeka naprawdę przecina pasmo, więc nie na każdej mapie. Zboczom jarów nie wolno łamać zasady „bez pionowych ścian” na lądzie. Strome, skalne ściany są tylko w przełomie, czyli w górach.
+  - *(Autor nie wybrał:)* B. wąwozy lessowe o pionowych, gliniastych ścianach i z tunelem drzew nad nimi.
 - [ ] Poranna mgła w dolinach i nad wodą.
 - [ ] Cienie chmur przesuwające się po terenie.
 
