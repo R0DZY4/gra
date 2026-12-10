@@ -1,13 +1,14 @@
 // Rośliny mokradeł (decyzja gracza: rodzaje, głębokość i miejsca; liczby i wygląd: propozycja Claude).
 //   - grzybienie i grążele: liście i kwiaty na tafli spokojnej, trochę głębszej wody, nie przy samym brzegu:
 //     starorzecza, stawy, większe oczka bagna. Nie na rzekach (prąd by je zniósł),
-//   - rzęsa wodna: jasnozielony kożuch na tafli małych, osłoniętych oczek: oczka w olsach, małe oczka bagna,
+//   - rzęsa wodna: kożuch drobnych listków na tafli małych, osłoniętych oczek: oczka w olsach, małe oczka bagna,
 //     czasem zakątki stawów,
 //   - pałka wodna: kępy w płytkiej wodzie tuż przy brzegu starorzeczy, stawów i oczek bagna,
 //   - trzcina: zwarty pas 3–15 m od płytkiej wody przy brzegu po mokry grunt nad wodą: starorzecza,
 //     jeziora (najszerzej w płytkich zatokach), oczka bagna; pas ma przerwy,
 //   - kępy turzyc: mokry grunt tuż nad wodą, między oczkami; głównie bagno, trochę skraj starorzeczy,
-//   - paprocie: wilgotny, zacieniony grunt pod olchami w olsach, nie w wodzie.
+//   - paprocie: wilgotny, zacieniony grunt pod olchami w olsach, nie w wodzie,
+//   - trzcina także nad rzekami: wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli (AddRiverReeds).
 // Tylko wygląd (jak krzaki): rozmieszczenie liczy widok z mapy, z własnym losem.
 using System.Collections.Generic;
 using Osada.Simulation.Map;
@@ -20,7 +21,9 @@ namespace Osada.View
         static readonly Color PadColor = new Color32(58, 98, 46, 255);         // liście grzybieni
         static readonly Color LilyWhiteColor = new Color32(236, 234, 222, 255);
         static readonly Color LilyYellowColor = new Color32(230, 196, 40, 255);
-        static readonly Color DuckweedColor = new Color32(118, 160, 58, 255);   // jasna, żółtawa zieleń
+        static readonly Color DuckweedColor = new Color32(98, 136, 46, 255);    // żółtawa zieleń kożucha
+        static readonly Color DuckweedLightColor = new Color32(140, 172, 60, 255); // młode, jasne listki
+        static readonly Color DuckweedDarkColor = new Color32(66, 94, 38, 255);    // starsze, ciemne listki
         static readonly Color CattailLeafColor = new Color32(84, 112, 56, 255);
         static readonly Color CattailHeadColor = new Color32(92, 62, 40, 255);  // brązowa kolba
         static readonly Color ReedColor = new Color32(128, 136, 74, 255);       // zielonożółte źdźbła
@@ -32,7 +35,7 @@ namespace Osada.View
         static readonly float[] ReedLods = { 120f, 500f, 900f };
         static readonly float[] LowPlantLods = { 70f, 260f };
 
-        Mesh[] lilyLods, lilyFlowerLods, duckweedLods, cattailLods, reedLods, sedgeLods, fernLods;
+        Mesh[] lilyLods, lilyFlowerLods, duckweedLods, duckweedLods2, cattailLods, reedLods, sedgeLods, fernLods;
 
         // Odległość (m) każdej komórki od najbliższej komórki spełniającej warunek, z rodzajem mokradła tej komórki.
         static float[] Distance(MapData map, System.Func<int, bool> source, out WetlandKind[] nearest)
@@ -89,12 +92,11 @@ namespace Osada.View
 
         public void AddWetlandPlants(MapData map)
         {
-            if (map.Wetlands.Count == 0)
-                return;
 
             lilyLods ??= new[] { Own(BuildLilyPads(0, false)), Own(BuildLilyPads(1, false)) };
             lilyFlowerLods ??= new[] { Own(BuildLilyPads(0, true)), Own(BuildLilyPads(1, true)) };
-            duckweedLods ??= new[] { Own(BuildDuckweed(0)), Own(BuildDuckweed(1)) };
+            duckweedLods ??= new[] { Own(BuildDuckweed(0, 0)), Own(BuildDuckweed(1, 0)) };
+            duckweedLods2 ??= new[] { Own(BuildDuckweed(0, 1)), Own(BuildDuckweed(1, 1)) };
             cattailLods ??= new[] { Own(BuildCattail(0)), Own(BuildCattail(1)) };
             reedLods ??= new[] { Own(BuildReed(0)), Own(BuildReed(1)), Own(BuildReed(2)) };
             sedgeLods ??= new[] { Own(BuildSedge(0)), Own(BuildSedge(1)) };
@@ -104,7 +106,10 @@ namespace Osada.View
             var lilies = new Layer(lilyLods, new[] { pad }, LowPlantLods);
             var whiteLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyWhite", LilyWhiteColor, 1f) }, LowPlantLods);
             var yellowLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyYellow", LilyYellowColor, 1f) }, LowPlantLods);
-            var duckweed = new Layer(duckweedLods, new[] { NewMaterial("Duckweed", DuckweedColor, 1f) }, LowPlantLods);
+            var duckweedMaterials = new[] { NewMaterial("Duckweed", DuckweedColor, 1f),
+                NewMaterial("DuckweedLight", DuckweedLightColor, 1f), NewMaterial("DuckweedDark", DuckweedDarkColor, 1f) };
+            var duckweed = new Layer(duckweedLods, duckweedMaterials, LowPlantLods);
+            var duckweed2 = new Layer(duckweedLods2, duckweedMaterials, LowPlantLods);
             var cattails = new Layer(cattailLods, new[] { NewMaterial("CattailLeaf", CattailLeafColor, 1f),
                 NewMaterial("CattailHead", CattailHeadColor, 1f) }, ReedLods);
             var reeds = new Layer(reedLods, new[] { NewMaterial("Reed", ReedColor, 1f), NewMaterial("ReedPlume", ReedPlumeColor, 1f) }, ReedLods);
@@ -118,7 +123,9 @@ namespace Osada.View
 
             var random = new System.Random(map.Seed + 313);
             const float block = 2f;
-            for (float bz = 0; bz < MapData.SizeMeters; bz += block)
+            // Bez mokradeł zostaje tylko trzcina nad rzekami.
+            float wetlandsTo = map.Wetlands.Count > 0 ? MapData.SizeMeters : 0;
+            for (float bz = 0; bz < wetlandsTo; bz += block)
             for (float bx = 0; bx < MapData.SizeMeters; bx += block)
             {
                 float x = bx + (float)random.NextDouble() * block, z = bz + (float)random.NextDouble() * block;
@@ -169,13 +176,21 @@ namespace Osada.View
                         continue;
                     }
                     // Rzęsa: małe, osłonięte oczka (olsy, małe oczka bagna), czasem zakątki stawów.
-                    float duck = kind == WetlandKind.AlderCarr ? 0.7f
-                        : kind == WetlandKind.Swamp && shore < 2.5f ? 0.3f
+                    // Kożuch nie zakrywa całego oczka: wiatr spycha go w płaty, a między nimi zostają pasy wolnej wody
+                    // (szum co ok. 15 m); najgęściej przy brzegu, gdzie jest osłonięty.
+                    float drift = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.36f, 0.56f, Noise.Fbm(x / 15f, z / 15f, 325, 2)));
+                    float sheltered = shore < 3f ? 1f : 0.55f;
+                    float duck = kind == WetlandKind.AlderCarr ? 0.75f * drift * sheltered
+                        : kind == WetlandKind.Swamp && shore < 2.5f ? 0.35f * drift
                         : kind == WetlandKind.Pond && shore < 2f && Noise.Fbm(x / 25f, z / 25f, 323, 2) > 0.6f ? 0.3f : 0f;
                     if (chance < duck)
                     {
-                        var scale = new Vector3(4.2f, 1f, 4.2f) * size;
-                        duckweed.Add(onSurface + Vector3.down * 0.02f, Matrix4x4.TRS(onSurface + Vector3.down * 0.02f, rotation, scale), 4.2f);
+                        // Płaty różnej wielkości, trochę wydłużone (los z hasha miejsca, żeby nie ruszać reszty roślin).
+                        uint hash = Noise.Hash(map.Seed + 326, (int)(x * 16), (int)(z * 16));
+                        float stretch = 0.75f + (hash & 0xFF) / 255f * 0.6f;
+                        var scale = new Vector3(4.2f * stretch, 1f, 4.2f / Mathf.Sqrt(stretch)) * size;
+                        var at = onSurface + Vector3.down * 0.02f;
+                        (((hash >> 8) & 1) == 0 ? duckweed : duckweed2).Add(at, Matrix4x4.TRS(at, rotation, scale), 4.6f);
                     }
                     continue;
                 }
@@ -208,14 +223,101 @@ namespace Osada.View
                     ferns.Add(at, Matrix4x4.TRS(at, rotation, new Vector3(1.9f, 1.3f, 1.9f) * size), 1.9f);
                 }
             }
+            AddRiverReeds(map, reeds);
             Finish(lilies);
             Finish(whiteLilies);
             Finish(yellowLilies);
             Finish(duckweed);
+            Finish(duckweed2);
             Finish(cattails);
             Finish(reeds);
             Finish(sedges);
             Finish(ferns);
+        }
+
+        // [decyzja gracza] Trzcina nad rzekami: wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt
+        // jest słaby. Nad rwącymi odcinkami jej nie ma. [sposób i liczby: propozycja Claude]
+        //   - rwący odcinek: lustro opada stromo (od ok. 4 m na km trzciny ubywa, od ok. 9 m na km nie ma jej wcale)
+        //     albo do wodospadu jest mniej niż ok. 80 m,
+        //   - wewnętrzny brzeg zakola (tam, gdzie odkłada się żwir i muł) porasta gęsto, im ciaśniejsze zakole, tym
+        //     szerszy pas; na prostych, spokojnych odcinkach rzadkie kępy po obu brzegach; zewnętrzny brzeg zakola
+        //     (podmywany, z szybkim nurtem) jest goły,
+        //   - kępa stoi w płytkiej wodzie przy brzegu (do ok. 0,8 m) albo na niskim brzegu (do ok. 2 m nad wodą),
+        //   - pas ma przerwy (szum co ok. 50 m).
+        void AddRiverReeds(MapData map, Layer reeds)
+        {
+            var random = new System.Random(map.Seed + 317);
+            int n = MapData.Resolution;
+            const float step = 4f;   // m między punktami koryta (RiverShape.Step)
+            foreach (var river in map.Rivers)
+            {
+                var p = river.Points;
+                int count = p.Count;
+                for (int i = 1; i < count - 1; i++)
+                {
+                    float hw = river.HalfWidths[i];
+                    int k = Mathf.Clamp(Mathf.RoundToInt(hw * 1.5f / step), 2, 8);
+                    if (i - k < 0 || i + k >= count)
+                        continue;
+                    // Spadek lustra na ok. ±40 m.
+                    int s = Mathf.Min(10, Mathf.Min(i, count - 1 - i));
+                    float drop = Mathf.Abs(river.Levels[i - s] - river.Levels[i + s]) / (2 * s * step);
+                    float calm = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.004f, 0.009f, drop));
+                    foreach (int fall in river.FallIndices)
+                        if (Mathf.Abs(fall - i) * step < 80f)
+                            calm = 0;
+
+                    if (calm <= 0)
+                        continue;
+
+                    var a = p[i - k];
+                    var b = p[i];
+                    var c = p[i + k];
+                    var d0 = new Vector2(b.X - a.X, b.Y - a.Y);
+                    var d1 = new Vector2(c.X - b.X, c.Y - b.Y);
+                    float turn = Mathf.Atan2(d0.x * d1.y - d0.y * d1.x, Vector2.Dot(d0, d1));   // > 0: skręt w lewo
+                    float bend = Mathf.Abs(turn) / (2 * k * step) * hw;                         // szerokość / promień zakola
+                    float inner = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.02f, 0.08f, bend));
+                    var dir = (d0.normalized + d1.normalized).normalized;
+                    var left = new Vector2(-dir.y, dir.x);
+
+                    for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+                    {
+                        float side = sideIndex == 0 ? 1f : -1f;
+                        bool innerSide = turn * side > 0;
+                        float density = innerSide ? 0.1f + 0.9f * inner : 0.1f * (1 - inner);
+                        float reach = 3f + 5f * (innerSide ? inner : 0f);   // m od brzegu na ląd
+                        for (int t = 0; t < 5; t++)
+                        {
+                            float chance = (float)random.NextDouble();
+                            float along = ((float)random.NextDouble() - 0.5f) * step;
+                            float across = hw - Mathf.Min(2.5f, hw * 0.5f) + (float)random.NextDouble() * (Mathf.Min(2.5f, hw * 0.5f) + reach);
+                            float size = 0.8f + (float)random.NextDouble() * 0.4f;
+                            float angle = (float)random.NextDouble() * 360f;
+                            float x = b.X + dir.x * along + left.x * side * across;
+                            float z = b.Y + dir.y * along + left.y * side * across;
+                            float belt = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.33f, 0.5f, Noise.Fbm(x / 50f, z / 50f, 327, 2)));
+                            if (chance > density * calm * belt)
+                                continue;
+                            if (x < 0 || z < 0 || x >= n || z >= n)
+                                continue;
+                            int cell = MapData.Index((int)x, (int)z);
+                            var type = map.Types[cell];
+                            if (type == TerrainType.Mountain || type == TerrainType.Peak || map.StillWater[cell] > 0
+                                || map.Ground[cell] == GroundKind.Rock)
+                                continue;
+                            float ground = map.HeightAt(x, z);
+                            if (map.WaterDepth[cell] > 0.8f)
+                                continue;                       // za głęboko
+                            if (map.WaterDepth[cell] <= 0 && ground - river.Levels[i] > 2.2f)
+                                continue;                       // wysoki, suchy brzeg
+                            var at = new Vector3(x, ground - 0.1f, z);
+                            float height = 2.5f * size;
+                            reeds.Add(at, Matrix4x4.TRS(at, Quaternion.Euler(0, angle, 0), new Vector3(1.4f, height, 1.4f)), height);
+                        }
+                    }
+                }
+            }
         }
 
         // Czy przy tej wodzie rośnie trzcina i jak szeroki jest pas (m od brzegu w głąb wody; na lądzie jego część).
@@ -304,22 +406,97 @@ namespace Osada.View
             return b.Build("LilyPads" + lod + (flower ? "F" : ""));
         }
 
-        // Rzęsa: płaski, nieregularny płat (kożuch) na tafli.
-        static Mesh BuildDuckweed(int lod)
+        // Rzęsa: kożuch z tysięcy drobnych listków na tafli (decyzja gracza: dokładniej). [wygląd: propozycja Claude]
+        //   - kilka zachodzących na siebie płatów o postrzępionym, falistym brzegu, między nimi pasy wolnej wody,
+        //   - na kożuchu plamki jaśniejszych (młodych) i ciemniejszych listków, żeby nie był jednolitą płachtą,
+        //   - wokół brzegu kożucha rozsypane pojedyncze listki w grupkach po 2–4, jak u prawdziwej rzęsy,
+        //   - każdy listek to mały owal lekko uniesiony nad taflą.
+        // Część 0: zieleń kożucha, 1: jaśniejsze listki, 2: ciemniejsze. Z daleka (lod 1) tylko zarys i mniej listków.
+        static Mesh BuildDuckweed(int lod, int variant)
         {
             var b = new MeshBuilder();
-            var random = new System.Random(52);
-            int sides = lod == 0 ? 14 : 8;
-            var pts = new Vector3[sides];
-            for (int s = 0; s < sides; s++)
+            var random = new System.Random(52 + variant * 31);
+            float Rand(float min, float max) => min + (float)random.NextDouble() * (max - min);
+
+            // Płaty kożucha: jeden duży i kilka mniejszych, przesuniętych na boki.
+            int blobs = 3 + variant + (lod == 0 ? 1 : 0);
+            var centers = new Vector2[blobs];
+            var radii = new float[blobs];
+            var phase = new float[blobs * 3];
+            for (int k = 0; k < blobs; k++)
             {
-                float a = s / (float)sides * Mathf.PI * 2;
-                float r = 0.32f + (float)random.NextDouble() * 0.18f;
-                pts[s] = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
+                float a = Rand(0, Mathf.PI * 2), d = k == 0 ? 0 : Rand(0.2f, 0.36f);
+                centers[k] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+                radii[k] = k == 0 ? Rand(0.22f, 0.27f) : Rand(0.09f, 0.17f);
+                for (int j = 0; j < 3; j++)
+                    phase[k * 3 + j] = Rand(0, Mathf.PI * 2);
             }
-            for (int s = 0; s < sides; s++)
-                b.Triangle(0, Vector3.zero, pts[(s + 1) % sides], pts[s]);
-            return b.Build("Duckweed" + lod);
+            // Promień płatu w kierunku a: falisty (zatoki i wypustki) i postrzępiony (drobne ząbki z listków).
+            float Edge(int k, float a, int s) => radii[k]
+                * (1 + 0.22f * Mathf.Sin(2 * a + phase[k * 3]) + 0.13f * Mathf.Sin(3 * a + phase[k * 3 + 1])
+                     + 0.07f * Mathf.Sin(7 * a + phase[k * 3 + 2]))
+                * (lod == 0 ? 1 + ((s * 7919 + k * 104729) % 11 - 5) * 0.012f : 1);
+
+            int sides = lod == 0 ? 36 : 12;
+            for (int k = 0; k < blobs; k++)
+            {
+                var c = new Vector3(centers[k].x, 0.001f * k, centers[k].y);
+                for (int s = 0; s < sides; s++)
+                {
+                    float a0 = s / (float)sides * Mathf.PI * 2, a1 = (s + 1) / (float)sides * Mathf.PI * 2;
+                    var p0 = c + new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)) * Edge(k, a0, s);
+                    var p1 = c + new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1)) * Edge(k, a1, s + 1);
+                    b.Triangle(0, c, p1, p0);
+                }
+            }
+
+            // Pojedynczy listek: mały owal (sześciokąt) lekko nad taflą.
+            void Frond(int submesh, Vector3 at, float size, float angle)
+            {
+                var along = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * size;
+                var across = new Vector3(-Mathf.Sin(angle), 0, Mathf.Cos(angle)) * size * 0.7f;
+                var ring = new Vector3[6];
+                for (int s = 0; s < 6; s++)
+                {
+                    float a = s / 6f * Mathf.PI * 2;
+                    ring[s] = at + along * Mathf.Cos(a) + across * Mathf.Sin(a);
+                }
+                for (int s = 0; s < 6; s++)
+                    b.Triangle(submesh, at, ring[(s + 1) % 6], ring[s]);
+            }
+
+            // Plamki na kożuchu: jaśniejsze i ciemniejsze grupki listków.
+            int spots = lod == 0 ? 170 : 0;
+            for (int q = 0; q < spots; q++)
+            {
+                int k = random.Next(blobs);
+                float a = Rand(0, Mathf.PI * 2), r = Mathf.Sqrt(Rand(0, 1)) * Edge(k, a, 0) * 0.92f;
+                var at = new Vector3(centers[k].x + Mathf.Cos(a) * r, 0.006f, centers[k].y + Mathf.Sin(a) * r);
+                int sub = random.NextDouble() < 0.6 ? 1 : 2;
+                int group = 1 + random.Next(3);
+                for (int g = 0; g < group; g++)
+                    Frond(sub, at + new Vector3(Rand(-0.012f, 0.012f), 0.0005f * g, Rand(-0.012f, 0.012f)), Rand(0.006f, 0.011f), Rand(0, Mathf.PI));
+            }
+
+            // Listki rozsypane wokół brzegu kożucha i w przerwach między płatami.
+            int loose = lod == 0 ? 140 : 30;
+            for (int q = 0; q < loose; q++)
+            {
+                int k = random.Next(blobs);
+                float a = Rand(0, Mathf.PI * 2);
+                // Gęściej tuż przy brzegu, rzadziej dalej.
+                float r = Edge(k, a, 0) * (1.02f + 0.55f * Mathf.Pow(Rand(0, 1), 2));
+                var at = new Vector3(centers[k].x + Mathf.Cos(a) * r, 0.003f, centers[k].y + Mathf.Sin(a) * r);
+                int group = 2 + random.Next(3);
+                int sub = random.NextDouble() < 0.3 ? 1 : 0;
+                float size = lod == 0 ? Rand(0.007f, 0.012f) : Rand(0.012f, 0.02f);
+                for (int g = 0; g < group; g++)
+                {
+                    float ga = Rand(0, Mathf.PI * 2);
+                    Frond(sub, at + new Vector3(Mathf.Cos(ga), 0, Mathf.Sin(ga)) * size * 1.3f * g, size, ga);
+                }
+            }
+            return b.Build("Duckweed" + lod + "_" + variant);
         }
 
         // Pałka: kępa długich, wąskich liści i kilka łodyg z brązową kolbą.

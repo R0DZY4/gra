@@ -40,6 +40,17 @@ namespace Osada.View
         static readonly Color StoneColor = new Color32(138, 134, 124, 255);   // kamień na łące: jasnoszary
         static readonly Color MossyColor = new Color32(98, 104, 84, 255);     // głaz w lesie: szary z mchem
         static readonly Color OutcropColor = new Color32(128, 122, 112, 255); // skałka: ciepła szarość
+        // Skałki z tej samej skały co góry mapy [decyzja gracza]: granit szary, wapień jasny, piaskowiec ciepły.
+        static Color OutcropColorOf(Bedrock rock) => rock switch
+        {
+            Bedrock.Granite => new Color32(116, 118, 122, 255),
+            Bedrock.Limestone => new Color32(178, 176, 166, 255),
+            Bedrock.Sandstone => new Color32(140, 124, 100, 255),
+            _ => OutcropColor
+        };
+        static readonly Color ErraticColor = new Color32(120, 118, 108, 255); // głaz narzutowy: szary, z porostami
+        static readonly Color PebbleColor = new Color32(146, 142, 132, 255);  // kamyki: jasne
+        static readonly Color PebbleDarkColor = new Color32(112, 108, 100, 255); // kamyki: ciemniejsze
         // [propozycja Claude] Uschnięte drzewo: wyblakłe, srebrzystoszare drewno bez kory, a przy wodzie,
         // na złamaniach i w środku pniaka ciemne, mokre i omszałe.
         static readonly Color DeadWoodColor = new Color32(128, 120, 106, 255);
@@ -51,6 +62,8 @@ namespace Osada.View
         static readonly float[] StoneLods = { 60f, 220f };
         static readonly float[] BoulderLods = { 120f, 500f };
         static readonly float[] OutcropLods = { 250f, 1500f, 100000f };
+        static readonly float[] ErraticLods = { 200f, 900f };
+        static readonly float[] PebbleLods = { 35f, 80f };   // kamyki: drobne, widać je tylko z bliska
         static readonly float[] LogLods = { 90f, 400f };   // kłody i pniaki: niskie, z daleka niewidoczne
 
         readonly Material template;
@@ -248,7 +261,8 @@ namespace Osada.View
         {
             var stones = new Layer(rockLods, new[] { null, NewMaterial("Stone", StoneColor, 1f) }, StoneLods);
             var boulders = new Layer(rockLods, new[] { null, NewMaterial("Boulder", MossyColor, 1f) }, BoulderLods);
-            var outcrops = new Layer(outcropLods, new[] { null, NewMaterial("Outcrop", OutcropColor, 1f) }, OutcropLods);
+            var outcrops = new Layer(outcropLods, new[] { null, NewMaterial("Outcrop", OutcropColorOf(map.Recipe.Bedrock), 1f) }, OutcropLods);
+            var erratics = new Layer(rockLods, new[] { null, NewMaterial("Erratic", ErraticColor, 1f) }, ErraticLods);
             var random = new System.Random(map.Seed + 123);
             foreach (var rock in map.Rocks)
             {
@@ -267,15 +281,17 @@ namespace Osada.View
                     rotation = Quaternion.Euler(R(-8f, 8f), R(0f, 360f), R(-8f, 8f));
                 }
                 // Skałki wkopane głębiej (wyrastają ze zbocza), kamienie płycej, żeby nie ginęły w trawie.
-                float sink = rock.Kind == RockKind.Outcrop ? 0.25f : 0.12f;
+                float sink = rock.Kind == RockKind.Outcrop ? 0.25f : rock.Kind == RockKind.Erratic ? 0.18f : 0.12f;
                 var position = new Vector3(rock.X, map.HeightAt(rock.X, rock.Z) - scale.y * sink, rock.Z);
                 var m = Matrix4x4.TRS(position, rotation, scale);
-                var layer = rock.Kind == RockKind.Outcrop ? outcrops : rock.Kind == RockKind.Boulder ? boulders : stones;
+                var layer = rock.Kind == RockKind.Outcrop ? outcrops : rock.Kind == RockKind.Boulder ? boulders
+                    : rock.Kind == RockKind.Erratic ? erratics : stones;
                 layer.Add(position, m, Mathf.Max(scale.x, scale.y));
             }
             Finish(stones);
             Finish(boulders);
             Finish(outcrops);
+            Finish(erratics);
         }
 
         static float Slope(MapData map, int x, int z)

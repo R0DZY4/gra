@@ -35,6 +35,15 @@ namespace Osada.Simulation.Map
         public int Fords;            // liczba brodów
     }
 
+    // Skała, z której zbudowane są góry mapy (MapRecipe.Bedrock).
+    public enum Bedrock : byte
+    {
+        Granite,          // granit: szary, chłodny, drobnoziarnisty, ciemniejsze urwiska
+        Limestone,        // wapień: jasnoszary, prawie biały, „kredowy”
+        GraniteLimestone, // granit wysoko, wapień niżej, z płynnym przejściem
+        Sandstone         // piaskowiec (Beskidy), w wąwozach rzek łupek
+    }
+
     public sealed class MapRecipe
     {
         public readonly List<MountainRange> Ranges = new List<MountainRange>();
@@ -49,6 +58,10 @@ namespace Osada.Simulation.Map
         // [decyzja gracza] Rodzaj gór na mapie: false: wysokie, skaliste (jak Tatry), true: zaokrąglone,
         // zalesione (jak Beskidy). Wszystkie góry mapy i jej okolicy są tego samego rodzaju [propozycja Claude].
         public bool RoundedMountains;
+        // [decyzja gracza] Skała gór idzie za ich rodzajem, jak w prawdziwych górach. Tatry: granit, wapień albo oba
+        // (granit na graniach i szczytach, wapień niżej i na bocznych żebrach). Beskidy: piaskowiec, a w wąwozach
+        // rzek łupek. [propozycja Claude] Trzy możliwości Tatr równie częste. Na razie tylko wygląd.
+        public Bedrock Bedrock;
 
         public static MapRecipe CreateRandom(MapRandom r)
         {

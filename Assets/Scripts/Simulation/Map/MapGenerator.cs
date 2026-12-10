@@ -67,6 +67,7 @@ namespace Osada.Simulation.Map
             // [propozycja Claude] Mniej więcej co druga mapa ma góry zaokrąglone, zalesione (jak Beskidy).
             // Osobny los z hasha, więc reszta przepisu jest taka sama jak dawniej.
             recipe.RoundedMountains = (Noise.Hash(seed, attempt, 5353) & 0xFFFF) < 0x8000;
+            recipe.Bedrock = recipe.RoundedMountains ? Bedrock.Sandstone : (Bedrock)(Noise.Hash(seed, attempt, 5454) % 3);
             var map = new MapData(seed, attempt, recipe) { NoiseSeed = s };
 
             var h = new float[N * N];          // wysokość względna

@@ -5,6 +5,7 @@
 //   - kamień: 0,6–1,5 m, na otwartej łące i wzgórzu, rzadko, a w „kamienistych” płatach w małych grupkach,
 //   - głaz: 1,2–2,6 m, w lesie, częściej na zboczach,
 //   - skałka: grupa 3–7 dużych, kanciastych brył (2–6 m) na wzgórzu, na stromszym zboczu albo przy szczycie.
+//   - głaz narzutowy: 2,5–5 m, rzadki, w zwykłym terenie (łąka, wzgórze, las), czasem z 1–2 mniejszymi obok.
 // Nie leżą w wodzie, na mokradłach, łachach ani tuż przy brzegu.
 using System;
 
@@ -14,7 +15,8 @@ namespace Osada.Simulation.Map
     {
         Stone,   // kamień na łące
         Boulder, // głaz w lesie
-        Outcrop  // bryła skałki na wzgórzu
+        Outcrop, // bryła skałki na wzgórzu
+        Erratic  // duży głaz narzutowy w zwykłym terenie
     }
 
     // Jeden kamień. Pozycja w metrach, Size to średnica (m).
@@ -34,6 +36,7 @@ namespace Osada.Simulation.Map
             PlaceStones(map, r, s);
             PlaceBoulders(map, r, s);
             PlaceOutcrops(map, r, s);
+            PlaceErratics(map, new MapRandom(Noise.Hash(s, 811, 813)), s);
         }
 
         static void PlaceStones(MapData map, MapRandom r, int s)
@@ -118,6 +121,37 @@ namespace Osada.Simulation.Map
                     float size = (k == 0 ? r.Range(4f, 6f) : r.Range(2f, 4.5f));
                     if (Inside(px, pz) && DryLand(map, px, pz))
                         map.Rocks.Add(new RockData { X = px, Z = pz, Size = size, Kind = RockKind.Outcrop });
+                }
+            }
+        }
+
+        // [decyzja gracza] Głazy nie tylko w górach: duże głazy narzutowe leżą też w zwykłym terenie.
+        // [propozycja Claude] 2,5–5 m, rzadko (średnio jeden na ok. 4 ha lądu), na łąkach, wzgórzach i w lesie,
+        // w co trzecim miejscu z 1–2 mniejszymi obok. Osobny los, więc reszta kamieni zostaje bez zmian.
+        static void PlaceErratics(MapData map, MapRandom r, int s)
+        {
+            const int block = 60;
+            for (int bz = 0; bz < N / block; bz++)
+            for (int bx = 0; bx < N / block; bx++)
+            {
+                float x = bx * block + r.NextFloat() * block, z = bz * block + r.NextFloat() * block;
+                float chance = r.NextFloat(), size = r.Range(2.5f, 5f);
+                int companions = r.NextFloat() < 0.35f ? 1 + r.Next(2) : 0;
+                int i = Cell(x, z);
+                var t = map.Types[i];
+                if ((t != TerrainType.Meadow && t != TerrainType.Hill) || !DryLand(map, x, z))
+                    continue;
+                // Gdzieniegdzie więcej (pola głazów), gdzie indziej prawie wcale.
+                float field = Noise.Fbm(x / 400f, z / 400f, s + 805, 2);
+                if (chance > 0.06f + 0.3f * Noise.SmoothStep(0.5f, 0.7f, field))
+                    continue;
+                map.Rocks.Add(new RockData { X = x, Z = z, Size = size, Kind = RockKind.Erratic });
+                for (int k = 0; k < companions; k++)
+                {
+                    float a = r.NextFloat() * MathF.PI * 2, d = size * r.Range(0.9f, 1.6f);
+                    float px = x + MathF.Cos(a) * d, pz = z + MathF.Sin(a) * d;
+                    if (Inside(px, pz) && DryLand(map, px, pz))
+                        map.Rocks.Add(new RockData { X = px, Z = pz, Size = size * r.Range(0.4f, 0.7f), Kind = RockKind.Erratic });
                 }
             }
         }

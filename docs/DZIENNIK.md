@@ -1018,3 +1018,53 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
   | Śnieg na mapie | ok. 0,1% | ok. 1,4% |
 
 - Zrzuty z gry (mapa 544406): zalesione, okrągłe grzbiety, na wierzchołku zielona hala z odrobiną skały.
+
+---
+
+## 2026-12-10 · Dokładniejsza rzęsa, trzcina nad rzekami, głazy i kamyki w terenie, skała gór według ich rodzaju
+
+**Rzęsa** (`VegetationView.Wetland.cs`, `BuildDuckweed`):
+- Zamiast jednolitej, jaskrawej płachty jest kożuch drobnych listków.
+  - Plama składa się z kilku nakładających się, falujących kształtów z ząbkowanym brzegiem.
+  - Ma jaśniejsze i ciemniejsze listki, a na skraju luźne pojedyncze listki.
+- Dwie odmiany kształtu.
+- Plamy są rozciągnięte i rozrzucone z przerwami wolnej wody, gęściej przy brzegu.
+- Rośnie głównie w olsach, trochę na oczkach bagna i w zakątkach stawów.
+
+**Trzcina nad rzekami** (`AddRiverReeds`, decyzja gracza):
+- Rośnie wzdłuż spokojnych odcinków rzek, głównie po wewnętrznej stronie zakoli, gdzie nurt jest słaby.
+- Nad rwącymi odcinkami i przy wodospadach jej nie ma.
+- Dla każdego punktu rzeki gra liczy dwie rzeczy:
+  - spadek wody na odcinku kilkudziesięciu metrów (spokojnie poniżej ok. 0,4%, rwąco od ok. 0,9%);
+  - jak mocno rzeka skręca w stosunku do swojej szerokości.
+- Po wewnętrznej stronie zakola pas jest szerszy (do ok. 8 m od brzegu) i gęsty, a po zewnętrznej prawie go nie ma.
+- Kępy stoją w wodzie do ok. 0,8 m albo na brzegu do ok. 2 m nad wodą.
+- Na mapie 254 jest ok. 800 kęp nad rzekami.
+
+**Głazy narzutowe** (`Rocks.cs`, `PlaceErratics`, decyzja gracza: głazy nie tylko w górach):
+- Duże głazy (2,5–5 m) leżą na łąkach, wzgórzach i w lesie.
+  - Średnio jest ich ok. 200–330 na mapę, gdzieniegdzie gęściej (pola głazów).
+  - W co trzecim miejscu leży obok 1–2 mniejszych.
+- Mają osobne losowanie, więc pozostałe kamienie na istniejących mapach się nie zmieniły.
+
+**Drobne kamyki** (`VegetationView.Pebbles.cs`):
+- 15–60 cm, w grupkach po 1–5, w dwóch odcieniach. Są tylko obrazem, jak trawa.
+- Pojedyncze leżą na całym suchym lądzie.
+- Gęsto leżą na suchych łachach żwiru, na piargach i w kamienistych płatach łąk.
+- Trochę gęściej leżą na stromych zboczach, rzadziej w lesie.
+- Widać je z bliska (do ok. 80 m).
+
+**Skała gór według ich rodzaju** (`MapRecipe.Bedrock`, `MapView.Rock`, decyzja gracza):
+- **Tatry** losują jedną z trzech możliwości:
+  - **granit**: chłodna szarość z drobnym, jasnym ziarnem i ciemniejszymi urwiskami;
+  - **wapień**: jasnoszary, prawie biały;
+  - **oba**: granie i szczyty z granitu, niższe zbocza i boczne żebra z wapienia, z płynnym przejściem wokół ok. 87 m.
+- **Beskidy**:
+  - **piaskowiec**: ciepły, szarobrązowy, miejscami rudawy, w grubych ławicach;
+  - **łupek**: ciemnoszary, w cienkich warstwach, tylko nisko w wąwozach rzek (do ok. 12–24 m nad rzeką).
+- Skałki na wzgórzach mają kolor skały gór mapy.
+
+**Sprawdzone:**
+- Testy: 54 przechodzą. Test kamieni sprawdza teraz też głazy narzutowe (są na każdej mapie, nigdy w wodzie).
+- Zrzuty z gry: rzęsa (ols na mapie 254) i trzcina nad rzeką.
+- Nie obejrzane jeszcze w grze: kamyki, głazy narzutowe i nowe kolory skały. Zrobię to, gdy Unity będzie znów połączone.

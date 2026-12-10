@@ -78,6 +78,7 @@ namespace Osada.View
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
             vegetation.AddBushes(map);
             vegetation.AddRocks(map);
+            vegetation.AddPebbles(map);
             vegetation.AddWetlandPlants(map);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
             flowers = new FlowerView(flowerMaterial, map.HeightAt, ownedAssets);
@@ -218,6 +219,8 @@ namespace Osada.View
             material = NewTexture("GroundMaterial", n, true);
             grass = NewTexture("Grass", n, true);
             bool rounded = map.Recipe.RoundedMountains;
+            bedrock = map.Recipe.Bedrock;
+            riverLevels = bedrock == Bedrock.Sandstone ? BuildRiverLevels(map) : null;
             var colors = new Color32[n * n];
             var materials = new Color32[n * n];
             var grasses = new Color32[n * n];
@@ -526,16 +529,102 @@ namespace Osada.View
             return Color.Lerp(c, Rock(h, x, z, slope), rock);
         }
 
-        // Skała w poziomych warstwach o różnych odcieniach, ciemniejsza na urwiskach.
+        // Skała gór tej mapy (MapRecipe.Bedrock) i poziom rzek w pobliżu: ustawiane przed liczeniem kolorów mapy i okolicy.
+        static Bedrock bedrock;
+        static float[] riverLevels;
+
+        // Skała w poziomych warstwach o różnych odcieniach, ciemniejsza na urwiskach. Kolor zależy od skały gór mapy
+        // [decyzja gracza; odcienie i progi: propozycja Claude]:
+        //   - granit: chłodna szarość z drobnym ziarnem, słabo widoczne warstwy, ciemniejsze urwiska,
+        //   - wapień: jasnoszary, prawie biały, „kredowy”, wyraźniejsze ławice,
+        //   - granit i wapień: granit od ok. 95 m w górę, wapień poniżej ok. 80 m, między nimi płynne przejście
+        //     (granica faluje z miejscem, więc boczne żebra są jaśniejsze od grani),
+        //   - piaskowiec (Beskidy): ciepła, szarobrązowa, miejscami rudawa skała w grubych ławicach,
+        //   - łupek (Beskidy): ciemnoszary, w cienkich warstwach, tylko nisko, w wąwozach wciętych przez rzeki
+        //     (do ok. 12–24 m nad poziomem rzeki w promieniu ok. 60 m).
         static Color Rock(float h, float x, float z, float slope)
         {
             float warp = Noise.Fbm(x / 40f, z / 40f, 33, 2) * 6f;
             float strata = 0.5f + 0.5f * Mathf.Sin((h + warp) * 0.9f);
             float tone = Noise.Value(x / 25f, z / 25f, 34);
-            var c = Color.Lerp(new Color32(104, 100, 94, 255), new Color32(140, 136, 126, 255), strata * 0.5f + tone * 0.5f);
-            c = Color.Lerp(c, new Color32(122, 108, 90, 255), Mathf.Clamp01(tone - 0.6f) * 1.5f); // rdzawe plamy
+            float grain = Noise.Value(x / 1.5f, z / 1.5f, 38);
+            Color c;
+            switch (bedrock)
+            {
+                case Bedrock.Granite:
+                    c = Granite(strata, tone, grain);
+                    break;
+                case Bedrock.Limestone:
+                    c = Limestone(strata, tone, grain);
+                    break;
+                case Bedrock.GraniteLimestone:
+                {
+                    float line = 87f + (Noise.Fbm(x / 120f, z / 120f, 39, 2) - 0.5f) * 24f;
+                    float high = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(line - 8f, line + 8f, h));
+                    c = Color.Lerp(Limestone(strata, tone, grain), Granite(strata, tone, grain), high);
+                    break;
+                }
+                default:
+                {
+                    var sandstone = Color.Lerp(new Color32(122, 110, 92, 255), new Color32(156, 140, 114, 255),
+                                               strata * 0.6f + tone * 0.4f);
+                    sandstone = Color.Lerp(sandstone, new Color32(150, 108, 76, 255), Mathf.Clamp01(tone - 0.55f) * 1.6f); // rudawe
+                    float thin = 0.5f + 0.5f * Mathf.Sin((h + warp * 0.3f) * 3.2f);
+                    var shale = Color.Lerp(new Color32(70, 72, 74, 255), new Color32(102, 102, 100, 255), thin * 0.7f + grain * 0.3f);
+                    float river = RiverLevelNear(x, z);
+                    float gorge = float.IsInfinity(river) ? 0f
+                        : 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(river + 12f, river + 24f, h + (tone - 0.5f) * 6f));
+                    c = Color.Lerp(sandstone, shale, gorge);
+                    break;
+                }
+            }
             return c * Mathf.Lerp(1f, 0.8f, Mathf.InverseLerp(1.2f, 2.2f, slope));
         }
+
+        // Dla Beskidów: najniższy poziom rzeki (m) w promieniu ok. 60 m, na siatce co 8 m; +∞ z dala od rzek.
+        static float[] BuildRiverLevels(MapData map)
+        {
+            int g = MapData.Resolution / 8;
+            var levels = new float[g * g];
+            for (int k = 0; k < levels.Length; k++)
+                levels[k] = float.PositiveInfinity;
+            foreach (var river in map.Rivers)
+                for (int i = 0; i < river.Points.Count; i += 2)
+                {
+                    float px = river.Points[i].X, pz = river.Points[i].Y, reach = river.HalfWidths[i] + 60f;
+                    int r = Mathf.CeilToInt(reach / 8f), cx = (int)(px / 8f), cz = (int)(pz / 8f);
+                    for (int dz = -r; dz <= r; dz++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        int gx = cx + dx, gz = cz + dz;
+                        if (gx < 0 || gz < 0 || gx >= g || gz >= g)
+                            continue;
+                        float ox = gx * 8f + 4f - px, oz = gz * 8f + 4f - pz;
+                        if (ox * ox + oz * oz > reach * reach)
+                            continue;
+                        int c = gz * g + gx;
+                        levels[c] = Mathf.Min(levels[c], river.Levels[i]);
+                    }
+                }
+            return levels;
+        }
+
+        static float RiverLevelNear(float x, float z)
+        {
+            if (riverLevels == null)
+                return float.PositiveInfinity;
+            int g = MapData.Resolution / 8, gx = (int)(x / 8f), gz = (int)(z / 8f);
+            return gx < 0 || gz < 0 || gx >= g || gz >= g ? float.PositiveInfinity : riverLevels[gz * g + gx];
+        }
+
+        static Color Granite(float strata, float tone, float grain)
+        {
+            var c = Color.Lerp(new Color32(92, 95, 100, 255), new Color32(128, 131, 136, 255), strata * 0.25f + tone * 0.45f + grain * 0.3f);
+            return Color.Lerp(c, new Color32(150, 150, 152, 255), Mathf.Clamp01(grain - 0.8f) * 2f);   // jasne ziarna
+        }
+
+        static Color Limestone(float strata, float tone, float grain) =>
+            Color.Lerp(new Color32(168, 168, 160, 255), new Color32(214, 212, 202, 255), strata * 0.55f + tone * 0.3f + grain * 0.15f);
 
         static Texture2D BuildCostTexture(MapData map)
         {

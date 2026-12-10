@@ -151,12 +151,13 @@ namespace Osada.Simulation.Tests
             Assert.Greater(total, 0, "na żadnej z map nie ma mokradeł");
         }
 
-        // Głazy i skałki (decyzja gracza): kamienie na łąkach, głazy w lesie, skałki na wzgórzach. Nigdy w wodzie.
+        // Głazy i skałki (decyzja gracza): kamienie na łąkach, głazy w lesie, skałki na wzgórzach, duże głazy
+        // narzutowe w całym zwykłym terenie. Nigdy w wodzie.
         [Test]
         public void RocksLieOnDryLand([Values(1, 777, 475646)] int seed)
         {
             var map = MapGenerator.Generate(seed);
-            int stones = 0, boulders = 0, outcrops = 0;
+            int stones = 0, boulders = 0, outcrops = 0, erratics = 0;
             foreach (var rock in map.Rocks)
             {
                 int i = MapData.Index(System.Math.Min((int)rock.X, MapData.Resolution - 1),
@@ -167,10 +168,12 @@ namespace Osada.Simulation.Tests
                 if (rock.Kind == RockKind.Stone) { stones++; Assert.AreEqual(0, map.Forest[i]); }
                 if (rock.Kind == RockKind.Boulder) { boulders++; Assert.AreNotEqual(0, map.Forest[i]); }
                 if (rock.Kind == RockKind.Outcrop) outcrops++;
+                if (rock.Kind == RockKind.Erratic) erratics++;
             }
             Assert.Greater(stones, 0);
             Assert.Greater(boulders, 0);
             Assert.Greater(outcrops, 0);
+            Assert.Greater(erratics, 0);
         }
 
         // Lustro jeziora nie stoi wyżej niż ląd obok (bez ściany wody nad łąką albo nad rzeką za wodospadem).
