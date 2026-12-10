@@ -34,6 +34,7 @@ Shader "Osada/SwampMist"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
@@ -57,6 +58,7 @@ Shader "Osada/SwampMist"
                 float3 positionWS : TEXCOORD0;
                 half2 density : TEXCOORD1;   // x: gęstość, y: numer warstwy (0..1)
                 half fogFactor : TEXCOORD2;
+                float4 screenPos : TEXCOORD3;
             };
 
             Varyings Vert(Attributes v)
@@ -66,6 +68,7 @@ Shader "Osada/SwampMist"
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.density = half2(v.color.a, v.color.r);
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                o.screenPos = ComputeScreenPos(o.positionCS);
                 return o;
             }
 
@@ -85,17 +88,24 @@ Shader "Osada/SwampMist"
                 p += sway;
                 half big = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (p + float2(t, t * 0.35) + layer * 13) / 70).r;
                 half small = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (p + float2(-t * 0.6, t * 0.8) + layer * 29) / 25).r;
-                half mist = saturate((big * 0.65 + small * 0.55 - 0.38) * 2.2);
+                // Więcej prześwitów: mgła w smugach i kłębach, a nie równą białą płachtą.
+                half mist = saturate((big * 0.7 + small * 0.55 - 0.46) * 2.4);
+                mist *= mist * (3 - 2 * mist);
 
                 // Z góry warstwy są cienkie; z boku nakładają się, więc tam słabiej, żeby nie wyszła ściana.
                 float3 view = normalize(GetCameraPositionWS() - i.positionWS);
-                half side = 0.6 + 0.4 * abs(view.y);
+                // Z góry mgła jest cienka i prześwituje (widać przez nią wodę i jej odbicia).
+                half side = 0.75 - 0.4 * abs(view.y);
+                // Miękkie styki: gdzie warstwa mgły przecina brzeg, pień czy trzcinę, zanika płynnie, bez ostrej linii.
+                float2 suv = i.screenPos.xy / i.screenPos.w;
+                float sceneEye = LinearEyeDepth(SampleSceneDepth(suv), _ZBufferParams);
+                half soft = saturate((sceneEye - i.screenPos.w) / 1.2);
                 // Tuż przy kamerze mgła znika (nie zasłania widoku przy zbliżeniu).
                 half nearFade = saturate((distance(GetCameraPositionWS(), i.positionWS) - 4) / 10);
 
                 Light light = GetMainLight();
                 half3 lit = _Color.rgb * (light.color * 0.6 * saturate(light.direction.y + 0.25) + SampleSH(half3(0, 1, 0)));
-                half alpha = saturate(i.density.x * mist * side * nearFade * _Opacity);
+                half alpha = saturate(i.density.x * mist * side * soft * nearFade * _Opacity);
                 half3 color = MixFog(lit, i.fogFactor);
                 return half4(color, alpha);
             }

@@ -36,6 +36,7 @@ Shader "Osada/Sky"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Clouds.hlsl"
             float _CloudRadius;
+            float _CloudTime;
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ZenithColor, _HorizonColor, _GlowColor, _SunColor, _CloudLight, _CloudShade;
@@ -141,7 +142,7 @@ Shader "Osada/Sky"
                     float fade = smoothstep(0.002, 0.06, up);
                     // Pierzaste: bardzo wysoko, cienkie smugi rozciągnięte wzdłuż wiatru, powoli płyną.
                     float2 plane = v.xz / (up + 0.06);
-                    float2 cp = plane * 0.55 + _Wind.xy * _Time.y;
+                    float2 cp = plane * 0.55 + _Wind.xy * _CloudTime;   // czas gry (SkyView): przy x2, x4 szybciej, przy pauzie stoją
                     float2 streak = float2(cp.x * 0.35 + cp.y * 0.2, cp.y * 2.6 - cp.x * 0.4);
                     float cirrus = Fbm(streak * 1.4 + 11.3, 5);
                     cirrus = smoothstep(1 - _CirrusCover * 0.9, 1.0, cirrus + 0.25) * 0.5;

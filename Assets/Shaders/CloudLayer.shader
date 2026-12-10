@@ -64,7 +64,7 @@ Shader "Osada/CloudLayer"
                 float3 dir = normalize(i.positionWS - cam);
 
                 // Odcinek promienia w warstwie chmur.
-                float yMin = _CloudHeight - CLOUD_BASE_SPREAD * 0.5;
+                float yMin = _CloudHeight - CLOUD_BASE_SPREAD * 0.5 - 80;   // spód może zwisać niżej
                 float yMax = _CloudHeight + CLOUD_BASE_SPREAD * 0.5 + 60 + CLOUD_MAX_THICKNESS;
                 float dy = abs(dir.y) < 1e-4 ? 1e-4 : dir.y;
                 float ta = (yMin - cam.y) / dy, tb = (yMax - cam.y) / dy;
@@ -80,10 +80,12 @@ Shader "Osada/CloudLayer"
             #else
                 bool sky = raw >= 0.99999;
             #endif
+                float sceneT = 1e9;
                 if (!sky)
                 {
                     float eye = LinearEyeDepth(raw, _ZBufferParams);
-                    t1 = min(t1, eye / max(0.01, dot(dir, -UNITY_MATRIX_V[2].xyz)));
+                    sceneT = eye / max(0.01, dot(dir, -UNITY_MATRIX_V[2].xyz));
+                    t1 = min(t1, sceneT);
                 }
                 // Promień przez warstwę chmur najwyżej 4 km (dalej chmury zanikają), żeby kroki były gęste.
                 t1 = min(t1, min(_CloudRadius * 1.5, t0 + 4000));
@@ -147,12 +149,35 @@ Shader "Osada/CloudLayer"
                     }
                     t += stepLen;
                 }
+                // Mgła odległości tak jak na reszcie świata (liniowa, barwa nieba nad horyzontem).
+                if (firstHit > 0)
+                {
+                    float fog = saturate((firstHit - 2500) / 5000) * 0.85;
+                    color = lerp(color, unity_FogColor.rgb * (1 - transmittance), fog);
+                }
+
+                // Dalekie chmury (dalej niż bryły 3D) jako płaski obraz na wysokości chmur, także przed dalekim
+                // terenem. Bez tego dalekie chmury rysowało tylko niebo, więc ich dół był ucięty po linii wzgórz
+                // (decyzja gracza: chmury niezależne od wysokości terenu). Gdy kamera jest pod chmurami, nad
+                // horyzontem rysuje je niebo (Osada/Sky), więc tu tylko przed terenem.
+                float tp = (_CloudHeight - cam.y) / dy;
+                if (tp > 0 && tp < sceneT && !(sky && cam.y < _CloudHeight))
+                {
+                    float3 pp = cam + dir * tp;
+                    float near3D = saturate((_CloudRadius - length(pp.xz - cam.xz)) / 1500) * saturate((t0 + 4000 - tp) / 1200);
+                    float d = CloudDensity(pp.xz, 5);
+                    float ahead = CloudDensity(pp.xz + normalize(sun.xz + 1e-4) * 70, 4);
+                    float lit = saturate(0.55 + (d - ahead) * 2.2) * saturate(0.45 + d * 0.8);
+                    half3 flat = lerp(_CloudShadeColor.rgb, _CloudLightColor.rgb, lit) * 0.85 + _CloudSunColor.rgb * 0.15 * lit;
+                    float far = smoothstep(9000, 45000, tp);
+                    float fa = smoothstep(0.03, 0.4, d) * (1 - near3D) * (1 - far * 0.5) * saturate(abs(dir.y) * 60);
+                    flat = lerp(flat, unity_FogColor.rgb, saturate((tp - 2500) / 5000) * 0.85);
+                    color += transmittance * fa * flat;
+                    transmittance *= 1 - fa;
+                }
                 float alpha = 1 - transmittance;
                 if (alpha <= 0.002)
                     discard;
-                // Mgła odległości tak jak na reszcie świata (liniowa, barwa nieba nad horyzontem).
-                float fog = saturate((firstHit - 2500) / 5000) * 0.85;
-                color = lerp(color, unity_FogColor.rgb * alpha, fog);
                 return half4(color, alpha);
             }
             ENDHLSL

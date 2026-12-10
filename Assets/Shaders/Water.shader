@@ -154,9 +154,13 @@ Shader "Osada/Water"
                     float diff = clip.w - sceneEye;
                     if (diff > 0)
                     {
-                        // Za grubą przeszkodą (np. punkt daleko za drzewem) to nie trafienie.
+                        // Za grubą przeszkodą (np. punkt daleko za trzciną czy pniem bliżej kamery) to nie trafienie,
+                        // ale promień idzie dalej: za przeszkodą może trafić w drzewo czy brzeg (gęste bagno).
                         if (diff > 3 + stepLen * 2)
-                            break;
+                        {
+                            stepLen *= 1.18;
+                            continue;
+                        }
                         float3 a = prev, b = p;
                         for (int r = 0; r < 5; r++)
                         {
@@ -259,7 +263,12 @@ Shader "Osada/Water"
                 half cosV = saturate(dot(reflN, viewWS));
                 half fresnel = 0.02 + 0.98 * pow(1 - cosV, 5);
                 // [propozycja Claude] Trochę mocniej niż w naturze (z góry gra patrzy prawie pionowo), stojąca woda mocniej.
-                half reflection = saturate((fresnel + 0.1 + 0.3 * still) * _SkyReflection * 2) * (1 - 0.5 * ford);
+                // Woda bagna (decyzja gracza: poprawić odbicie na bagnach): ciemne lustro, nie mleczna tafla. Niebo
+                // odbija się w niej słabiej, a brzegi, drzewa i trzciny mocniej, bo to one dają realizm.
+                // Stała dokładka odbicia (żeby z góry było coś widać) na bagnie jest mała: z góry widać ciemną, torfową
+                // wodę, a pod małym kątem lustro z trzcinami, drzewami i niebem (Fresnel).
+                half reflection = saturate((fresnel + lerp(0.1, 0.03, still)) * _SkyReflection * 2) * (1 - 0.5 * ford);
+                reflected *= lerp(1, 0.75, still * (1 - hit.a));   // niebo w ciemnej, mętnej wodzie przygaszone
                 color = lerp(color, reflected, reflection);
                 alpha = max(alpha, reflection);
 

@@ -5,9 +5,10 @@
 //   - zrobiona z półprzezroczystych płatów nisko nad ziemią (shader Osada/SwampMist), a nie z mgły przestrzennej.
 // [propozycja Claude] Cztery cienkie warstwy: ok. 0,3, 0,8, 1,5 i 2,4 m nad ziemią albo lustrem wody, każda wyżej
 // rzadsza. Gęstość liczona w oczkach 4 m i rozmyta na ok. 12 m, więc skraj mgły jest miękki.
-// [decyzja gracza z 2026-12-10] Mgła leży tylko nad wodą (w dolinie bagna), a nie na całym terenie bagna: nad
-// suchszymi kępami, łąką i zboczami bagna jej nie ma, tylko rozmyty skraj ok. 12 m wychodzi na brzeg.
-// Nad wodą bagna gęstość 1, nad wodą innych mokradeł 0,4.
+// [decyzja gracza z 2026-12-10] Mgła leży w dolinie bagna, nad wodą, a nie na całym terenie bagna: nad zboczami
+// i kępami wyżej nad wodą jej nie ma. Poprawka tego samego dnia: mgła pokrywa dno doliny (wodę i niski grunt do
+// ok. 1,5 m nad lustrem między oczkami), a nie odrysowuje kształtu każdego oczka; im więcej wody w okolicy
+// (ok. 40 m), tym gęstsza. Bagno 1, inne mokradła 0,4.
 using System.Collections.Generic;
 using Osada.Simulation.Map;
 using UnityEngine;
@@ -72,20 +73,45 @@ namespace Osada.View
         {
             var d = new float[n * n];
             int res = MapData.Resolution;
+            // Poziom wody w okolicy (ok. 40 m): średnia wysokość luster wody, ważona ich obecnością.
+            var wet = new float[n * n];
+            var level = new float[n * n];
+            var ground = new float[n * n];
+            var kind = new WetlandKind[n * n];
             for (int z = 0; z < n; z++)
             for (int x = 0; x < n; x++)
             {
                 int i = MapData.Index(Mathf.Min((int)(x * Cell), res - 1), Mathf.Min((int)(z * Cell), res - 1));
-                bool water = map.StillWater[i] > 0;
-                d[z * n + x] = map.Wetland[i] switch
+                int k = z * n + x;
+                kind[k] = map.Wetland[i];
+                ground[k] = map.Heights[i];
+                if (map.StillWater[i] > 0 && map.Wetland[i] != WetlandKind.None)
                 {
-                    WetlandKind.Swamp => water ? 1f : 0f,
-                    WetlandKind.None => 0f,
-                    _ => water ? 0.4f : 0f
-                };
+                    wet[k] = 1;
+                    level[k] = map.Heights[i] + map.StillWater[i];
+                }
+            }
+            var tmp = new float[n * n];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                BoxBlur(wet, tmp, n, 5, true);  BoxBlur(tmp, wet, n, 5, false);
+                BoxBlur(level, tmp, n, 5, true); BoxBlur(tmp, level, n, 5, false);
+            }
+            for (int k = 0; k < n * n; k++)
+            {
+                if (kind[k] == WetlandKind.None || wet[k] < 0.02f)
+                    continue;
+                // [decyzja gracza z 2026-12-10, poprawka] Mgła leży na dnie doliny bagna: nad wodą i nad niskim
+                // gruntem między oczkami wody (do ok. 1,5 m nad lustrem), a nie odrysowuje kształtu każdego oczka.
+                // Zbocza i kępy wyżej nad wodą zostają bez mgły.
+                float waterLevel = level[k] / wet[k];
+                float above = ground[k] - waterLevel;
+                float floor = Mathf.Clamp01((1.5f - above) / 1.0f);
+                // Gęstość rośnie z udziałem wody w okolicy: w środku bagna pełna, przy samotnym oczku słabsza.
+                float amount = floor * Mathf.Clamp01(wet[k] * 2.5f);
+                d[k] = amount * (kind[k] == WetlandKind.Swamp ? 1f : 0.4f);
             }
             // Rozmycie (dwa razy ramka 7 oczek): ok. 12 m miękkiego skraju.
-            var tmp = new float[n * n];
             for (int pass = 0; pass < 2; pass++)
             {
                 BoxBlur(d, tmp, n, 3, true);

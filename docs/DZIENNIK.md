@@ -1399,3 +1399,39 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Shadery kompilują się bez błędów.
 - Zrzuty z gry z ok. 230 m nad ziemią: patrząc w bok, pod słońce i w górę. Widać szare spody, cieniowane boki i jasne wierzchy.
 - Na brzegach chmur zostały drobne pionowe smużki (od rozrzutu kroków promienia). Są słabo widoczne, więc na razie ich nie usuwałem.
+
+## 2026-12-10 — Chmury niezależne od terenu i z czasem gry, odbicia i mgła na bagnach
+
+### Co gracz chciał
+- Na zrzucie z nocy chmury dalej miały płaski spód, a ich dół szedł po linii wzgórz. Chmury mają wisieć w jakimś przedziale wysokości, niezależnie od terenu.
+- Chmury mają płynąć szybciej przy przyspieszeniu gry, zgodnie z wybraną prędkością.
+- Poprawić odbicie w wodzie na bagnach i generowanie mgły na nich.
+
+### Co zrobione
+- **Spód chmur nie jest płaski** (`Shaders/Clouds.hlsl`): spód każdej chmury faluje (ok. ±70 m), mniejsze chmury zaczynają się wyżej, a przy spodzie szum mocniej wygryza chmurę, więc od dołu widać kłęby, a nie równą płaszczyznę.
+- **Chmury niezależne od terenu** (`Shaders/CloudLayer.shader`): bryły 3D są liczone do ok. 4 km, a dalsze chmury rysowało dotąd tylko niebo. Niebo widać tylko nad sylwetką terenu, więc dół dalekich chmur był ucinany po linii wzgórz. Teraz warstwa chmur dorysowuje dalekie chmury jako płaski obraz na wysokości chmur także na tle dalekiego terenu. Chmury wiszą w stałym przedziale wysokości (ok. 250–1050 m) i nic ich nie ucina.
+- **Chmury w czasie gry** (`View/GameBootstrap.cs`, `View/SkyView.cs`, `Shaders/Sky.shader`): czas ruchu chmur liczy się razy prędkość gry (x1, x2, x4, pauza: stoją). Dotyczy chmur 3D, dalekich chmur na niebie i ich cieni.
+- **Odbicie na bagnach** (`Shaders/Water.shader`, `Settings/PC_RPAsset.asset`). Diagnoza, krok po kroku, na zrzutach z barwami pomocniczymi:
+  - promień odbicia na bagnie prawie zawsze trafia, bo z bliska patrzymy nisko, a w wodzie stoją trzciny;
+  - obraz sceny do odbić miał połowę rozdzielczości, więc cienkie trzciny zlewały się z niebem za nimi: odbicie było prawie samym niebem;
+  - woda stojąca miała dodatkowe stałe odbicie (+0,3), więc z góry bagno wyglądało jak mleczna tafla.
+
+  Teraz:
+  - obraz sceny ma pełną rozdzielczość;
+  - stała dokładka odbicia na bagnie jest mała, więc z góry widać ciemną, torfową wodę, a pod małym kątem lustro;
+  - niebo w wodzie bagna jest przygaszone;
+  - promień odbicia za przeszkodą bliżej kamery idzie dalej, zamiast się kończyć.
+- **Mgła na bagnach** (`View/MistView.cs`, `Shaders/SwampMist.shader`):
+  - mgła pokrywa dno doliny bagna: wodę i niski grunt między oczkami do ok. 1,5 m nad lustrem. Nie odrysowuje już kształtu każdego oczka. Gęstsza tam, gdzie w okolicy (ok. 40 m) jest więcej wody;
+  - z góry mgła jest cieńsza (prześwituje woda), z boku gęstsza;
+  - ma więcej prześwitów (smugi i kłęby zamiast równej płachty);
+  - tam, gdzie przecina brzeg, pień czy trzcinę, zanika płynnie, bez ostrej linii.
+
+### Sprawdzone
+- Testy: 54 przechodzą. Shadery kompilują się bez błędów.
+- Zrzuty z gry (mapa 475646):
+  - chmury od dołu i z boku: kłębiasty, nierówny spód;
+  - noc z ok. 350 m: dół chmur nie idzie już po linii wzgórz;
+  - bagno z bliska, ze średniej wysokości i z góry: ciemniejsza woda, cieńsza i bardziej poszarpana mgła.
+- Nie sprawdzone w grze na żywo: zmiana prędkości chmur przy x2 i x4, liczba klatek na sekundę przy pełnej rozdzielczości obrazu do odbić.
+- Z bliska pod małym kątem bagno nadal jest jasne. To prawidłowe: pod małym kątem woda odbija głównie niebo.

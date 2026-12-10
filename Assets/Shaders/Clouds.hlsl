@@ -51,20 +51,25 @@ float CloudBase(float2 xz)
 // Gęstość chmury 3D w punkcie świata (0..1). heightFrac: wysokość w chmurze (0 spód, 1 wierzch).
 float CloudDensity3D(float3 p, float coverage, float base, out float heightFrac)
 {
+    float3 q = float3(p.x + _CloudOffset.x, p.y, p.z + _CloudOffset.y);
+    // [decyzja gracza: spód chmury nie jest płaski] Spód faluje: w jednym miejscu chmura zwisa niżej, w innym
+    // jest podwinięta (ok. ±70 m), a im mniejsza chmura, tym wyżej zaczyna się jej spód.
+    float lump = SAMPLE_TEXTURE3D_LOD(_CloudNoise3D, sampler_CloudNoise3D, float3(q.x / 260.0, 0.37, q.z / 260.0), 0).r;
+    base += (0.5 - lump) * 140 + (1 - coverage) * 60;
     float top = base + 60 + CLOUD_MAX_THICKNESS * coverage;
     float h = (p.y - base) / (top - base);
     heightFrac = h;
     if (coverage <= 0.001 || h <= 0 || h >= 1)
         return 0;
-    // Płaski spód i zaokrąglony wierzch: kopuła nad zarysem.
-    float dome = saturate(h * 6) * (1 - h * h);
+    // Zaokrąglony spód i kopuła na wierzchu.
+    float dome = smoothstep(0, 0.3, h) * (1 - h * h);
     // Kłęby: szum 3D płynący z wiatrem, mocniej wygryza brzegi niż środek.
-    float3 q = float3(p.x + _CloudOffset.x, p.y, p.z + _CloudOffset.y);
     float n1 = SAMPLE_TEXTURE3D_LOD(_CloudNoise3D, sampler_CloudNoise3D, q / 420.0, 0).r;
     float n2 = SAMPLE_TEXTURE3D_LOD(_CloudNoise3D, sampler_CloudNoise3D, q / 130.0 + 0.5, 0).r;
     float detail = n1 * 0.65 + n2 * 0.35;
     // Brzegi chmury mocniej wygryzione niż środek: kłęby z wyraźnym zarysem, nie mgiełka.
-    float erode = detail * lerp(0.75, 0.4, coverage);
+    // Przy spodzie wygryza mocniej: spód rozpada się na kłęby, a nie jest równą płaszczyzną.
+    float erode = detail * lerp(0.75, 0.4, coverage) * lerp(1.35, 1, saturate(h * 3));
     return saturate((coverage * dome - erode + 0.14) * 5);
 }
 

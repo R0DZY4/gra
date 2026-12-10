@@ -58,7 +58,7 @@ namespace Osada.View
             LightToWorldId = Shader.PropertyToID("_LightToWorld"), CookieCenterId = Shader.PropertyToID("_CookieCenter"),
             CookieSizeId = Shader.PropertyToID("_CookieSize"), WindId = Shader.PropertyToID("_Wind"),
             CloudSunColorId = Shader.PropertyToID("_CloudSunColor"), CloudRadiusId = Shader.PropertyToID("_CloudRadius"),
-            CloudShapeTexId = Shader.PropertyToID("_CloudShapeTex"), CloudNoise3DId = Shader.PropertyToID("_CloudNoise3D");
+            CloudShapeTexId = Shader.PropertyToID("_CloudShapeTex"), CloudNoise3DId = Shader.PropertyToID("_CloudNoise3D"), CloudTimeId = Shader.PropertyToID("_CloudTime");
 
         // Klucze barw według wysokości słońca (sinus kąta nad horyzontem).
         static readonly (float y, Color c)[] Zenith =
@@ -229,7 +229,7 @@ namespace Osada.View
             }
         }
 
-        // dayFraction: 0 północ, 0,5 południe. time: sekundy (do ruchu chmur). camera: pozycja kamery.
+        // dayFraction: 0 północ, 0,5 południe. time: sekundy czasu gry (ruch chmur, razem z prędkością gry). camera: pozycja kamery.
         public void Update(float dayFraction, float time, Vector3 camera)
         {
             float a = (dayFraction - 0.25f) * 2f * Mathf.PI;   // 0 o 6:00 (wschód), π o 18:00 (zachód)
@@ -272,6 +272,7 @@ namespace Osada.View
             sky.SetColor(CloudShadeId, Evaluate(CloudShade, y));
             Shader.SetGlobalFloat(GlobalNightId, night);
 
+            Shader.SetGlobalFloat(CloudTimeId, time);
             // Chmury płyną z wiatrem; ich cienie liczymy z tej samej warstwy, przy obecnym kierunku światła.
             Shader.SetGlobalVector(CloudOffsetId, new Vector4(-WindMetersPerSecond.x * time, -WindMetersPerSecond.y * time,
                 -ShapeDriftMetersPerSecond.x * time, -ShapeDriftMetersPerSecond.y * time));

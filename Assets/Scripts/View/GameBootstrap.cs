@@ -32,6 +32,7 @@ namespace Osada.View
         GameSimulation simulation;
         MapView mapView;
         SkyView skyView;
+        float cloudTime;
         GameSpeed speedBeforePause = GameSpeed.Normal;
         float generationSeconds;
         GUIStyle hudStyle;
@@ -129,7 +130,9 @@ namespace Osada.View
             // Pora dnia płynnie między krokami symulacji (krok to 1/10 s).
             var clock = simulation.Clock;
             float day = clock.DayFraction + simulation.StepProgress / GameClock.TicksPerDay;
-            skyView?.Update(day - Mathf.Floor(day), Time.time, cameraController.transform.position);
+            // Chmury płyną w czasie gry: przy x2 i x4 szybciej, przy pauzie stoją (decyzja gracza).
+            cloudTime += Time.unscaledDeltaTime * (int)simulation.Speed;
+            skyView?.Update(day - Mathf.Floor(day), cloudTime, cameraController.transform.position);
         }
 
         void LateUpdate()
