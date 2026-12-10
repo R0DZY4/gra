@@ -1071,3 +1071,10 @@ Jeziora mają być losowe: czasem przy rzece, czasem osobno.
   - głaz narzutowy na łące;
   - kamyki w kamienistym płacie łąki. Pierwsze, mniejsze kamyki ginęły w trawie, więc są większe i mniej zakopane;
   - skała na mapach 2 (granit), 777 (wapień), 461266 (granit i wapień) i 254 (Beskidy, skały mało, jak powinno być).
+
+**Poprawka (decyzja gracza): kamyki rzadziej.**
+- Na zwykłej łące pojawiają się ok. 4 razy rzadziej niż w poprzedniej wersji.
+- W kamienistych płatach, na łachach i piargach ok. 2–3 razy rzadziej.
+- Grupki liczą 1–3 kamyki zamiast 1–5.
+- Strome zbocza dokładają mniej kamyków.
+- Zrzut z mapy 777: łąki wcześniej gęsto nakrapiane są teraz prawie czyste.

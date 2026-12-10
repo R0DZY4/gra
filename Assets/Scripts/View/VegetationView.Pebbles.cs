@@ -1,12 +1,12 @@
 // Drobne kamyki (decyzja gracza: kamienie mniejsze i większe także w zwykłym terenie, nie tylko w górach).
 // Tylko wygląd, jak trawa i krzaki: nie ma ich w symulacji (większe kamienie i głazy są w Rocks.cs).
-// [propozycja Claude] 0,25–0,8 m (na żwirze 0,15–0,45 m), w grupkach po 1–5:
-//   - pojedyncze na łąkach i wzgórzach, rzadziej w lesie,
-//   - dużo w kamienistych płatach łąk (te same co dla kamieni w Rocks.cs), na suchych łachach żwiru nad rzeką
-//     i na piargach,
+// [decyzja gracza: rzadko] [liczby: propozycja Claude] 0,25–0,8 m (na żwirze 0,15–0,45 m), w grupkach po 1–3:
+//   - na zwykłej łące bardzo rzadko, w lesie jeszcze rzadziej,
+//   - częściej w kamienistych płatach łąk (te same co dla kamieni w Rocks.cs), na suchych łachach żwiru nad rzeką
+//     i na piargach, ale też bez gęstego dywanu,
 //   - trochę więcej na stromych zboczach (ziemia się osypuje),
 //   - nic w wodzie, na mokradłach, na skale i w śniegu.
-// Widać je tylko z bliska (do ok. 80 m).
+// Widać je tylko z bliska (do ok. 110 m).
 using Osada.Simulation.Map;
 using UnityEngine;
 
@@ -36,23 +36,23 @@ namespace Osada.View
                     continue;
                 float probability;
                 if (g == GroundKind.Gravel)
-                    probability = 0.35f;            // łacha żwiru
+                    probability = 0.15f;            // łacha żwiru
                 else if (g == GroundKind.Scree)
-                    probability = 0.3f;             // piarg
+                    probability = 0.12f;            // piarg
                 else
                 {
                     // Kamieniste płaty łąk: ten sam szum co w Rocks.cs.
                     float stony = Noise.Fbm(x / 140f, z / 140f, s + 801, 3);
-                    probability = stony > 0.6f ? 0.3f : stony > 0.52f ? 0.08f : 0.015f;
+                    probability = stony > 0.6f ? 0.1f : stony > 0.52f ? 0.025f : 0.004f;
                     if (map.Forest[i] != 0)
                         probability *= 0.5f;
                     if (t == TerrainType.Hill || t == TerrainType.Mountain)
                         probability *= 1.5f;
-                    probability *= 1f + 2f * Mathf.Clamp01((Slope(map, cx, cz) - 0.3f) / 0.5f);
+                    probability *= 1f + 1f * Mathf.Clamp01((Slope(map, cx, cz) - 0.3f) / 0.5f);
                 }
                 if (chance > probability)
                     continue;
-                int group = 1 + random.Next(5);
+                int group = 1 + random.Next(3);
                 bool gravel = g == GroundKind.Gravel || g == GroundKind.Scree;
                 for (int k = 0; k < group; k++)
                 {
