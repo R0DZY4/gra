@@ -1055,6 +1055,10 @@ namespace Osada.Simulation.Map
             float reach = maxHalf * 1.5f + MaxValleyReachMeters + 4;
             var bends = SmoothBends(pts, path.HalfWidths, RiverShape.Curvature(pts));
             var (gorgeAt, cliffAt) = GorgeField(path, GorgeFactors(path, h), bends, s);
+            // [propozycja Claude] W górach zaokrąglonych (jak Beskidy) przełom to stromy, zalesiony stok, nie skalne urwisko.
+            if (map.Recipe.RoundedMountains)
+                for (int c = 0; c < cliffAt.Length; c++)
+                    cliffAt[c] *= 0.3f;
             // Na mapę: przełom najsilniejszej rzeki w danym miejscu (widok, las na zboczach, rumowisko).
             for (int c = 0; c < gorgeAt.Length; c++)
                 if (gorgeAt[c] > map.Gorge[c])
@@ -1294,9 +1298,20 @@ namespace Osada.Simulation.Map
             for (int f = 0; f < path.FallIndices.Count; f++)
                 landLevelN += path.FallHeights[f] * FallUpstream(path, f, x + 0.5f, z + 0.5f) / HeightScale;
 
+            // [decyzja gracza] Ściana przełomu nie jest prosta i sztywna. [propozycja Claude] Jej linia ma wysunięte
+            // ostrogi i wcięte zatoki (co ok. 50–120 m, do ok. 30 m w każdą stronę, i drobniej co ok. 20–40 m). Dzięki temu
+            // ściana nie biegnie w stałej odległości od rzeki. Przy samej wodzie bez zmian.
+            float wallD = d;
+            if (gorgeHere > 0.01f && d > halfWidth)
+            {
+                float wob = (Noise.Fbm((x + 0.5f) / 85f, (z + 0.5f) / 85f, s + 971, 3) - 0.5f) * 2f * 30f
+                          + (Noise.Fbm((x + 0.5f) / 28f, (z + 0.5f) / 28f, s + 972, 2) - 0.5f) * 2f * 9f;
+                float away = Noise.SmoothStep(halfWidth, halfWidth + 25f, d);
+                wallD = MathF.Max(halfWidth, d + wob * gorgeHere * away);
+            }
             float floor = d < halfWidth
                 ? ShapeValley(gentle, d, halfWidth, levelN, ref h[idx], 1f, gorgeHere, cliffHere)
-                : ShapeValley(gentle, d, valleyHalfWidth, landLevelN, ref h[idx],
+                : ShapeValley(gentle, wallD, valleyHalfWidth, landLevelN, ref h[idx],
                               // Rzeźba działa dopiero przy stoku ponad 8 m nad doliną: niżej szumu nie liczymy.
                               MathF.Max(0, h[idx] - landLevelN) * HeightScale > 8f ? ValleyRelief(s, x + 0.5f, z + 0.5f) : 1f,
                               gorgeHere, cliffHere);
@@ -1545,7 +1560,8 @@ namespace Osada.Simulation.Map
             // Rzeźba tylko tam, gdzie dolina wcina się wysoko w teren (stok góry): łąki i płaskie brzegi bez zmian.
             // W przełomie bez rzeźby: ściana i tak jest stroma, a żebra robiłyby z niej uskoki.
             // Na łagodniejszych odcinkach przełomu rzeźba wraca: żleby (zielone rynny) i żebra między nimi.
-            relief += (1f - relief) * gorge * Noise.SmoothStep(0.25f, 0.6f, cliff);
+            // [decyzja gracza: bez prostych, sztywnych ścian] Na urwisku zostaje ok. 40% rzeźby: płytkie żleby i żebra.
+            relief += (1f - relief) * gorge * Noise.SmoothStep(0.25f, 0.6f, cliff) * 0.6f;
             if (relief != 1f)
                 valley = MathF.Pow(valley, 1 + (relief - 1) * Noise.SmoothStep(8f, 25f, dropMeters));
             h = MathF.Min(h, levelN + (h + 0.02f - levelN) * valley);

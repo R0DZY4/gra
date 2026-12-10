@@ -1219,3 +1219,24 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
   - drzewo w śniegu na mapie 10;
   - brody na mapach 483738 i 10.
 - Brzóz z czwartego zdjęcia nie sprawdzałem na zrzucie, bo nie znam numeru tej mapy.
+
+---
+
+## 2026-12-10 · Bez prostych, sztywnych ścian gór przy rzece
+
+### Co było źle
+- Na mapie 21667 (góry zaokrąglone) rzeka w przełomie wycięła w górze prostą, gładką ścianę.
+- Ściana miała ok. 50 m wysokości i kilkaset metrów długości.
+- Ściana przełomu stała zawsze w tej samej odległości od rzeki i nie miała rzeźby: żebra i żleby były tam celowo wyłączone.
+
+### Co zmieniono (decyzja gracza; liczby to propozycje Claude)
+- **Linia ściany przełomu:** ma ostrogi i zatoki, do ok. 30 m w każdą stronę co ok. 50–120 m, plus drobniejsze. Przy samej wodzie brzeg się nie zmienia.
+- **Rzeźba urwiska:** zostaje ok. 40% żlebów i żeber. Więcej robiło uskoki, których nie przepuszcza test „bez pionowych ścian”.
+- **Góry zaokrąglone:** przełom ma ok. 3 razy mniej urwiska, więc jest tam stromy, zalesiony stok, a nie skalna ściana.
+
+### Sprawdzone
+- Testy: 54 przechodzą.
+- Skan 30 map: wszystkie przechodzą, 18 ma przełom.
+- Zrzuty z gry:
+  - mapa 21667 z tego samego miejsca co zdjęcie: zamiast prostej ściany jest łamany, zalesiony stok;
+  - przełom w górach skalistych na mapie 475646.

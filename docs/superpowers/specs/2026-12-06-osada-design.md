@@ -114,6 +114,10 @@ Dzięki temu:
 - **Drzewa przyprószone śniegiem. [decyzja gracza]** Drzewa tam, gdzie widok maluje śnieg, mają jaśniejsze, białawe korony.
 - **Brzozy na otwartym terenie rzadziej. [decyzja gracza]** Na wrzosowiskach ok. 2 razy rzadziej niż dawniej i nigdy bliżej niż ok. 15 m od innej **[liczby: propozycja Claude]**.
 - **Powalone drzewa. [decyzja gracza]** Rzadko w lasach i na polanach leżą powalone drzewa: z koroną (iglaste lub liściaste jak las wokół) albo same kłody. Leżą wzdłuż gruntu, więc na zboczu żaden koniec nie wisi. **[propozycja Claude]** W lesie jedno na ok. 5700 m², na polanach i łąkach do ok. 25 m od lasu jedno na ok. 20 000 m²; z koroną ok. 45%, bez korony ok. 55%; nie w wodzie, na skale, śniegu ani stromym zboczu. Tylko wygląd.
+- **Ściany przełomu nie są proste ani sztywne. [decyzja gracza]**
+  - Linia ściany ma wysunięte ostrogi i wcięte zatoki, więc nie biegnie w stałej odległości od rzeki. **[propozycja Claude]** Co ok. 50–120 m przesuwa się do ok. 30 m w każdą stronę, a drobniej co ok. 20–40 m.
+  - Na urwisku zostaje ok. 40% rzeźby stoku: płytkie żleby i żebra.
+  - W górach zaokrąglonych (jak Beskidy) przełom to stromy, zalesiony stok, a nie skalne urwisko **[propozycja Claude]**.
 - **Skała ma charakter. [decyzja gracza]** Faktura skały to poziome ławice z ciemnymi spoinami, a nie spękana glina; każda ławica ma trochę inny odcień.
 - **Trzy wyglądy lasu. [decyzja gracza]** Liściasty (dęby, buki) w dolinach i na niskich wzgórzach, iglasty (sosny, świerki) wyżej i w górach, a wąskim pasem wzdłuż rzek, na mokrej łące, **łęg nadrzeczny** z wierzb i olch. Rodzaje lasu różnią się **tylko wyglądem drzew**. Drzewostany tworzą płaty po kilkaset metrów. Rodzaj drzewa zapisuje symulacja.
 - **Teren wygląda jak z prawdziwego świata. [decyzja gracza]** Z daleka widać duże płaty (łąki, las, skała, śnieg). Z bliska ziemia ma drobną fakturę trawy, ziemi, skały, śniegu i żwiru, którą wydobywa światło; skała na stromych ścianach się nie rozciąga. Obraz jest obrabiany jak w aparacie (filmowe tony, lekka poświata), a cienie sięgają ok. 280 m od kamery.
