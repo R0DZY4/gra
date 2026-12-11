@@ -101,20 +101,64 @@ namespace Osada.View
 
         // sway, flutter: kołysanie na wietrze (shader Osada/Vegetation, Wind.hlsl); 0 = nie rusza się (kamienie).
         // Wszystkie materiały jednej bryły muszą mieć to samo sway, inaczej korona odjedzie od pnia.
-        Material NewMaterial(string name, Color color, float brightness, float sway = 0f, float flutter = 0f)
+        // toned: bryła ma odcienie w UV (MeshBuilder.Tone), więc materiał dostaje paletę koloru.
+        // tint: siła odcienia każdego drzewa (VegetationWind.hlsl, OsadaTreeTone); 0 = wszystkie kopie tak samo.
+        Material NewMaterial(string name, Color color, float brightness, float sway = 0f, float flutter = 0f,
+                             bool toned = false, float tint = 0f)
         {
             var m = Own(new Material(template) { name = name });
             m.SetColor("_BaseColor", color * brightness);
             m.SetFloat("_Sway", sway);
             m.SetFloat("_Flutter", flutter);
+            if (toned)
+            {
+                if (tonePalette == null)
+                    tonePalette = Own(BuildTonePalette());
+                m.SetTexture("_BaseMap", tonePalette);
+                // UV 0 (bez odcienia) trafia w środek palety, gdzie kolor jest bez zmian.
+                m.SetTextureScale("_BaseMap", Vector2.one);
+                m.SetTextureOffset("_BaseMap", new Vector2(0.5f, 0.5f));
+                m.SetFloat("_TintVariation", tint);
+            }
             m.enableInstancing = true;
             return m;
+        }
+
+        Texture2D tonePalette;
+
+        // [propozycja Claude] Paleta odcieni drzew (decyzja gracza z 2026-12-11: niejednolite kolory), mnożona przez kolor materiału.
+        // Poziomo jasność: od 0,7 (u = 0) przez 1 (środek) do 1,3 (u = 1). Pionowo barwa: żółtawa (v = 0),
+        // bez zmian (środek), sinawa (v = 1). Środek palety jest dokładnie biały.
+        static Texture2D BuildTonePalette()
+        {
+            const int size = 32;
+            var yellow = new Color(1.08f, 1.03f, 0.85f);
+            var blue = new Color(0.9f, 0.98f, 1.12f);
+            var texture = new Texture2D(size, size, TextureFormat.RGBAHalf, false, true)
+            {
+                name = "TreeTonePalette", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                float light = Mathf.Lerp(0.7f, 1.3f, u);
+                var hue = v < 0.5f ? Color.LerpUnclamped(yellow, Color.white, v * 2) : Color.LerpUnclamped(Color.white, blue, v * 2 - 1);
+                pixels[y * size + x] = new Color(hue.r * light, hue.g * light, hue.b * light, 1);
+            }
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         // [propozycja Claude] Siła kołysania (część wysokości rośliny w lekkim wietrze ok. 1/3 tego, w powiewie ok. 1,7 raza).
         const float TreeSway = 0.018f, LeafFlutter = 0.05f, DeadSway = 0.004f;
         const float BushSway = 0.04f, BushFlutter = 0.025f;
         internal const float ReedSway = 0.09f, SedgeSway = 0.08f, FernSway = 0.05f, StemFlutter = 0.03f;
+
+        // [propozycja Claude] Siła odcienia każdego drzewa w koronach (OsadaTreeTone w VegetationWind.hlsl); 0 = wyłączony.
+        const float CrownTint = 1f;
 
         // Skala drzewa z niższą wysokością (przysadziste drzewo w górach), szerokość bez zmian.
         static Vector3 Squat(Vector3 scale, float squat) => new Vector3(scale.x, scale.y * squat, scale.z);
@@ -130,19 +174,19 @@ namespace Osada.View
             var branched = new Layer(branchedLods, new[] { deadWood, wetWood }, TreeLods);
             var logs = new Layer(logLods, new[] { deadWood, wetWood }, LogLods);
             var stumps = new Layer(stumpLods, new[] { deadWood, wetWood }, LogLods);
-            var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway);
-            var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
+            var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway, toned: true);
+            var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
             // [decyzja gracza] Drzewa na śniegu (wysoko w górach) są lekko przyprószone: korona wyraźnie jaśniejsza, biaława.
-            var snowyConifers = new Layer(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter) }, TreeLods);
-            var snowyDeciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter) }, TreeLods);
-            var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
-            var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
-            var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
-            var solitary = new Layer(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
+            var snowyConifers = new Layer(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var snowyDeciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var solitary = new Layer(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
             var birches = new Layer(birchLods, new[]
             {
-                NewMaterial("BirchBark", BirchBarkColor, brightness, TreeSway), NewMaterial("BirchLeaf", BirchLeafColor, brightness, TreeSway, LeafFlutter),
-                NewMaterial("BirchMark", BirchMarkColor, brightness, TreeSway)
+                NewMaterial("BirchBark", BirchBarkColor, brightness, TreeSway, toned: true), NewMaterial("BirchLeaf", BirchLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint),
+                NewMaterial("BirchMark", BirchMarkColor, brightness, TreeSway, toned: true)
             }, TreeLods);
 
             var random = new System.Random(seed);
@@ -526,14 +570,20 @@ namespace Osada.View
         sealed class MeshBuilder
         {
             readonly List<Vector3> vertices = new List<Vector3>();
+            readonly List<Vector2> uvs = new List<Vector2>();
             readonly List<int>[] submeshes = { new List<int>(), new List<int>(), new List<int>() };
 
-            public void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c)
+            // Odcień kolejnych wierzchołków, zapisany w UV (paleta: BuildTonePalette). x: jasność, y: barwa; 0 = bez zmian.
+            public Vector2 Tone;
+
+            public void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c) => Triangle(submesh, a, b, c, Tone, Tone, Tone);
+
+            void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc)
             {
                 var t = submeshes[submesh];
-                t.Add(vertices.Count); vertices.Add(a);
-                t.Add(vertices.Count); vertices.Add(b);
-                t.Add(vertices.Count); vertices.Add(c);
+                t.Add(vertices.Count); vertices.Add(a); uvs.Add(ta);
+                t.Add(vertices.Count); vertices.Add(b); uvs.Add(tb);
+                t.Add(vertices.Count); vertices.Add(c); uvs.Add(tc);
             }
 
             // Stożek (albo ścięty stożek, gdy topRadius > 0) o osi pionowej.
@@ -631,6 +681,7 @@ namespace Osada.View
             {
                 var mesh = new Mesh { name = name };
                 mesh.SetVertices(vertices);
+                mesh.SetUVs(0, uvs);
                 mesh.subMeshCount = submeshes.Length;
                 for (int k = 0; k < submeshes.Length; k++)
                     mesh.SetTriangles(submeshes[k], k);

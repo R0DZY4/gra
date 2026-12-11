@@ -28,4 +28,38 @@ float3 OsadaSwayObject(float3 positionOS)
     UNITY_SETUP_INSTANCE_ID(input); \
     input.field.xyz = OsadaSwayObject(input.field.xyz)
 
+// Odcień całego drzewa (decyzja gracza z 2026-12-11): przesunięcie UV w palecie koloru (VegetationView.BuildTonePalette).
+// x: jasność (ujemne ciemniej), y: barwa (ujemne żółciej, dodatnie bardziej sino). Tylko gdy _TintVariation > 0 (korony).
+float _TintVariation;
+
+float OsadaToneHash(float2 p)
+{
+    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
+}
+
+// Szum wartości: łagodne płaty, -1..1.
+float OsadaToneNoise(float2 p)
+{
+    float2 i = floor(p), f = frac(p);
+    float2 u = f * f * (3 - 2 * f);
+    float a = OsadaToneHash(i), b = OsadaToneHash(i + float2(1, 0));
+    float c = OsadaToneHash(i + float2(0, 1)), d = OsadaToneHash(i + float2(1, 1));
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y) * 2 - 1;
+}
+
+// [propozycja Claude] Rozrzut: każde drzewo osobno (jasność ±0,10, barwa ±0,12) i płaty o okresie ok. 60–75 m
+// (jasność ±0,08, barwa ±0,15), żeby las z góry był cętkowany kępami.
+float2 OsadaTreeTone(float3 rootWS)
+{
+    float2 p = rootWS.xz;
+    float2 own = float2(OsadaToneHash(p * 0.731 + 3.1), OsadaToneHash(p * 0.457 + 9.7)) * 2 - 1;
+    float2 patch = float2(OsadaToneNoise(p / 60 + 11.3), OsadaToneNoise(p / 75 + 47.9));
+    return own * float2(0.10, 0.12) + patch * float2(0.08, 0.15);
+}
+
+// Wołane po OSADA_SWAY (numer kopii już ustawiony): dodaje odcień drzewa do UV.
+#define OSADA_TONE(input) \
+    if (_TintVariation > 0) \
+        input.texcoord += OsadaTreeTone(float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23)) * _TintVariation
+
 #endif

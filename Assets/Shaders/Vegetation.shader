@@ -8,6 +8,8 @@ Shader "Osada/Vegetation"
     {
         _Sway("Wind sway", Float) = 0
         _Flutter("Leaf flutter (m)", Float) = 0
+        // Odcień każdego drzewa (VegetationWind.hlsl): 0 = wyłączony.
+        _TintVariation("Tint variation", Float) = 0
         // Specular vs Metallic workflow
         _WorkflowMode("WorkflowMode", Float) = 1.0
 
@@ -183,7 +185,7 @@ Shader "Osada/Vegetation"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             #include "VegetationWind.hlsl"
-            Varyings OsadaLitPassVertex(Attributes input) { OSADA_SWAY(input, positionOS); return LitPassVertex(input); }
+            Varyings OsadaLitPassVertex(Attributes input) { OSADA_SWAY(input, positionOS); OSADA_TONE(input); return LitPassVertex(input); }
             ENDHLSL
         }
 
@@ -325,7 +327,7 @@ Shader "Osada/Vegetation"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitGBufferPass.hlsl"
             #include "VegetationWind.hlsl"
-            Varyings OsadaLitGBufferPassVertex(Attributes input) { OSADA_SWAY(input, positionOS); return LitGBufferPassVertex(input); }
+            Varyings OsadaLitGBufferPassVertex(Attributes input) { OSADA_SWAY(input, positionOS); OSADA_TONE(input); return LitGBufferPassVertex(input); }
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
             ENDHLSL
         }
