@@ -1466,3 +1466,10 @@ Gracz: rośliny mają się kołysać na wietrze (mocniej na halach), przez łąk
 Sprawdzone w grze (mapa 475646): drzewa się kołyszą (porównanie dwóch zrzutów), widać kaczki, czaple, bociana, skowronki, jaskółki, stadko w lesie, dzięcioła, orła, kruka i klucz gęsi (V widać też z ziemi), kaczki zrywały się przed kamerą. Fala na łące była widoczna przy próbnie zagęszczonych powiewach. Nie sprawdzone: łabędzie i zimorodek (na tym kawałku mapy się nie trafiły), liczba klatek na sekundę.
 
 Co można zmienić: siłę kołysania (stałe w `VegetationView.cs`), częstość i siłę powiewów (`OsadaGust` w `Wind.hlsl`), liczby ptaków, zasięgi i odległości ucieczki (`BuildSpecies` w `BirdView.cs`).
+
+## 2026-12-11 — Ptaki nie uciekają przed kamerą, jest ich więcej
+
+- Gracz: usunąć odlatywanie ptaków, gdy kamera podleci blisko, i trochę zwiększyć, jak często się pojawiają.
+- `BirdView.cs`: usunięte sprawdzanie odległości od kamery (pole `Flee`). Ptaki dalej same od czasu do czasu odlatują.
+- Więcej ptaków: skowronki i jaskółki 6 -> 8, kaczki 6 -> 9, czaple 3 -> 4, bociany 1 -> 2; do 3 stadek w lesie naraz (było 2) i częściej (co 3,5–8 s zamiast 5–12 s); dzięcioł, zimorodek i klucze też częściej.
+- Sprawdzone w Unity: kamera 2 m od kaczki przez 5 s, kaczka dalej spokojnie pływa; po 15 s wokół bagna było 10 kaczek, 8 jaskółek, 8 skowronków, 2 bociany i stadko w lesie.

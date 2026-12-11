@@ -11,8 +11,7 @@
 // - bagna: czaple i bociany stoją na płyciźnie, czasem robią parę kroków albo odlatują.
 //
 // Zasady (decyzje gracza):
-// - A. Ptaki reagują na kamerę: gdy podlecisz blisko do kaczek, łabędzi, czapli, bociana albo skowronka,
-//   zrywają się i odlatują.
+// - A (zmienione 2026-12-11): ptaki nie reagują na kamerę. Same od czasu do czasu zrywają się i odlatują.
 // - B. Ptaki widać tylko z bliska (pojawiają się wokół kamery, jak kwiaty i kamyki). Wyjątek: klucze i krążące
 //   ptaki drapieżne są zawsze, więc widać je też z daleka.
 // - C. Najwięcej ptaków rano i wieczorem, w południe mniej, w nocy (prawie) wcale.
@@ -53,7 +52,6 @@ namespace Osada.View
             public float FlapHz;       // machnięć na sekundę
             public float GlideShare;   // jaką część lotu szybuje (0..1)
             public float Radius;       // m: do tej odległości od kamery ptaki się pojawiają i są widoczne (B)
-            public float Flee;         // m: kamera bliżej, to ptak się zrywa (A); 0 = nie reaguje
             public int Count;          // ile ptaków tego gatunku chcemy wokół kamery w najlepszej porze
             public Habitat Habitat;
             public float RestFloor;    // ptaki na wodzie i płyciźnie są też w nocy (śpią), w tej części
@@ -304,7 +302,7 @@ namespace Osada.View
             vTimer -= dt * Mathf.Max(activity, 0.3f);
             if (vTimer > 0f)
                 return;
-            vTimer = Range(120f, 300f);
+            vTimer = Range(90f, 220f);
             var kind = Chance(0.6f) ? Kind.Goose : Kind.Crane;
             var s = species[kind];
             // Start za jedną krawędzią mapy, cel za przeciwną.
@@ -444,18 +442,18 @@ namespace Osada.View
 
             if (finchTimer <= 0f)
             {
-                finchTimer = Range(5f, 12f);
+                finchTimer = Range(3.5f, 8f);
                 int alive = 0;
                 foreach (var f in flocks)
                     if (!f.V)
                         alive++;
                 var s = species[Kind.Finch];
-                if (alive < 2 && PickForest(s.Radius, out var from) && PickForestNear(from, 60f, 160f, out var to))
+                if (alive < 3 && PickForest(s.Radius, out var from) && PickForestNear(from, 60f, 160f, out var to))
                     StartForestFlock(s, from, to);
             }
             if (woodpeckerTimer <= 0f)
             {
-                woodpeckerTimer = Range(15f, 35f);
+                woodpeckerTimer = Range(10f, 25f);
                 var s = species[Kind.Woodpecker];
                 if (Alive(s) == 0 && PickForest(s.Radius, out var from) && PickForestNear(from, 35f, 100f, out var to))
                 {
@@ -465,7 +463,7 @@ namespace Osada.View
             }
             if (kingfisherTimer <= 0f)
             {
-                kingfisherTimer = Range(12f, 30f);
+                kingfisherTimer = Range(8f, 20f);
                 var s = species[Kind.Kingfisher];
                 if (Alive(s) == 0)
                     StartKingfisher(s);
@@ -595,7 +593,7 @@ namespace Osada.View
             float prevYaw = b.Yaw;
             switch (b.Mode)
             {
-                case Mode.Rest: StepRest(b, dt, distEye); break;
+                case Mode.Rest: StepRest(b, dt); break;
                 case Mode.Zigzag: StepZigzag(b, dt); break;
                 case Mode.Flee:
                     b.Vel = Vector3.MoveTowards(b.Vel, (b.Target - b.Pos).normalized * s.Speed, s.Speed * 0.6f * dt);
@@ -643,15 +641,9 @@ namespace Osada.View
             }
         }
 
-        void StepRest(Bird b, float dt, float distEye)
+        void StepRest(Bird b, float dt)
         {
             var s = b.S;
-            // A: kamera za blisko, ptak się zrywa i odlatuje od niej.
-            if (s.Flee > 0 && distEye < s.Flee)
-            {
-                TakeOff(b, b.Pos - eye);
-                return;
-            }
             bool swimmer = s.Kind == Kind.Duck || s.Kind == Kind.Swan;
             if (swimmer)
             {
@@ -961,11 +953,11 @@ namespace Osada.View
             Add(Kind.Lark, template, Small(new Shape { BodyLen = 0.17f, BodyW = 0.05f, BodyH = 0.05f, Neck = 0.01f, Head = 0.035f, Beak = 0.015f,
                     Span = 0.33f, Chord = 0.07f, Tail = 0.07f, TailW = 0.05f, Legs = 0.03f }),
                 new[] { c(0.55f, 0.45f, 0.32f), c(0.42f, 0.33f, 0.23f), c(0.5f, 0.4f, 0.28f), c(0.45f, 0.38f, 0.3f) },
-                speed: 9f, flapHz: 11f, glide: 0f, radius: 130f, flee: 16f, count: 6, habitat: Habitat.Meadow);
+                speed: 9f, flapHz: 11f, glide: 0f, radius: 130f, count: 8, habitat: Habitat.Meadow);
             Add(Kind.Swallow, template, Small(new Shape { BodyLen = 0.15f, BodyW = 0.045f, BodyH = 0.045f, Neck = 0.01f, Head = 0.032f, Beak = 0.008f,
                     Span = 0.34f, Chord = 0.055f, Tail = 0.09f, TailW = 0.06f, ForkTail = true }),
                 new[] { c(0.08f, 0.1f, 0.26f), c(0.06f, 0.07f, 0.18f), c(0.6f, 0.22f, 0.12f), c(0.05f, 0.05f, 0.05f) },
-                speed: 13f, flapHz: 8f, glide: 0f, radius: 140f, flee: 0f, count: 6, habitat: Habitat.Meadow);
+                speed: 13f, flapHz: 8f, glide: 0f, radius: 140f, count: 8, habitat: Habitat.Meadow);
             Add(Kind.Finch, template, Small(new Shape { BodyLen = 0.14f, BodyW = 0.05f, BodyH = 0.05f, Neck = 0.01f, Head = 0.035f, Beak = 0.012f,
                     Span = 0.25f, Chord = 0.06f, Tail = 0.06f, TailW = 0.045f }),
                 new[] { c(0.55f, 0.4f, 0.32f), c(0.3f, 0.3f, 0.26f), c(0.4f, 0.45f, 0.5f), c(0.5f, 0.45f, 0.4f) },
@@ -977,11 +969,11 @@ namespace Osada.View
             Add(Kind.Duck, template, new Shape { BodyLen = 0.5f, BodyW = 0.21f, BodyH = 0.16f, Neck = 0.13f, Head = 0.08f, Beak = 0.06f,
                     Span = 0.9f, Chord = 0.17f, Tail = 0.07f, TailW = 0.12f, Swims = true },
                 new[] { c(0.52f, 0.47f, 0.4f), c(0.38f, 0.33f, 0.28f), c(0.08f, 0.32f, 0.16f), c(0.85f, 0.75f, 0.2f) },
-                speed: 14f, flapHz: 6f, glide: 0.05f, radius: 220f, flee: 32f, count: 6, habitat: Habitat.CalmWater, restFloor: 0.35f);
+                speed: 14f, flapHz: 6f, glide: 0.05f, radius: 220f, count: 9, habitat: Habitat.CalmWater, restFloor: 0.35f);
             Add(Kind.Swan, template, new Shape { BodyLen = 1.0f, BodyW = 0.38f, BodyH = 0.3f, Neck = 0.75f, Head = 0.13f, Beak = 0.1f,
                     Span = 2.2f, Chord = 0.4f, Tail = 0.12f, TailW = 0.2f, LongNeckUp = true, Swims = true },
                 new[] { c(0.93f, 0.93f, 0.9f), c(0.88f, 0.88f, 0.86f), c(0.93f, 0.93f, 0.9f), c(0.9f, 0.45f, 0.12f) },
-                speed: 15f, flapHz: 3f, glide: 0.1f, radius: 260f, flee: 42f, count: 2, habitat: Habitat.BigWater, restFloor: 0.5f);
+                speed: 15f, flapHz: 3f, glide: 0.1f, radius: 260f, count: 2, habitat: Habitat.BigWater, restFloor: 0.5f);
             Add(Kind.Kingfisher, template, Small(new Shape { BodyLen = 0.14f, BodyW = 0.05f, BodyH = 0.05f, Neck = 0.01f, Head = 0.045f, Beak = 0.05f,
                     Span = 0.25f, Chord = 0.06f, Tail = 0.035f, TailW = 0.04f }),
                 new[] { c(0.85f, 0.45f, 0.15f), c(0.05f, 0.38f, 0.65f), c(0.1f, 0.48f, 0.8f), c(0.05f, 0.05f, 0.05f) },
@@ -989,11 +981,11 @@ namespace Osada.View
             Add(Kind.Heron, template, new Shape { BodyLen = 0.5f, BodyW = 0.15f, BodyH = 0.17f, Neck = 0.5f, Head = 0.08f, Beak = 0.13f,
                     Span = 1.8f, Chord = 0.36f, Tail = 0.12f, TailW = 0.14f, Legs = 0.5f, LegTrail = 0.45f, LongNeckUp = true, NeckTuckedInFlight = true },
                 new[] { c(0.6f, 0.62f, 0.66f), c(0.36f, 0.37f, 0.42f), c(0.9f, 0.9f, 0.88f), c(0.85f, 0.72f, 0.3f) },
-                speed: 8f, flapHz: 2.3f, glide: 0.25f, radius: 240f, flee: 55f, count: 3, habitat: Habitat.Shallow, restFloor: 0.4f);
+                speed: 8f, flapHz: 2.3f, glide: 0.25f, radius: 240f, count: 4, habitat: Habitat.Shallow, restFloor: 0.4f);
             Add(Kind.Stork, template, new Shape { BodyLen = 0.6f, BodyW = 0.2f, BodyH = 0.2f, Neck = 0.32f, Head = 0.08f, Beak = 0.18f,
                     Span = 2.0f, Chord = 0.38f, Tail = 0.13f, TailW = 0.16f, Legs = 0.55f, LegTrail = 0.5f, LongNeckUp = true },
                 new[] { c(0.93f, 0.92f, 0.88f), c(0.07f, 0.07f, 0.08f), c(0.93f, 0.92f, 0.88f), c(0.82f, 0.22f, 0.1f) },
-                speed: 9f, flapHz: 2.2f, glide: 0.45f, radius: 240f, flee: 45f, count: 1, habitat: Habitat.Shallow, restFloor: 0.2f);
+                speed: 9f, flapHz: 2.2f, glide: 0.45f, radius: 240f, count: 2, habitat: Habitat.Shallow, restFloor: 0.2f);
         }
 
         static Shape Small(Shape s)
@@ -1005,11 +997,11 @@ namespace Osada.View
         }
 
         void Add(Kind kind, Material template, Shape shape, Color[] colors, float speed, float flapHz, float glide,
-                 float radius = 0f, float flee = 0f, int count = 0, Habitat habitat = Habitat.None, float restFloor = 0f)
+                 float radius = 0f, int count = 0, Habitat habitat = Habitat.None, float restFloor = 0f)
         {
             var s = new Species
             {
-                Kind = kind, Speed = speed, FlapHz = flapHz, GlideShare = glide, Radius = radius, Flee = flee,
+                Kind = kind, Speed = speed, FlapHz = flapHz, GlideShare = glide, Radius = radius,
                 Count = count, Habitat = habitat, RestFloor = restFloor, Poses = new Mesh[PoseCount],
                 Parts = new RenderParams[colors.Length]
             };
