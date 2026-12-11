@@ -8,7 +8,9 @@
 //   się zbliża (do ok. 15 m pełna głośność, cichnie do ok. 400 m). Szersza rzeka szumi głośniej.
 // - Wodospad: źródło przy każdym wodospadzie, słychać go z dalej (do ok. 700 m); im wyższy próg, tym głośniej.
 // - Wiatr: słychać go wysoko w górach (na halach, skałach i śniegu) i gdy kamera jest wysoko nad ziemią.
-// - Ptaki w lesie: za dnia, gdy wokół kamery jest las; najwięcej rano i wieczorem (jak ptaki w BirdView).
+// - Ptaki w lesie: za dnia, najwięcej rano i wieczorem (jak ptaki w BirdView). Słychać je tylko z bliska
+//   (decyzja gracza z 2026-12-11): śpiewają z najbliższego kamerze miejsca lasu, pełną głośnością do ok. 15 m
+//   od koron, cichną do zera ok. 110 m od nich.
 // - Żaby: nad mokradłami i stawami, najgłośniej wieczorem i w nocy.
 // - Nocą: świerszcze na łąkach i od czasu do czasu sowa w lesie (z boku, w innym miejscu za każdym razem).
 //
@@ -26,6 +28,7 @@ namespace Osada.View
         const float RiverVolume = 0.55f, WaterfallVolume = 0.9f, WindVolume = 0.45f;
         const float ForestBirdVolume = 0.4f, FrogVolume = 0.4f, CricketVolume = 0.22f, OwlVolume = 0.6f;
         const float SampleRadius = 90f;   // m wokół kamery, z których liczymy, ile jest lasu, wody i łąki
+        const float BirdHearFull = 15f, BirdHearMax = 110f;   // m: ptaki w lesie pełną głośnością i granica słyszenia
 
         static AudioClip riverClip, waterfallClip, windClip, birdsClip, frogsClip, cricketsClip, owlClip;
 
@@ -37,7 +40,7 @@ namespace Osada.View
         readonly float haleStart;
         float sampleTimer, owlTimer = 20f;
         float forestShare, wetShare, meadowShare, mountainShare, riverWidth = 10f;
-        Vector3 riverPoint;
+        Vector3 riverPoint, forestPoint = new Vector3(0, -10000f, 0);
 
         public AmbientSound(MapData map, Transform parent)
         {
@@ -48,7 +51,11 @@ namespace Osada.View
 
             river = NewSource("River", riverClip, true, 15f, 400f);
             wind = NewSource("Wind", windClip, false);
-            birds = NewSource("Forest birds", birdsClip, false);
+            // Ptaki w lesie (decyzja gracza z 2026-12-11): słychać je dopiero, gdy kamera jest blisko lasu, w którym
+            // śpiewają. Dźwięk stoi w najbliższym kamerze miejscu lasu, na wysokości koron, i cichnie do zera
+            // ok. 110 m od niego.
+            birds = NewSource("Forest birds", birdsClip, true, BirdHearFull, BirdHearMax);
+            birds.rolloffMode = AudioRolloffMode.Linear;
             frogs = NewSource("Frogs", frogsClip, false);
             crickets = NewSource("Crickets", cricketsClip, false);
             owl = NewSource("Owl", owlClip, true, 30f, 600f, loop: false);
@@ -114,6 +121,9 @@ namespace Osada.View
                 FindRiverPoint(eye);
             }
             river.transform.position = riverPoint;
+            // Płynnie, żeby dźwięk nie skakał z miejsca na miejsce; z daleka od razu.
+            var bp = birds.transform.position;
+            birds.transform.position = (bp - forestPoint).sqrMagnitude > 200f * 200f ? forestPoint : Vector3.MoveTowards(bp, forestPoint, dt * 40f);
 
             float dayBirds = BirdActivity(hour);
             float night = NightFactor(hour);
@@ -126,7 +136,7 @@ namespace Osada.View
 
             Fade(river, RiverVolume * Mathf.Clamp01(0.4f + riverWidth / 25f), dt);
             Fade(wind, windTarget, dt);
-            Fade(birds, ForestBirdVolume * forestShare * dayBirds * near, dt);
+            Fade(birds, ForestBirdVolume * Mathf.Clamp01(0.4f + forestShare) * dayBirds, dt);
             Fade(frogs, FrogVolume * wetShare * Mathf.Lerp(0.25f, 1f, dusk) * near, dt);
             Fade(crickets, CricketVolume * meadowShare * night * near, dt);
 
@@ -200,6 +210,27 @@ namespace Osada.View
             wetShare = Mathf.Clamp01(wet / (float)total * 2.5f);
             meadowShare = Mathf.Clamp01(meadow / (float)total * 1.4f);
             mountainShare = mountain / (float)total;
+
+            // Najbliższe kamerze miejsce lasu (co 10 m, do ok. 100 m), na wysokości koron: stąd śpiewają ptaki.
+            float best = float.MaxValue;
+            var found = new Vector3(0, -10000f, 0);
+            for (int gz = -10; gz <= 10; gz++)
+            for (int gx = -10; gx <= 10; gx++)
+            {
+                float x = eye.x + gx * 10f, z = eye.z + gz * 10f;
+                if (x < 0 || z < 0 || x >= MapData.SizeMeters || z >= MapData.SizeMeters)
+                    continue;
+                if (map.Forest[MapData.Index((int)x, (int)z)] < 1)
+                    continue;
+                var p = new Vector3(x, map.HeightAt(x, z) + 12f, z);
+                float d = (p - eye).sqrMagnitude;
+                if (d < best)
+                {
+                    best = d;
+                    found = p;
+                }
+            }
+            forestPoint = found;
         }
 
         // Najbliższy kamerze punkt na którejś rzece (na lustrze wody).

@@ -1480,3 +1480,9 @@ Co można zmienić: siłę kołysania (stałe w `VegetationView.cs`), częstoś�
 - Mgła: zamiast liniowej od 2,5 km (której na mapie 2 km prawie nie było widać) jest mgła rosnąca z kwadratem odległości (gęstość 0,0005: 22% na 1 km, 63% na 2 km). Za dnia jej barwa jest jaśniejsza i bardziej niebieska niż horyzont (`SkyView`). Sprawdzone na zrzutach: dalekie wzgórza bladoniebieskie, bliska łąka bez zmian; próbowane też 0,00021 i 0,00028 — za słabo.
 - Nowy `AmbientSound.cs`: dźwięki składane w kodzie (nie ma nagrań w projekcie), pętle bez trzasku. Rzeka: źródło 3D przesuwa się do najbliższego punktu rzeki. Wodospady: źródło 3D przy każdym. Wiatr, ptaki, żaby, świerszcze: głośność z tego, co jest wokół kamery (siatka 9×9 na ok. 90 m) i z pory dnia. Sowa: pojedyncze pohukiwania nocą w lesie.
 - Sprawdzone w Unity (bez słuchania, tylko głośności): las o 7:00 ptaki 0,38, o 13:00 0,18, nocą 0 i sowa się odzywa; bagno o 20:00 żaby 0,40, w południe 0,10; łąka nocą świerszcze; 500 m nad ziemią tylko wiatr; wodospad na mapie 3 gra. Brzmienia nie były słuchane — do oceny przez gracza.
+
+## 2026-12-11 — Ptaki w lesie słychać tylko z bliska
+
+- Gracz: ptaki ma być słychać dopiero, gdy kamera jest blisko nich.
+- `AmbientSound.cs`: śpiew ptaków nie jest już tłem słyszanym wszędzie, gdzie wokół jest las. To źródło 3D w najbliższym kamerze miejscu lasu (szukane co 10 m do ok. 100 m), na wysokości koron, przesuwane płynnie. Głośność spada liniowo: pełna do 15 m, zero od 110 m.
+- Sprawdzone w Unity (głośności): kamera 20 m nad lasem ~0,38, 60 m ~0,25, 150 m i wyżej cisza.
