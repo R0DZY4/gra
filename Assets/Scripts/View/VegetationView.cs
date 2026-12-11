@@ -4,7 +4,8 @@
 //   - liściaste (dąb, buk, olcha): wyższy pień, konary i korona z wielu nieregularnych brył, jaśniejsza zieleń,
 //   - (decyzja gracza 2026-12-11) każdy gatunek drzewa ma 3 wersje kształtu, a korony nie są jednolite:
 //     bryły mają różne odcienie, wierzch jest jaśniejszy, a każde drzewo ma trochę inny odcień (VegetationWind.hlsl),
-//   - krzaki: dwa rodzaje (jaśniejsze liściaste i ciemniejsze, jak jałowiec), kilka brył przy ziemi.
+//   - krzaki (decyzja gracza 2026-12-11: więcej rodzajów i rozmiarów): leszczyna, głóg i dzika róża z kwiatami,
+//     jałowiec, kosodrzewina i krzewinki na halach, podrost (młode świerki i buki) w lesie; każdy w 3 wersjach.
 //   - uschnięte drzewa (decyzja gracza): nagie, złamane pnie, martwe drzewa z gołymi gałęziami,
 //     przewrócone kłody (w wodzie leżą tuż pod lustrem) i pniaki; wyblakłe, szare drewno.
 // Gdzie rośnie jaki rodzaj drzewa, decyduje symulacja (TreeData.Kind). Krzaki to na razie tylko ozdoba widoku.
@@ -39,7 +40,15 @@ namespace Osada.View
         static readonly Color BirchLeafColor = new Color32(124, 150, 66, 255);  // jasna, żółtawa zieleń
         static readonly Color SolitaryColor = new Color32(84, 114, 50, 255);  // samotne drzewo na łące: pełne słońce, jaśniejsze
         static readonly Color BushColor = new Color32(96, 126, 58, 255);
-        static readonly Color JuniperColor = new Color32(66, 96, 62, 255);
+        static readonly Color JuniperColor = new Color32(86, 118, 90, 255);   // jałowiec: sinawa zieleń
+        // [propozycja Claude] Nowe krzaki (decyzja gracza 2026-12-11: więcej rodzajów).
+        static readonly Color HawthornColor = new Color32(80, 106, 52, 255);   // głóg, tarnina: ciemniejsza, oliwkowa zieleń
+        static readonly Color HawthornFlower = new Color32(236, 234, 224, 255); // białe kwiaty
+        static readonly Color RoseColor = new Color32(90, 116, 58, 255);       // dzika róża
+        static readonly Color RoseFlower = new Color32(228, 162, 180, 255);    // różowe kwiaty
+        static readonly Color DwarfPineColor = new Color32(56, 88, 54, 255);   // kosodrzewina: ciemne igły
+        static readonly Color HeathShrubColor = new Color32(108, 128, 62, 255); // krzewinki (borówki) na hali
+        static readonly Color SaplingLeafColor = new Color32(92, 128, 54, 255); // młody buk: jasna zieleń
         static readonly Color StoneColor = new Color32(138, 134, 124, 255);   // kamień na łące: jasnoszary
         static readonly Color MossyColor = new Color32(98, 104, 84, 255);     // głaz w lesie: szary z mchem
         static readonly Color OutcropColor = new Color32(128, 122, 112, 255); // skałka: ciepła szarość
@@ -72,7 +81,8 @@ namespace Osada.View
         readonly Material template;
         readonly List<Object> owned;
         readonly Mesh[][] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods; // [wersja][poziom]
-        readonly Mesh[] bushLods, rockLods, outcropLods;
+        readonly Mesh[][] leafyBushLods, hawthornLods, roseLods, juniperLods, dwarfPineLods, heathLods, spruceSaplingLods, beechSaplingLods;
+        readonly Mesh[] rockLods, outcropLods;
         readonly Mesh[] snagLods, branchedLods, logLods, stumpLods;
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
@@ -87,7 +97,14 @@ namespace Osada.View
             alderLods = TreeMeshes(BuildAlder);
             solitaryLods = TreeMeshes(BuildSolitary);
             birchLods = TreeMeshes(BuildBirch);
-            bushLods = new[] { Own(BuildBush(0)), Own(BuildBush(1)) };
+            leafyBushLods = TreeMeshes(BuildLeafyBush, 2);
+            hawthornLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0, 2100), 2);
+            roseLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0.3f, 2200), 2);
+            juniperLods = TreeMeshes(BuildJuniper, 2);
+            dwarfPineLods = TreeMeshes(BuildDwarfPine, 2);
+            heathLods = TreeMeshes(BuildHeathShrub, 2);
+            spruceSaplingLods = TreeMeshes(BuildSpruceSapling, 2);
+            beechSaplingLods = TreeMeshes(BuildBeechSapling, 2);
             rockLods = new[] { Own(BuildRock(0)), Own(BuildRock(1)) };
             outcropLods = new[] { Own(BuildOutcrop(0)), Own(BuildOutcrop(1)), Own(BuildOutcrop(2)) };
             snagLods = new[] { Own(BuildSnag(0)), Own(BuildSnag(1)), Own(BuildSnag(2)) };
@@ -315,8 +332,21 @@ namespace Osada.View
         // pojedynczo w dolnych partiach gór. Nie rosną w wodzie, na stromych zboczach ani na szczytach.
         public void AddBushes(MapData map)
         {
-            var leafy = new Layer(bushLods, new[] { null, NewMaterial("Bush", BushColor, 1f, BushSway, BushFlutter) }, BushLods);
-            var juniper = new Layer(bushLods, new[] { null, NewMaterial("Juniper", JuniperColor, 1f, BushSway, BushFlutter) }, BushLods);
+            // [decyzja gracza 2026-12-11] Więcej rodzajów krzaków, każdy w 3 wersjach kształtu i z odcieniem każdego krzaka.
+            var wood = NewMaterial("BushWood", TrunkColor, 1f, BushSway, 0, toned: true);
+            Species Kind(Mesh[][] lods, string name, Color leaf, Color flower = default) => new Species(lods, new[]
+            {
+                wood, NewMaterial(name, leaf, 1f, BushSway, BushFlutter, true, CrownTint),
+                flower == default ? null : NewMaterial(name + "Flower", flower, 1f, BushSway, BushFlutter, true, 0.6f)
+            }, BushLods);
+            var leafy = Kind(leafyBushLods, "Bush", BushColor);
+            var hawthorn = Kind(hawthornLods, "Hawthorn", HawthornColor, HawthornFlower);
+            var rose = Kind(roseLods, "Rose", RoseColor, RoseFlower);
+            var juniper = Kind(juniperLods, "Juniper", JuniperColor);
+            var dwarfPine = Kind(dwarfPineLods, "DwarfPine", DwarfPineColor);
+            var heath = Kind(heathLods, "HeathShrub", HeathShrubColor);
+            var spruceSapling = Kind(spruceSaplingLods, "SpruceSapling", ConiferColor);
+            var beechSapling = Kind(beechSaplingLods, "BeechSapling", SaplingLeafColor);
             var random = new System.Random(map.Seed + 99);
             const float block = 3f;
             int n = MapData.Resolution;
@@ -336,22 +366,34 @@ namespace Osada.View
                 if (slope > 0.8f)
                     continue;
                 float probability;
-                bool dwarf = false;
+                var zone = BushZone.Meadow;
                 // [decyzja gracza] Krzewinki na hali (kępami) i krzaki na rumowisku w przełomach.
                 if (map.Ground[i] == GroundKind.AlpineMeadow && t != TerrainType.Peak)
                 {
-                    float heath = Noise.Fbm(x / 35f, z / 35f, 79, 3);
-                    probability = heath > 0.58f ? 0.3f : 0.012f;
-                    dwarf = true;
+                    float heathPatch = Noise.Fbm(x / 35f, z / 35f, 79, 3);
+                    probability = heathPatch > 0.58f ? 0.3f : 0.012f;
+                    zone = BushZone.Alpine;
                 }
                 else if (map.Ground[i] == GroundKind.Scree && map.GorgeAt(x, z) > 0.05f)
+                {
                     probability = 0.14f;
+                    zone = BushZone.Scree;
+                }
                 else if (t == TerrainType.Mountain)
+                {
                     probability = map.Heights[i] < 70f ? 0.03f : 0f;
+                    zone = BushZone.Mountain;
+                }
                 else if (map.Forest[i] == 1)
+                {
                     probability = 0.4f;                  // skraj lasu
+                    zone = BushZone.Edge;
+                }
                 else if (map.Forest[i] == 2)
+                {
                     probability = 0.1f;                  // podszycie
+                    zone = BushZone.Undergrowth;
+                }
                 else
                 {
                     // Kępy krzaków na łąkach i przy skraju lasu.
@@ -360,16 +402,76 @@ namespace Osada.View
                 }
                 if (chance > probability)
                     continue;
+                // Rodzaj i wielkość z położenia krzaka (Hash01), więc los widoku i miejsca krzaków się nie zmieniają.
                 // Jałowce częściej wyżej i na zboczach, liściaste krzaki w dolinach.
                 bool dark = Noise.Fbm(x / 150f, z / 150f, 78, 2) + map.Heights[i] / 120f > 0.85f;
+                float roll = Hash01(x, z, 11), grow = Hash01(x, z, 12);
+                // [propozycja Claude] Co kilkanasty krzak (poza halą i podrostem) jest duży, stary.
+                float big = grow < 0.07f ? 1.6f : 1f;
+                Species kind;
+                Vector3 scale;
+                if (zone == BushZone.Alpine)
+                {
+                    // Kosodrzewina płatami, między nimi krzewinki.
+                    bool pine = Noise.Fbm(x / 20f, z / 20f, 80, 2) > 0.52f;
+                    kind = pine ? dwarfPine : heath;
+                    scale = pine ? new Vector3(2.4f, 1.6f, 2.4f) * size : new Vector3(1.6f, 1.3f, 1.6f) * size;
+                }
+                else if (zone == BushZone.Undergrowth && roll < 0.55f)
+                {
+                    // Podrost: młode drzewka 2–4 m, świerczki tam, gdzie las jest iglasty (wyżej), buczki niżej.
+                    bool spruce = dark || Noise.Fbm(x / 90f, z / 90f, 81, 2) > 0.55f;
+                    float h = 2.2f + grow * 2f;
+                    kind = spruce ? spruceSapling : beechSapling;
+                    scale = spruce ? new Vector3(h * 0.42f, h, h * 0.42f) : new Vector3(h * 0.55f, h, h * 0.55f);
+                }
+                else if (zone == BushZone.Mountain || dark)
+                {
+                    kind = juniper;
+                    scale = new Vector3(1.4f, 2.1f, 1.4f) * size * big;
+                }
+                else if (zone == BushZone.Edge || zone == BushZone.Meadow)
+                {
+                    // Na skraju lasu i w kępach na łąkach także kwitnące, ciernite krzaki.
+                    float flowering = zone == BushZone.Meadow ? 0.4f : 0.2f;
+                    if (roll < flowering * 0.6f)
+                    {
+                        kind = hawthorn;
+                        scale = new Vector3(2.7f, 1.7f, 2.7f) * size * big;
+                    }
+                    else if (roll < flowering)
+                    {
+                        kind = rose;
+                        scale = new Vector3(2.2f, 1.3f, 2.2f) * size * big;
+                    }
+                    else
+                    {
+                        kind = leafy;
+                        scale = new Vector3(2.2f, 1.6f, 2.2f) * size * big * (zone == BushZone.Edge ? 1.1f : 1f);
+                    }
+                }
+                else
+                {
+                    kind = leafy;
+                    scale = new Vector3(2.2f, 1.6f, 2.2f) * size * (zone == BushZone.Undergrowth ? 0.8f : big);
+                }
                 var position = new Vector3(x, map.HeightAt(x, z) - 0.15f, z);
-                var scale = dwarf ? new Vector3(1.7f, 0.65f, 1.7f) * size : new Vector3(2.2f, 1.6f, 2.2f) * size;
-                if (dwarf)
-                    dark = Noise.Fbm(x / 20f, z / 20f, 80, 2) > 0.45f;
-                (dark ? juniper : leafy).Add(position, Matrix4x4.TRS(position, Quaternion.Euler(0, angle, 0), scale), scale.y);
+                kind.Add(VariantAt(x, z), position, Matrix4x4.TRS(position, Quaternion.Euler(0, angle, 0), scale), Mathf.Max(scale.x, scale.y));
             }
-            Finish(leafy);
-            Finish(juniper);
+            foreach (var kind in new[] { leafy, hawthorn, rose, juniper, dwarfPine, heath, spruceSapling, beechSapling })
+                Finish(kind);
+        }
+
+        enum BushZone { Meadow, Edge, Undergrowth, Alpine, Scree, Mountain }
+
+        // Liczba 0..1 z położenia (i soli), bez ruszania losu widoku.
+        static float Hash01(float x, float z, uint salt)
+        {
+            uint h = unchecked((uint)Mathf.RoundToInt(x * 10) * 73856093u ^ (uint)Mathf.RoundToInt(z * 10) * 19349663u ^ salt * 83492791u);
+            h ^= h >> 13;
+            h = unchecked(h * 0x5bd1e995u);
+            h ^= h >> 15;
+            return (h & 0xFFFFFF) / (float)0x1000000;
         }
 
         // Kamienie, głazy i skałki z symulacji (Rocks.cs). Częściowo wkopane w ziemię,
@@ -742,11 +844,15 @@ namespace Osada.View
         const float InnerShade = 0.06f;       // bryły w dole korony ciemniejsze, jak w cieniu liści
 
         // Bryły drzewa: [wersja][poziom szczegółów].
-        Mesh[][] TreeMeshes(System.Func<int, int, Mesh> build)
+        Mesh[][] TreeMeshes(System.Func<int, int, Mesh> build, int lods = 3)
         {
             var meshes = new Mesh[TreeVariants][];
             for (int v = 0; v < TreeVariants; v++)
-                meshes[v] = new[] { Own(build(0, v)), Own(build(1, v)), Own(build(2, v)) };
+            {
+                meshes[v] = new Mesh[lods];
+                for (int l = 0; l < lods; l++)
+                    meshes[v][l] = Own(build(l, v));
+            }
             return meshes;
         }
 
@@ -1105,16 +1211,147 @@ namespace Osada.View
             return b.Build("Outcrop" + lod);
         }
 
-        // Krzak: kilka niskich brył przy ziemi.
-        static Mesh BuildBush(int lod)
+        // --- Krzaki (decyzja gracza 2026-12-11: lepsze modele, więcej rodzajów i rozmiarów).
+        // Część 0: drewno (gałęzie, pień podrostu), część 1: liście albo igły, część 2: kwiaty.
+        // Każdy rodzaj ma 3 wersje kształtu i dwa poziomy szczegółów (z bliska i dalej).
+
+        // Liściasty krzak (leszczyna, kalina): kopuła z kilku brył przy ziemi.
+        static Mesh BuildLeafyBush(int lod, int variant)
         {
             var b = new MeshBuilder();
-            bool fine = lod == 0;
-            b.Blob(1, new Vector3(0, 0.42f, 0), new Vector3(0.42f, 0.42f, 0.42f), 21, fine);
-            b.Blob(1, new Vector3(0.28f, 0.3f, 0.12f), new Vector3(0.3f, 0.3f, 0.3f), 22, fine);
-            if (fine)
-                b.Blob(1, new Vector3(-0.25f, 0.28f, -0.15f), new Vector3(0.28f, 0.28f, 0.28f), 23, false);
-            return b.Build("Bush" + lod);
+            var r = new System.Random(2000 + variant * 7919);
+            Crown(b, r, lod, 21 + variant * 50, new Vector3(0, 0.45f, 0), new Vector3(0.52f, 0.42f, 0.52f), 2, 5);
+            return b.Build("LeafyBush" + variant + "_" + lod);
+        }
+
+        // Kwitnący krzak (głóg, tarnina, dzika róża): szeroki i niski, a na wierzchu drobne kępki kwiatów.
+        // droop: gałęzie łukowato zwisają (róża).
+        static Mesh BuildFloweringBush(int lod, int variant, float droop, int salt)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(salt + variant * 7919);
+            var center = new Vector3(0, 0.42f, 0);
+            var extent = new Vector3(0.58f, 0.36f, 0.58f);
+            Crown(b, r, lod, salt / 10 + variant * 50, center, extent, 2, 5, droop);
+            // Kwiaty: kępki na wierzchu i bokach korony, z bliska więcej i drobniej.
+            int flowers = lod == 0 ? 9 : 4;
+            float size = lod == 0 ? 0.06f : 0.09f;
+            b.Tone = Vector2.zero;
+            for (int k = 0; k < flowers; k++)
+            {
+                float a = Rnd(r, 0, Mathf.PI * 2), up = Rnd(r, 0.1f, 0.95f);
+                var dir = new Vector3(Mathf.Cos(a) * Mathf.Sqrt(1 - up * up), up, Mathf.Sin(a) * Mathf.Sqrt(1 - up * up));
+                var at = center + Vector3.Scale(dir, extent * Rnd(r, 0.92f, 1.05f));
+                b.Blob(2, at, new Vector3(size, size * 0.7f, size), salt + k, false, 0.4f);
+            }
+            return b.Build("FloweringBush" + salt + "_" + variant + "_" + lod);
+        }
+
+        // Jałowiec: ciemny, sinawy, wąski i wysoki (kolumna albo stożek) z kilku brył jedna nad drugą.
+        static Mesh BuildJuniper(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(2300 + variant * 7919);
+            // Wersja 0: smukła kolumna, 1: stożek, 2: szeroki, z dwoma wierzchołkami.
+            float width = variant == 0 ? 0.24f : variant == 1 ? 0.32f : 0.38f;
+            // Gładki, zwężający się stożek igieł, na nim z bliska kilka wypukłych kęp (nie kulki jedna na drugiej).
+            b.Tone = new Vector2(-InnerShade * 0.5f, Rnd(r, -0.04f, 0.04f));
+            // Z daleka sam stożek, szerszy, żeby miał obrys razem z kępami.
+            b.Cone(1, lod == 0 ? 8 : 5, 0.05f, 1f, lod == 0 ? width * 0.8f : width * 1.35f, 0.02f, Rnd(r, 0f, 1f), true, CrownGradient * 2);
+            if (lod == 0)
+            {
+                int clumps = 9;
+                for (int k = 0; k < clumps; k++)
+                {
+                    float y = Mathf.Lerp(0.18f, 0.78f, k / (float)(clumps - 1)), a = k * 2.4f + Rnd(r, -0.4f, 0.4f);
+                    float w = width * (1.05f - y) * 0.9f;
+                    var at = new Vector3(Mathf.Cos(a) * w * 0.7f, y, Mathf.Sin(a) * w * 0.7f);
+                    b.Tone = new Vector2(Rnd(r, -0.05f, 0.05f) + (y - 0.4f) * 0.15f, Rnd(r, -0.05f, 0.05f));
+                    b.Blob(1, at, new Vector3(w * 0.8f, 0.2f, w * 0.8f), 2300 + variant * 10 + k, false, 0.25f, CrownGradient);
+                }
+                if (variant == 2)
+                {
+                    // Drugi, niższy wierzchołek z boku.
+                    b.Tone = new Vector2(0.02f, 0);
+                    b.Offset = new Vector3(width * 0.4f, 0, 0);
+                    b.Cone(1, 6, 0.3f, 0.78f, width * 0.5f, 0.02f, 0.3f, false, CrownGradient * 2);
+                    b.Offset = Vector3.zero;
+                }
+            }
+            return b.Build("Juniper" + variant + "_" + lod);
+        }
+
+        // Kosodrzewina na halach: niska, płożąca się sosna, kilka konarów przy ziemi zakończonych płaskimi kępami igieł.
+        static Mesh BuildDwarfPine(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(2400 + variant * 7919);
+            int arms = 4 + variant;
+            // Środek: niska, szeroka kopa igieł.
+            b.Tone = new Vector2(-InnerShade, Rnd(r, -0.05f, 0.05f));
+            b.Blob(1, new Vector3(0, 0.32f, 0), new Vector3(0.36f, 0.3f, 0.36f), 2400 + variant, lod == 0, 0.3f, CrownGradient);
+            for (int k = 0; k < arms; k++)
+            {
+                if (lod > 0 && k % 2 == 1)
+                    continue;
+                float a = (k + Rnd(r, -0.3f, 0.3f)) / arms * Mathf.PI * 2, reach = Rnd(r, 0.3f, 0.42f);
+                var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                // Konar płoży się przy ziemi i podnosi końcem, który okrywa kępa igieł.
+                var end = dir * reach + Vector3.up * Rnd(r, 0.3f, 0.4f);
+                if (lod == 0)
+                {
+                    b.Tone = new Vector2(-0.05f, 0);
+                    b.Limb(0, 4, dir * 0.08f + Vector3.up * 0.05f, dir * (reach * 0.75f) + Vector3.up * 0.16f, 0.05f, 0.03f);
+                }
+                b.Tone = new Vector2(Rnd(r, -0.05f, 0.07f), Rnd(r, -0.06f, 0.06f));
+                float s = Rnd(r, 0.85f, 1.15f) * (lod == 0 ? 1f : 1.25f);
+                b.Blob(1, end, new Vector3(0.26f, 0.24f, 0.26f) * s, 2410 + variant * 10 + k, false, 0.3f, CrownGradient);
+            }
+            return b.Build("DwarfPine" + variant + "_" + lod);
+        }
+
+        // Krzewinki na halach (borówki, brusznice): niski kobierzec drobnych kępek.
+        static Mesh BuildHeathShrub(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(2500 + variant * 7919);
+            int tufts = lod == 0 ? 7 : 3;
+            for (int k = 0; k < tufts; k++)
+            {
+                float a = Rnd(r, 0, Mathf.PI * 2), dist = k == 0 ? 0 : Rnd(r, 0.15f, 0.42f);
+                var at = new Vector3(Mathf.Cos(a) * dist, Rnd(r, 0.25f, 0.4f), Mathf.Sin(a) * dist);
+                float s = (lod == 0 ? 0.26f : 0.36f) * Rnd(r, 0.8f, 1.2f);
+                b.Tone = new Vector2(Rnd(r, -0.07f, 0.07f), Rnd(r, -0.12f, 0.12f));
+                b.Blob(1, at + Vector3.up * (s - 0.3f), new Vector3(s, s, s), 2500 + variant * 10 + k, false, 0.22f, CrownGradient);
+            }
+            return b.Build("HeathShrub" + variant + "_" + lod);
+        }
+
+        // Podrost: młody świerk (cienki pień i trzy piętra igieł) w podszyciu lasu.
+        static Mesh BuildSpruceSapling(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(2600 + variant * 7919);
+            Trunk(b, 4, 0.3f, 0.035f, 0.02f, false);
+            int tiers = lod == 0 ? 3 : 2;
+            for (int k = 0; k < tiers; k++)
+            {
+                float t = tiers == 1 ? 0 : k / (float)(tiers - 1);
+                b.Tone = new Vector2(-InnerShade * (1 - t) + Rnd(r, -0.05f, 0.05f), Rnd(r, -0.06f, 0.06f));
+                b.Cone(1, lod == 0 ? 7 : 5, Mathf.Lerp(0.12f, 0.55f, t), Mathf.Lerp(0.6f, 1f, t),
+                       Mathf.Lerp(0.42f, 0.22f, t) * Rnd(r, 0.9f, 1.1f), 0, Rnd(r, 0f, 1f), lod == 0, CrownGradient);
+            }
+            return b.Build("SpruceSapling" + variant + "_" + lod);
+        }
+
+        // Podrost: młody buk (cienki pień i mała, luźna korona) w podszyciu lasu.
+        static Mesh BuildBeechSapling(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(2700 + variant * 7919);
+            Trunk(b, 4, 0.6f, 0.03f, 0.015f, false);
+            Crown(b, r, lod, 27 + variant * 50, new Vector3(0, 0.7f, 0), new Vector3(0.3f, 0.26f, 0.3f), 2, 3);
+            return b.Build("BeechSapling" + variant + "_" + lod);
         }
     }
 }
