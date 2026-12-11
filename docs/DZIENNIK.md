@@ -1523,3 +1523,9 @@ Co można zmienić: siłę odcienia każdego drzewa (`CrownTint` w `VegetationVi
 - Wiatr: głośność 0,45 -> 0,28.
 - Sprawdzone w Unity (w trybie edycji, bo gra nie chciała się uruchomić przy edytorze w tle), na 10 minutach: o 7:00 81 śpiewów (przerwy między początkami 1,9–29 s, mediana 4 s), o 13:00 43 (mediana 12,5 s), nocą 0; słychać wszystkie 9 gatunków. Brzmień nie słuchałem.
 - „Więcej ptaków” zrozumiałem jako więcej rodzajów głosów, a nie więcej ptaków widocznych w grze.
+
+## 2026-12-11 — Cichszy i naturalniejszy wiatr
+
+- Gracz: jeszcze bardziej ściszyć wiatr i zrobić go bardziej realistycznym i naturalnym.
+- `AmbientSound.cs`: nowy dźwięk wiatru. Zamiast regularnych podmuchów z sinusów siła wiatru zmienia się nieregularnie: dąży do losowego celu zmienianego co 1,5–6 s, rośnie szybciej, niż gaśnie, i lekko drga. Szum jest niski i miękki (dwa filtry, 160–680 Hz zależnie od siły), w podmuchu dochodzi cichy szelest, a w najsilniejszych ledwie słyszalne zawodzenie. Pętla 24 s z 2 s przenikania. Głośność 0,28 -> 0,16.
+- Sprawdzone w Unity: brak błędów, siła w kolejnych sekundach od 0,05 do 0,19, płynnie. Próbka zapisana do odsłuchu (wind.wav w scratchpadzie).

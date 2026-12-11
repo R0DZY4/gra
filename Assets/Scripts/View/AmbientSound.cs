@@ -25,7 +25,7 @@ namespace Osada.View
     public sealed class AmbientSound
     {
         // [propozycja Claude] Głośności poszczególnych dźwięków (0..1) w najlepszym miejscu i porze.
-        const float RiverVolume = 0.25f, WaterfallVolume = 0.9f, WindVolume = 0.28f;
+        const float RiverVolume = 0.25f, WaterfallVolume = 0.9f, WindVolume = 0.16f;
         const float ForestBirdVolume = 0.2f, FrogVolume = 0.4f, CricketVolume = 0.22f, OwlVolume = 0.6f;
         const float SampleRadius = 90f;   // m wokół kamery, z których liczymy, ile jest lasu, wody i łąki
         const float BirdHearFull = 15f, BirdHearMax = 110f;   // m: ptaki w lesie pełną głośnością i granica słyszenia
@@ -436,23 +436,58 @@ namespace Osada.View
             return Make("Waterfall", y);
         }
 
-        // Wiatr: szum, któremu powoli zmienia się barwa i siła (podmuchy), z lekkim świstem.
+        // Wiatr (decyzja gracza z 2026-12-11: bardziej naturalny): miękki, niski szum, którego siła zmienia się
+        // nieregularnie (podmuchy przychodzą co kilka sekund, raz słabsze, raz mocniejsze, i powoli gasną),
+        // w podmuchu trochę jaśniejszy, z cichym szelestem i ledwie słyszalnym, zmiennym zawodzeniem w najsilniejszych
+        // podmuchach. Pętla 24 s z 2 s przenikania, żeby nie było słychać powtórzeń.
         public static AudioClip Wind()
         {
             var r = new System.Random(13);
-            int fade = Rate, n = Rate * 14 + fade;
+            int fade = Rate * 2, n = Rate * 24 + fade;
+
+            // Siła wiatru co 10 ms: dąży do losowego celu zmienianego co 1,5–6 s; rośnie szybciej, niż gaśnie.
+            const int Step = Rate / 100;
+            int steps = n / Step + 2;
+            var gustAt = new float[steps];
+            float g = 0.4f, target = 0.4f, nextChange = 0f, jitter = 0f;
+            for (int c = 0; c < steps; c++)
+            {
+                float s = c * 0.01f;
+                if (s >= nextChange)
+                {
+                    target = r.NextDouble() < 0.3 ? Rnd(r, 0.7f, 1f) : Rnd(r, 0.15f, 0.55f);
+                    nextChange = s + Rnd(r, 1.5f, 6f);
+                }
+                g += (target - g) * (target > g ? 0.012f : 0.006f);
+                jitter += (Rnd(r, -1f, 1f) - jitter) * 0.05f;
+                gustAt[c] = Mathf.Clamp01(g + jitter * 0.06f);
+            }
+
             var x = new float[n];
-            float low = 0, band = 0;
+            var pink = Pink(n, r);
+            var hiss = Pink(n, r);
+            HighPass(hiss, 1500f);
+            LowPass(hiss, 4500f);
+            float low1 = 0, low2 = 0, a = Coef(300f);
+            float bpLow = 0, bpBand = 0;
             for (int i = 0; i < n; i++)
             {
-                float s = i / (float)Rate;
-                float gust = 0.55f + 0.3f * Mathf.Sin(s * TwoPi / 7f) + 0.15f * Mathf.Sin(s * TwoPi / 2.3f + 1.3f);
-                float cutoff = 250f + 700f * gust;
-                float w = (float)r.NextDouble() * 2f - 1f;
-                low += Coef(cutoff) * (w - low);
-                band += Coef(cutoff * 0.5f) * (low - band);
-                x[i] = (low - band * 0.6f) * gust;
+                float fc = i / (float)Step;
+                int c = (int)fc;
+                float gust = Mathf.Lerp(gustAt[c], gustAt[c + 1], fc - c);
+                if (i % Step == 0)
+                    a = Coef(160f + 520f * gust);
+                low1 += a * (pink[i] - low1);
+                low2 += a * (low1 - low2);
+                // Zawodzenie: wąski filtr rezonansowy, którego wysokość idzie za siłą wiatru.
+                float f = 2f * Mathf.Sin(Mathf.PI * (380f + 260f * gust) / Rate);
+                bpLow += f * bpBand;
+                float high = pink[i] - bpLow - 0.04f * bpBand;
+                bpBand += f * high;
+                float whistle = bpBand * 0.004f * Mathf.SmoothStep(0f, 1f, (gust - 0.6f) / 0.4f);
+                x[i] = low2 * (0.25f + 0.75f * gust) + hiss[i] * 0.05f * gust * gust + whistle;
             }
+            HighPass(x, 40f);
             var y = Loop(x, fade);
             Normalize(y, 0.8f);
             return Make("Wind", y);
