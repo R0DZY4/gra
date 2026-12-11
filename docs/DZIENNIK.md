@@ -1529,3 +1529,37 @@ Co można zmienić: siłę odcienia każdego drzewa (`CrownTint` w `VegetationVi
 - Gracz: jeszcze bardziej ściszyć wiatr i zrobić go bardziej realistycznym i naturalnym.
 - `AmbientSound.cs`: nowy dźwięk wiatru. Zamiast regularnych podmuchów z sinusów siła wiatru zmienia się nieregularnie: dąży do losowego celu zmienianego co 1,5–6 s, rośnie szybciej, niż gaśnie, i lekko drga. Szum jest niski i miękki (dwa filtry, 160–680 Hz zależnie od siły), w podmuchu dochodzi cichy szelest, a w najsilniejszych ledwie słyszalne zawodzenie. Pętla 24 s z 2 s przenikania. Głośność 0,28 -> 0,16.
 - Sprawdzone w Unity: brak błędów, siła w kolejnych sekundach od 0,05 do 0,19, płynnie. Próbka zapisana do odsłuchu (wind.wav w scratchpadzie).
+
+## 2026-12-11 — Lepsze krzaki i uschnięte drzewa
+
+Gracz: lepsze modele krzaków, więcej rodzajów i rozmiarów, potem lepsze modele uschniętych drzew. Wszystko w `Assets/Scripts/View/VegetationView.cs`, ten sam styl kanciastych brył i te same odcienie co drzewa (paleta, odcień każdej kopii).
+
+### Krzaki
+- **8 rodzajów, każdy w 3 wersjach kształtu** (wersja z położenia krzaka):
+  - leszczyna (liściasta kopuła z kilku brył, jak korona drzewa),
+  - głóg i tarnina (białe kwiaty na wierzchu),
+  - dzika róża (różowe kwiaty, gałęzie lekko zwisają),
+  - jałowiec (sinawy stożek z wystającymi kępami igieł: smukły, stożkowy albo z dwoma wierzchołkami),
+  - kosodrzewina na halach (niska, płożąca się kępa na krótkich konarach),
+  - krzewinki na halach (kobierzec drobnych kępek),
+  - podrost w gęstym lesie: młode świerki i buki, 2–4 m.
+- **Gdzie rosną:** miejsca krzaków się nie zmieniły (ten sam los), zmienił się tylko rodzaj. Na łąkach ok. 40% krzaków kwitnie, na skraju lasu ok. 20%. W gęstym lesie ok. połowa to podrost (świerczki wyżej i w iglastym lesie, buczki niżej). Jałowce jak dotąd wyżej i na zboczach. Na hali płaty kosodrzewiny, między nimi krzewinki.
+- **Rozmiary:** co ok. czternasty krzak (poza halą i podrostem) jest duży i stary, 1,6 raza większy. Rodzaj i wielkość wynikają z położenia (`Hash01`), więc reszta widoku się nie zmienia.
+- **Ile:** na mapie 475646 ok. 19 tys. leszczyn, 4 tys. głogów, 2,8 tys. róż, 13,5 tys. jałowców, 1,3 tys. kosodrzewin (przed ostatnią zmianą progu), 0,8 tys. krzewinek, 3,1 tys. młodych drzewek.
+- **Trójkąty z bliska (do 70 m):** leszczyna 280, głóg i róża 460, jałowiec 124, kosodrzewina ok. 160, krzewinki 140, świerczek 50, buczek 248 (dawny krzak: ok. 180). Dalej 15–120.
+
+### Uschnięte drzewa (każdy rodzaj w 3 wersjach)
+- **Złamany pień:** krzywy pień z kilku odcinków, jaśniejszy u góry. Wersje: z hubami (jasne półki grzybów na boku), z kikutami gałęzi, z długą drzazgą na złamaniu.
+- **Martwe drzewo z gałęziami:** krzywy pień, 5–7 gałęzi w spirali, wygiętych w górę albo w dół, z gałązkami. Co trzecia gałąź złamana. Z daleka zostają najdłuższe gałęzie, więc obrys się nie zmienia.
+- **Kłoda:** lekko wygięta, z kikutami gałęzi i płatami mchu na wierzchu. Wersje: z wyrwaną bryłą korzeni, omszała z wieloma kikutami, z obydwoma końcami złamanymi (drzazgi). Tak samo wyglądają powalone kłody w lesie.
+- **Pniak:** wersje złamany (poszarpany wierzch), ścięty piłą (jasny przekrój, niższy), spróchniały i omszały. 3–5 korzeni.
+- Drewno ma odcienie jak pnie drzew, każdy pień trochę inny. Nowy materiał: mech (`MossColor`).
+
+### Sprawdzone
+- Unity: kompilacja bez błędów i ostrzeżeń; liczby trójkątów zmierzone w grze.
+- Zrzuty z gry (mapa 475646, południe): łąka z leszczyną, głogiem i różą; hala z jałowcami i kosodrzewiną; bagno z uschniętymi drzewami z daleka i z bliska; pniak.
+- Poprawione po zrzutach: jałowce wyglądały jak stosy kamieni (teraz stożek z kępami); kosodrzewina i krzewinki były płaskie jak skorupki i ginęły w trawie (teraz wyższe i jaśniejsze); między odcinkami krzywego pnia prześwitywała szpara; mech chował się w kłodzie.
+- Nie sprawdzone: liczba klatek na sekundę. Więcej rodzajów i wersji to więcej wywołań rysowania (krzaki: do ok. 24 grup zamiast 2). Młodych drzewek nie widziałem z bliska (są rzadkie). Kwiaty są przez cały rok, także jesienią i zimą.
+- Próbne krzaki ustawione zwykłym `MeshRenderer` są różowe: shader roślin działa tylko przy rysowaniu hurtowym. W grze to nie przeszkadza.
+
+Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `DwarfPineColor`, `HeathShrubColor`, `MossColor` …), udział rodzajów i rozmiary (`AddBushes`: `flowering`, `big`, progi `roll`), kształty (`BuildLeafyBush`, `BuildJuniper`, `BuildSnag`, `BuildLog` …).
