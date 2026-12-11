@@ -1441,3 +1441,9 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Gracz: cień z chmur ma być trochę słabszy.
 - Siła cienia chmur zmniejszona z 0,75 do 0,6: w cieniu dochodzi teraz ok. 40% słońca zamiast 25%, a światło nieba słabnie o ok. 30% zamiast 37%.
 - Zmiana jednej stałej w `SkyView.cs`; nie oglądana w grze.
+
+## 2026-12-11 — Sprawdzenie cieni chmur, znów trochę mocniejsze
+
+- Gracz: „czy są rzeczywiście cienie chmur, bo nic nie widzę”.
+- Sprawdzone w działającej grze: tekstura cieni na słońcu jest (ok. 25% obszaru w cieniu), a porównanie obrazu z cieniami i bez nich pokazuje przyciemnione plamy. Na widoku gracza leżały jednak tylko na ok. 8% kadru i przyciemniały teren o ok. 30%, więc łatwo je przeoczyć.
+- Siła cienia 0,6 -> 0,7 (słońce w cieniu słabnie o 70%). Ustawione też od razu w działającej grze.
