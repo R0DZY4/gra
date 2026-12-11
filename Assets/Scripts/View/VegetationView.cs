@@ -1,7 +1,9 @@
 // Rysuje roślinność: drzewa iglaste i liściaste (decyzja gracza) oraz krzaki.
 // Na razie to proste, kanciaste bryły (decyzja gracza: proste bryły):
-//   - iglaste (świerk): krótki pień i trzy stożki jeden nad drugim, ciemna zieleń,
-//   - liściaste (dąb, buk, olcha): wyższy pień i nieregularna, kulista korona, jaśniejsza zieleń,
+//   - iglaste (świerk): krótki pień i pięć pięter igliwia jedno nad drugim, ciemna zieleń,
+//   - liściaste (dąb, buk, olcha): wyższy pień, konary i korona z wielu nieregularnych brył, jaśniejsza zieleń,
+//   - (decyzja gracza 2026-12-11) każdy gatunek drzewa ma 3 wersje kształtu, a korony nie są jednolite:
+//     bryły mają różne odcienie, wierzch jest jaśniejszy, a każde drzewo ma trochę inny odcień (VegetationWind.hlsl),
 //   - krzaki: dwa rodzaje (jaśniejsze liściaste i ciemniejsze, jak jałowiec), kilka brył przy ziemi.
 //   - uschnięte drzewa (decyzja gracza): nagie, złamane pnie, martwe drzewa z gołymi gałęziami,
 //     przewrócone kłody (w wodzie leżą tuż pod lustrem) i pniaki; wyblakłe, szare drewno.
@@ -69,7 +71,8 @@ namespace Osada.View
 
         readonly Material template;
         readonly List<Object> owned;
-        readonly Mesh[] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods, bushLods, rockLods, outcropLods;
+        readonly Mesh[][] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods; // [wersja][poziom]
+        readonly Mesh[] bushLods, rockLods, outcropLods;
         readonly Mesh[] snagLods, branchedLods, logLods, stumpLods;
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
@@ -78,12 +81,12 @@ namespace Osada.View
         {
             template = treeMaterial;
             owned = ownedAssets;
-            coniferLods = new[] { Own(BuildConifer(0)), Own(BuildConifer(1)), Own(BuildConifer(2)) };
-            deciduousLods = new[] { Own(BuildDeciduous(0)), Own(BuildDeciduous(1)), Own(BuildDeciduous(2)) };
-            willowLods = new[] { Own(BuildWillow(0)), Own(BuildWillow(1)), Own(BuildWillow(2)) };
-            alderLods = new[] { Own(BuildAlder(0)), Own(BuildAlder(1)), Own(BuildAlder(2)) };
-            solitaryLods = new[] { Own(BuildSolitary(0)), Own(BuildSolitary(1)), Own(BuildSolitary(2)) };
-            birchLods = new[] { Own(BuildBirch(0)), Own(BuildBirch(1)), Own(BuildBirch(2)) };
+            coniferLods = TreeMeshes(BuildConifer);
+            deciduousLods = TreeMeshes(BuildDeciduous);
+            willowLods = TreeMeshes(BuildWillow);
+            alderLods = TreeMeshes(BuildAlder);
+            solitaryLods = TreeMeshes(BuildSolitary);
+            birchLods = TreeMeshes(BuildBirch);
             bushLods = new[] { Own(BuildBush(0)), Own(BuildBush(1)) };
             rockLods = new[] { Own(BuildRock(0)), Own(BuildRock(1)) };
             outcropLods = new[] { Own(BuildOutcrop(0)), Own(BuildOutcrop(1)), Own(BuildOutcrop(2)) };
@@ -175,15 +178,15 @@ namespace Osada.View
             var logs = new Layer(logLods, new[] { deadWood, wetWood }, LogLods);
             var stumps = new Layer(stumpLods, new[] { deadWood, wetWood }, LogLods);
             var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway, toned: true);
-            var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var conifers = new Species(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
             // [decyzja gracza] Drzewa na śniegu (wysoko w górach) są lekko przyprószone: korona wyraźnie jaśniejsza, biaława.
-            var snowyConifers = new Layer(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var snowyDeciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var solitary = new Layer(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var birches = new Layer(birchLods, new[]
+            var snowyConifers = new Species(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var snowyDeciduous = new Species(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var deciduous = new Species(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var willows = new Species(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var alders = new Species(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var solitary = new Species(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var birches = new Species(birchLods, new[]
             {
                 NewMaterial("BirchBark", BirchBarkColor, brightness, TreeSway, toned: true), NewMaterial("BirchLeaf", BirchLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint),
                 NewMaterial("BirchMark", BirchMarkColor, brightness, TreeSway, toned: true)
@@ -192,6 +195,7 @@ namespace Osada.View
             var random = new System.Random(seed);
             foreach (var tree in trees)
             {
+                int variant = VariantAt(tree.X, tree.Z);
                 // Obrót wokół pionu losowy, do tego lekkie pochylenie pnia (z mapy: skraj lasu, wiatr w górach).
                 var rotation = Quaternion.Euler(tree.LeanZ, 0, -tree.LeanX) * Quaternion.Euler(0, (float)random.NextDouble() * 360f, 0);
                 // Wysoko w górach drzewa niższe i przysadziste (Height < 1); 0 = nie ustalono.
@@ -260,7 +264,7 @@ namespace Osada.View
                         var lying = Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(90f - pitch, 0, 0);
                         var at = new Vector3(tree.X, h0 + 0.25f, tree.Z);
                         var scale = conifer ? new Vector3(4.5f * 0.85f, length, 4.5f * 0.6f) : new Vector3(7f * 0.8f, length, 7f * 0.55f);
-                        (conifer ? conifers : deciduous).Add(at, Matrix4x4.TRS(at, lying, scale * 1f), 4f);
+                        (conifer ? conifers : deciduous).Add(variant, at, Matrix4x4.TRS(at, lying, scale * 1f), 4f);
                     }
                     continue;
                 }
@@ -268,29 +272,29 @@ namespace Osada.View
                 if (snowy && (tree.Kind == TreeKind.Conifer || tree.Kind == TreeKind.Deciduous))
                 {
                     if (tree.Kind == TreeKind.Conifer)
-                        snowyConifers.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
+                        snowyConifers.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
                     else
-                        snowyDeciduous.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
+                        snowyDeciduous.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
                     continue;
                 }
                 if (tree.Kind == TreeKind.Conifer)
-                    conifers.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
+                    conifers.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Alder)
-                    alders.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(5f, 12f * stretch, 5f) * tree.Size, squat)), 12f * tree.Size);
+                    alders.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(5f, 12f * stretch, 5f) * tree.Size, squat)), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Birch)
-                    birches.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 11f * stretch, 4.5f) * tree.Size, squat)), 11f * tree.Size);
+                    birches.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 11f * stretch, 4.5f) * tree.Size, squat)), 11f * tree.Size);
                 else if (tree.Kind == TreeKind.Solitary)
-                    solitary.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(12f * stretch, 11f, 12f) * tree.Size, squat)), 11f * tree.Size);
+                    solitary.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(12f * stretch, 11f, 12f) * tree.Size, squat)), 11f * tree.Size);
                 else if (tree.Kind == TreeKind.Riparian)
                 {
                     // Łęg: wierzby (niskie, szerokie) przemieszane z olchami (smukłe, wyższe).
                     if (random.NextDouble() < 0.55)
-                        willows.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(8f * stretch, 8f, 8f) * tree.Size, squat)), 8f * tree.Size);
+                        willows.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(8f * stretch, 8f, 8f) * tree.Size, squat)), 8f * tree.Size);
                     else
-                        alders.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(5f, 11f * stretch, 5f) * tree.Size, squat)), 11f * tree.Size);
+                        alders.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(5f, 11f * stretch, 5f) * tree.Size, squat)), 11f * tree.Size);
                 }
                 else
-                    deciduous.Add(position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
+                    deciduous.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
             }
             Finish(snags);
             Finish(branched);
@@ -424,6 +428,27 @@ namespace Osada.View
             layer.Finish();
             if (layer.Count > 0)
                 layers.Add(layer);
+        }
+
+        void Finish(Species species)
+        {
+            foreach (var layer in species.Variants)
+                Finish(layer);
+        }
+
+        // Gatunek drzewa: osobna warstwa na każdą wersję kształtu, wspólne materiały.
+        sealed class Species
+        {
+            public readonly Layer[] Variants;
+
+            public Species(Mesh[][] lods, Material[] materials, float[] lodDistance)
+            {
+                Variants = new Layer[lods.Length];
+                for (int v = 0; v < lods.Length; v++)
+                    Variants[v] = new Layer(lods[v], materials, lodDistance);
+            }
+
+            public void Add(int variant, Vector3 position, Matrix4x4 m, float height) => Variants[variant].Add(position, m, height);
         }
 
         // Wołane co klatkę.
@@ -576,20 +601,27 @@ namespace Osada.View
             // Odcień kolejnych wierzchołków, zapisany w UV (paleta: BuildTonePalette). x: jasność, y: barwa; 0 = bez zmian.
             public Vector2 Tone;
 
+            // Przesunięcie kolejnych brył w bok (np. piętro świerka nie idealnie na osi pnia).
+            public Vector3 Offset;
+
             public void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c) => Triangle(submesh, a, b, c, Tone, Tone, Tone);
 
             void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc)
             {
                 var t = submeshes[submesh];
+                a += Offset; b += Offset; c += Offset;
                 t.Add(vertices.Count); vertices.Add(a); uvs.Add(ta);
                 t.Add(vertices.Count); vertices.Add(b); uvs.Add(tb);
                 t.Add(vertices.Count); vertices.Add(c); uvs.Add(tc);
             }
 
             // Stożek (albo ścięty stożek, gdy topRadius > 0) o osi pionowej.
+            // shadeGradient: góra jaśniejsza, dół ciemniejszy (różnica Tone.x między dołem a górą).
             public void Cone(int submesh, int sides, float bottom, float top, float radius, float topRadius = 0, float twist = 0,
-                             bool cap = true)
+                             bool cap = true, float shadeGradient = 0)
             {
+                Vector2 Shade(Vector3 p) => Tone + new Vector2(((p.y - bottom) / (top - bottom) - 0.5f) * shadeGradient, 0);
+                void Tri(Vector3 a, Vector3 b, Vector3 c) => Triangle(submesh, a, b, c, Shade(a), Shade(b), Shade(c));
                 for (int s = 0; s < sides; s++)
                 {
                     float a0 = (s / (float)sides + twist) * Mathf.PI * 2, a1 = ((s + 1) / (float)sides + twist) * Mathf.PI * 2;
@@ -597,23 +629,24 @@ namespace Osada.View
                     var b1 = new Vector3(Mathf.Cos(a1) * radius, bottom, Mathf.Sin(a1) * radius);
                     if (topRadius <= 0)
                     {
-                        Triangle(submesh, new Vector3(0, top, 0), b1, b0);
+                        Tri(new Vector3(0, top, 0), b1, b0);
                     }
                     else
                     {
                         var t0 = new Vector3(Mathf.Cos(a0) * topRadius, top, Mathf.Sin(a0) * topRadius);
                         var t1 = new Vector3(Mathf.Cos(a1) * topRadius, top, Mathf.Sin(a1) * topRadius);
-                        Triangle(submesh, b0, t1, b1);
-                        Triangle(submesh, b0, t0, t1);
+                        Tri(b0, t1, b1);
+                        Tri(b0, t0, t1);
                     }
                     if (cap)
-                        Triangle(submesh, new Vector3(0, bottom, 0), b0, b1); // spód
+                        Tri(new Vector3(0, bottom, 0), b0, b1); // spód
                 }
             }
 
             // Nieregularna, kanciasta kula: dwudziestościan (20 ścian), a gdy subdivide, podzielony raz (80 ścian),
-            // z lekko przesuniętymi wierzchołkami.
-            public void Blob(int submesh, Vector3 center, Vector3 radius, int seed, bool subdivide = true, float roughness = 0.3f)
+            // z lekko przesuniętymi wierzchołkami. shadeGradient: wierzch jaśniejszy, spód ciemniejszy (Tone.x ± shadeGradient).
+            public void Blob(int submesh, Vector3 center, Vector3 radius, int seed, bool subdivide = true, float roughness = 0.3f,
+                             float shadeGradient = 0)
             {
                 float p = (1 + Mathf.Sqrt(5)) / 2;
                 var v = new List<Vector3>
@@ -650,14 +683,17 @@ namespace Osada.View
                 }
                 var random = new System.Random(seed);
                 var pts = new Vector3[v.Count];
+                var tones = new Vector2[v.Count];
                 for (int k = 0; k < v.Count; k++)
                 {
                     float jitter = 1 - roughness / 2 + (float)random.NextDouble() * roughness;
                     var d = v[k].normalized * jitter;
                     pts[k] = center + Vector3.Scale(d, radius);
+                    tones[k] = Tone + new Vector2(v[k].normalized.y * shadeGradient, 0);
                 }
                 for (int k = 0; k < faces.Count; k += 3)
-                    Triangle(submesh, pts[faces[k]], pts[faces[k + 2]], pts[faces[k + 1]]);
+                    Triangle(submesh, pts[faces[k]], pts[faces[k + 2]], pts[faces[k + 1]],
+                             tones[faces[k]], tones[faces[k + 2]], tones[faces[k + 1]]);
             }
 
             // Ścięty stożek o osi od a do b (dowolnie skierowanej): gałąź, kłoda. Bez denek.
@@ -691,152 +727,213 @@ namespace Osada.View
             }
         }
 
-        // Świerk: pień i trzy coraz mniejsze stożki igliwia. Dalej: dwa stożki, a daleko jeden, bez pnia.
-        static Mesh BuildConifer(int lod)
+        // [decyzja gracza 2026-12-11] Każdy gatunek drzewa ma kilka wersji kształtu, losowanych dla każdego drzewa.
+        const int TreeVariants = 3;
+
+        // [propozycja Claude] Cieniowanie w bryle drzewa (odcień w UV, paleta: BuildTonePalette).
+        const float CrownGradient = 0.12f;    // wierzch bryły korony jaśniejszy, spód ciemniejszy
+        const float TrunkGradient = 0.15f;    // pień ciemniejszy u dołu
+        const float BlobToneSpread = 0.08f;   // różnice jasności między bryłami korony
+        const float BlobHueSpread = 0.1f;     // różnice barwy między bryłami (żółtawa / sinawa)
+        const float InnerShade = 0.06f;       // bryły w dole korony ciemniejsze, jak w cieniu liści
+
+        // Bryły drzewa: [wersja][poziom szczegółów].
+        Mesh[][] TreeMeshes(System.Func<int, int, Mesh> build)
         {
-            var b = new MeshBuilder();
-            if (lod == 0)
-            {
-                b.Cone(0, 5, 0f, 0.3f, 0.05f, 0.03f);
-                b.Cone(1, 7, 0.12f, 0.56f, 0.5f, 0, 0.00f);
-                b.Cone(1, 7, 0.36f, 0.8f, 0.38f, 0, 0.07f);
-                b.Cone(1, 7, 0.6f, 1.0f, 0.25f, 0, 0.03f);
-            }
-            else if (lod == 1)
-            {
-                b.Cone(0, 4, 0f, 0.2f, 0.05f, 0.03f, 0, false);
-                b.Cone(1, 6, 0.12f, 0.7f, 0.48f, 0, 0, false);
-                b.Cone(1, 6, 0.45f, 1.0f, 0.32f, 0, 0.08f, false);
-            }
-            else
-                b.Cone(1, 5, 0.1f, 1.0f, 0.45f, 0, 0, false);
-            return b.Build("Conifer" + lod);
+            var meshes = new Mesh[TreeVariants][];
+            for (int v = 0; v < TreeVariants; v++)
+                meshes[v] = new[] { Own(build(0, v)), Own(build(1, v)), Own(build(2, v)) };
+            return meshes;
         }
 
-        // Drzewo liściaste: pień i korona z kilku nieregularnych brył. Dalej prostsze bryły.
-        static Mesh BuildDeciduous(int lod)
+        // Wersja kształtu drzewa z jego położenia, bez ruszania losu widoku (reszta lasu zostaje taka sama).
+        static int VariantAt(float x, float z)
         {
-            var b = new MeshBuilder();
-            if (lod == 0)
-            {
-                b.Cone(0, 6, 0f, 0.55f, 0.06f, 0.035f);
-                b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.36f, 0.3f, 0.36f), 11);
-                b.Blob(1, new Vector3(0.16f, 0.78f, 0.06f), new Vector3(0.22f, 0.2f, 0.22f), 12);
-                b.Blob(1, new Vector3(-0.14f, 0.74f, -0.1f), new Vector3(0.22f, 0.21f, 0.22f), 13);
-            }
-            else if (lod == 1)
-            {
-                b.Cone(0, 4, 0f, 0.5f, 0.06f, 0.035f, 0, false);
-                b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.37f, 0.31f, 0.37f), 11, false);
-                b.Blob(1, new Vector3(0.05f, 0.8f, 0), new Vector3(0.24f, 0.2f, 0.24f), 12, false);
-            }
-            else
-                b.Blob(1, new Vector3(0, 0.68f, 0), new Vector3(0.38f, 0.33f, 0.38f), 11, false);
-            return b.Build("Deciduous" + lod);
+            uint h = unchecked((uint)Mathf.RoundToInt(x * 10) * 73856093u ^ (uint)Mathf.RoundToInt(z * 10) * 19349663u);
+            h ^= h >> 13;
+            h = unchecked(h * 0x5bd1e995u);
+            h ^= h >> 15;
+            return (int)(h % TreeVariants);
         }
 
-        // Wierzba: krótki, gruby pień i szeroka, opadająca korona z kilku spłaszczonych brył sięgających nisko.
-        static Mesh BuildWillow(int lod)
+        static float Rnd(System.Random r, float min, float max) => min + (float)r.NextDouble() * (max - min);
+
+        // Odcień bryły korony: trochę losu, a bryły niżej (h < 0) ciemniejsze.
+        static Vector2 BlobTone(System.Random r, float h) =>
+            new Vector2(Rnd(r, -BlobToneSpread, BlobToneSpread) + Mathf.Clamp(h - 0.2f, -1f, 0.5f) * InnerShade,
+                        Rnd(r, -BlobHueSpread, BlobHueSpread));
+
+        // Pień: ścięty stożek ciemniejszy u dołu.
+        static void Trunk(MeshBuilder b, int sides, float top, float radius, float topRadius, bool cap)
         {
-            var b = new MeshBuilder();
+            b.Tone = Vector2.zero;
+            b.Cone(0, sides, 0f, top, radius, topRadius, 0, cap, TrunkGradient);
+        }
+
+        // Korona drzewa liściastego z wielu brył (decyzja gracza: dokładniej i różnorodnie).
+        //   center, extent: środek i promienie całej korony,
+        //   big: duże bryły dookoła środka, small: drobne bryły na obrzeżu, droop: drobne bryły niżej (wierzba),
+        //   limbs: konary z pnia (od wysokości limbFrom) do dużych brył, limbRadius: grubość konaru u pnia.
+        // Los zużywany jest tak samo na każdym poziomie szczegółów, więc wersja drzewa ma z bliska i z daleka ten sam zarys.
+        // Poziom 0: wszystkie bryły i konary; poziom 1: środek i jedna duża bryła; poziom 2: jedna bryła.
+        static void Crown(MeshBuilder b, System.Random r, int lod, int seed, Vector3 center, Vector3 extent, int big, int small,
+                          float droop = 0, int limbs = 0, float limbFrom = 0.4f, float limbRadius = 0.028f)
+        {
+            // Wersja: korona trochę przesunięta w bok (asymetria) i w innych proporcjach.
+            center += new Vector3(Rnd(r, -0.05f, 0.05f), Rnd(r, -0.04f, 0.04f), Rnd(r, -0.05f, 0.05f));
+            extent = Vector3.Scale(extent, new Vector3(Rnd(r, 0.9f, 1.1f), Rnd(r, 0.9f, 1.1f), Rnd(r, 0.9f, 1.1f)));
+            var coreTone = new Vector2(-InnerShade * 0.5f, Rnd(r, -BlobHueSpread, BlobHueSpread) * 0.5f);
+            var specs = new List<(Vector3 center, Vector3 radius, Vector2 tone, bool big)>();
+            for (int k = 0; k < big; k++)
+            {
+                float a = (k + Rnd(r, -0.3f, 0.3f)) / big * Mathf.PI * 2, dist = Rnd(r, 0.4f, 0.65f), h = Rnd(r, -0.35f, 0.55f);
+                float s = Rnd(r, 0.85f, 1.15f);
+                var c = center + new Vector3(Mathf.Cos(a) * extent.x * dist, h * extent.y, Mathf.Sin(a) * extent.z * dist);
+                specs.Add((c, new Vector3(extent.x * 0.55f * s, extent.y * 0.6f * s, extent.z * 0.55f * s), BlobTone(r, h), true));
+            }
+            for (int k = 0; k < small; k++)
+            {
+                float a = Rnd(r, 0, Mathf.PI * 2), dist = Rnd(r, 0.7f, 0.95f), h = Rnd(r, -0.3f, 0.85f) - droop;
+                float s = Rnd(r, 0.8f, 1.2f);
+                var c = center + new Vector3(Mathf.Cos(a) * extent.x * dist, h * extent.y, Mathf.Sin(a) * extent.z * dist);
+                specs.Add((c, new Vector3(extent.x * 0.32f * s, extent.y * 0.36f * s, extent.z * 0.32f * s), BlobTone(r, h), false));
+            }
+            var limbEnds = new List<(float from, Vector3 to)>();
+            for (int k = 0; k < Mathf.Min(limbs, big); k++)
+                limbEnds.Add((limbFrom + Rnd(r, -0.05f, 0.08f), Vector3.Lerp(new Vector3(0, specs[k].center.y, 0), specs[k].center, 0.8f)));
+
+            if (lod == 2)
+            {
+                b.Tone = coreTone * 0.5f;
+                b.Blob(1, center, extent, seed, false, 0.3f, CrownGradient);
+                return;
+            }
+            b.Tone = coreTone;
+            b.Blob(1, center, extent * 0.8f, seed, false, 0.3f, CrownGradient);
+            for (int k = 0; k < specs.Count; k++)
+            {
+                if (lod == 1 && k > 0)
+                    break;
+                b.Tone = specs[k].tone;
+                b.Blob(1, specs[k].center, specs[k].radius, seed + 1 + k, lod == 0 && specs[k].big, 0.3f, CrownGradient);
+            }
             if (lod == 0)
             {
-                b.Cone(0, 6, 0f, 0.4f, 0.08f, 0.05f);
-                b.Blob(1, new Vector3(0, 0.6f, 0), new Vector3(0.42f, 0.3f, 0.42f), 31);
-                b.Blob(1, new Vector3(0.24f, 0.42f, 0.1f), new Vector3(0.24f, 0.3f, 0.24f), 32);
-                b.Blob(1, new Vector3(-0.22f, 0.4f, -0.14f), new Vector3(0.24f, 0.3f, 0.24f), 33);
-                b.Blob(1, new Vector3(0.02f, 0.4f, 0.26f), new Vector3(0.22f, 0.28f, 0.22f), 34);
+                b.Tone = new Vector2(-0.03f, 0);
+                foreach (var (from, to) in limbEnds)
+                    b.Limb(0, 4, new Vector3(0, from, 0), to, limbRadius, limbRadius * 0.4f);
+            }
+        }
+
+        // Świerk: pień i pięć coraz mniejszych pięter igliwia, każde trochę obrócone i przesunięte w bok, niższe ciemniejsze.
+        // Dalej: dwa stożki, a daleko jeden, bez pnia.
+        static Mesh BuildConifer(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(1000 + variant * 7919);
+            float width = Rnd(r, 0.9f, 1.1f), start = Rnd(r, 0.1f, 0.16f);
+            if (lod == 0)
+            {
+                Trunk(b, 5, 0.3f, 0.05f, 0.03f, true);
+                const int tiers = 5;
+                for (int k = 0; k < tiers; k++)
+                {
+                    float t = k / (float)(tiers - 1);
+                    float bottom = Mathf.Lerp(start, 0.64f, t), top = Mathf.Lerp(0.5f, 1.0f, t);
+                    float radius = Mathf.Lerp(0.5f, 0.2f, t) * width * Rnd(r, 0.92f, 1.08f);
+                    b.Offset = new Vector3(Rnd(r, -0.02f, 0.02f), 0, Rnd(r, -0.02f, 0.02f)) * (1 - t);
+                    b.Tone = new Vector2(-InnerShade * (1 - t) + Rnd(r, -0.05f, 0.05f), Rnd(r, -0.08f, 0.08f));
+                    b.Cone(1, 8, bottom, top, radius, 0, Rnd(r, 0f, 1f), true, CrownGradient);
+                }
+                b.Offset = Vector3.zero;
             }
             else if (lod == 1)
             {
-                b.Cone(0, 4, 0f, 0.35f, 0.08f, 0.05f, 0, false);
-                b.Blob(1, new Vector3(0, 0.58f, 0), new Vector3(0.44f, 0.32f, 0.44f), 31, false);
-                b.Blob(1, new Vector3(0.1f, 0.4f, 0.05f), new Vector3(0.34f, 0.28f, 0.34f), 32, false);
+                Trunk(b, 4, 0.2f, 0.05f, 0.03f, false);
+                b.Tone = new Vector2(-InnerShade * 0.6f, Rnd(r, -0.06f, 0.06f));
+                b.Cone(1, 6, start, 0.7f, 0.48f * width, 0, 0, false, CrownGradient);
+                b.Tone = new Vector2(0.02f, Rnd(r, -0.06f, 0.06f));
+                b.Cone(1, 6, 0.45f, 1.0f, 0.32f * width, 0, 0.08f, false, CrownGradient);
             }
             else
-                b.Blob(1, new Vector3(0, 0.52f, 0), new Vector3(0.45f, 0.38f, 0.45f), 31, false);
-            return b.Build("Willow" + lod);
+            {
+                b.Tone = new Vector2(-0.02f, 0);
+                b.Cone(1, 5, 0.1f, 1.0f, 0.45f * width, 0, 0, false, CrownGradient);
+            }
+            return b.Build("Conifer" + variant + "_" + lod);
+        }
+
+        // Drzewo liściaste: pień, kilka konarów i korona z wielu nieregularnych brył. Dalej prostsze bryły.
+        static Mesh BuildDeciduous(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(1100 + variant * 7919);
+            if (lod < 2)
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.55f : 0.5f, 0.06f, 0.035f, lod == 0);
+            Crown(b, r, lod, 11 + variant * 50, new Vector3(0, 0.7f, 0), new Vector3(0.38f, 0.3f, 0.38f), 4, 4, 0, 3, 0.4f);
+            return b.Build("Deciduous" + variant + "_" + lod);
+        }
+
+        // Wierzba: krótki, gruby pień i szeroka, opadająca korona: drobne bryły zwisają nisko na obrzeżu.
+        static Mesh BuildWillow(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(1200 + variant * 7919);
+            if (lod < 2)
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.4f : 0.35f, 0.08f, 0.05f, lod == 0);
+            Crown(b, r, lod, 31 + variant * 50, new Vector3(0, 0.52f, 0), new Vector3(0.44f, 0.32f, 0.44f), 4, 5, 0.45f, 3, 0.3f, 0.035f);
+            return b.Build("Willow" + variant + "_" + lod);
         }
 
         // Samotne drzewo (dąb, lipa na łące): krótki, gruby pień, który rozwidla się nisko,
-        // i szeroka, spłaszczona korona z kilku brył, sięgająca daleko na boki.
-        static Mesh BuildSolitary(int lod)
+        // i szeroka, spłaszczona korona z wielu brył, sięgająca daleko na boki.
+        static Mesh BuildSolitary(int lod, int variant)
         {
             var b = new MeshBuilder();
+            var r = new System.Random(1300 + variant * 7919);
             if (lod == 0)
             {
-                b.Cone(0, 6, 0f, 0.36f, 0.07f, 0.04f);
-                b.Cone(0, 5, 0.25f, 0.5f, 0.035f, 0.015f, 0.1f);
-                b.Blob(1, new Vector3(0, 0.6f, 0), new Vector3(0.44f, 0.24f, 0.44f), 71);
-                b.Blob(1, new Vector3(0.28f, 0.5f, 0.12f), new Vector3(0.24f, 0.18f, 0.24f), 72);
-                b.Blob(1, new Vector3(-0.26f, 0.52f, -0.14f), new Vector3(0.24f, 0.19f, 0.24f), 73);
-                b.Blob(1, new Vector3(-0.06f, 0.52f, 0.3f), new Vector3(0.22f, 0.17f, 0.22f), 74);
-                b.Blob(1, new Vector3(0.05f, 0.76f, -0.04f), new Vector3(0.26f, 0.16f, 0.26f), 75);
+                Trunk(b, 6, 0.36f, 0.07f, 0.04f, true);
+                b.Cone(0, 5, 0.25f, 0.5f, 0.035f, 0.015f, 0.1f, true, TrunkGradient);
             }
             else if (lod == 1)
-            {
-                b.Cone(0, 4, 0f, 0.4f, 0.07f, 0.04f, 0, false);
-                b.Blob(1, new Vector3(0, 0.58f, 0), new Vector3(0.48f, 0.26f, 0.48f), 71, false);
-                b.Blob(1, new Vector3(0.05f, 0.74f, 0), new Vector3(0.3f, 0.17f, 0.3f), 75, false);
-            }
-            else
-                b.Blob(1, new Vector3(0, 0.6f, 0), new Vector3(0.48f, 0.28f, 0.48f), 71, false);
-            return b.Build("Solitary" + lod);
+                Trunk(b, 4, 0.4f, 0.07f, 0.04f, false);
+            Crown(b, r, lod, 71 + variant * 50, new Vector3(0, 0.6f, 0), new Vector3(0.5f, 0.24f, 0.5f), 5, 4, 0, 4, 0.3f, 0.035f);
+            return b.Build("Solitary" + variant + "_" + lod);
         }
 
         // Brzoza: smukły, biały pień z czarnymi plamami prawie do czubka i lekka, wąska korona z małych brył,
-        // przez którą widać pień. Dalej bez plam, daleko sama korona.
-        static Mesh BuildBirch(int lod)
+        // przez którą widać pień. Dalej bez plam, daleko prosty pień i jedna bryła.
+        static Mesh BuildBirch(int lod, int variant)
         {
             var b = new MeshBuilder();
+            var r = new System.Random(1400 + variant * 7919);
             if (lod == 0)
             {
-                b.Cone(0, 6, 0f, 0.85f, 0.035f, 0.012f);
+                Trunk(b, 6, 0.85f, 0.035f, 0.012f, true);
                 // Plamy: cienkie, ciemne pierścienie trochę grubsze od pnia, nieregularnie rozmieszczone.
                 float[] marks = { 0.1f, 0.19f, 0.31f, 0.4f, 0.52f };
                 foreach (float m in marks)
                 {
-                    float r = 0.035f - m * 0.025f + 0.003f;
-                    b.Cone(2, 6, m, m + 0.018f, r, r, m * 3f, false);
+                    float rm = 0.035f - m * 0.025f + 0.003f;
+                    b.Cone(2, 6, m, m + 0.018f, rm, rm, m * 3f, false);
                 }
-                b.Blob(1, new Vector3(0, 0.62f, 0), new Vector3(0.2f, 0.2f, 0.2f), 81);
-                b.Blob(1, new Vector3(0.1f, 0.78f, 0.04f), new Vector3(0.16f, 0.16f, 0.16f), 82);
-                b.Blob(1, new Vector3(-0.09f, 0.72f, -0.08f), new Vector3(0.15f, 0.17f, 0.15f), 83);
-                b.Blob(1, new Vector3(0.02f, 0.9f, 0f), new Vector3(0.11f, 0.12f, 0.11f), 84);
-                b.Blob(1, new Vector3(0.05f, 0.5f, 0.1f), new Vector3(0.14f, 0.12f, 0.14f), 85);
-            }
-            else if (lod == 1)
-            {
-                b.Cone(0, 4, 0f, 0.7f, 0.035f, 0.015f, 0, false);
-                b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.22f, 0.26f, 0.22f), 81, false);
-                b.Blob(1, new Vector3(0.03f, 0.85f, 0), new Vector3(0.14f, 0.14f, 0.14f), 84, false);
             }
             else
-            {
-                b.Cone(0, 3, 0f, 0.5f, 0.035f, 0.02f, 0, false);
-                b.Blob(1, new Vector3(0, 0.7f, 0), new Vector3(0.22f, 0.3f, 0.22f), 81, false);
-            }
-            return b.Build("Birch" + lod);
+                Trunk(b, lod == 1 ? 4 : 3, lod == 1 ? 0.7f : 0.5f, 0.035f, lod == 1 ? 0.015f : 0.02f, false);
+            Crown(b, r, lod, 81 + variant * 50, new Vector3(0, 0.72f, 0), new Vector3(0.22f, 0.26f, 0.22f), 4, 3, 0, 2, 0.5f, 0.014f);
+            return b.Build("Birch" + variant + "_" + lod);
         }
 
         // Olcha: prosty pień i wąska, jajowata korona.
-        static Mesh BuildAlder(int lod)
+        static Mesh BuildAlder(int lod, int variant)
         {
             var b = new MeshBuilder();
-            if (lod == 0)
-            {
-                b.Cone(0, 6, 0f, 0.5f, 0.06f, 0.03f);
-                b.Blob(1, new Vector3(0, 0.64f, 0), new Vector3(0.3f, 0.34f, 0.3f), 41);
-                b.Blob(1, new Vector3(0.05f, 0.85f, 0.03f), new Vector3(0.2f, 0.17f, 0.2f), 42);
-            }
-            else if (lod == 1)
-            {
-                b.Cone(0, 4, 0f, 0.45f, 0.06f, 0.03f, 0, false);
-                b.Blob(1, new Vector3(0, 0.68f, 0), new Vector3(0.3f, 0.36f, 0.3f), 41, false);
-            }
-            else
-                b.Blob(1, new Vector3(0, 0.66f, 0), new Vector3(0.3f, 0.36f, 0.3f), 41, false);
-            return b.Build("Alder" + lod);
+            var r = new System.Random(1500 + variant * 7919);
+            if (lod < 2)
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.5f : 0.45f, 0.06f, 0.03f, lod == 0);
+            Crown(b, r, lod, 41 + variant * 50, new Vector3(0, 0.68f, 0), new Vector3(0.3f, 0.34f, 0.3f), 3, 4, 0, 2, 0.45f);
+            return b.Build("Alder" + variant + "_" + lod);
         }
 
         // --- Uschnięte drzewa (decyzja gracza). Część 0: wyblakłe drewno, część 1: ciemne, mokre drewno.
