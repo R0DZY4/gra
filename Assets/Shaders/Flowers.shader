@@ -40,6 +40,7 @@ Shader "Osada/Flowers"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CloudShade.hlsl"
+            #include "Wind.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _WindStrength;
@@ -162,12 +163,13 @@ Shader "Osada/Flowers"
 
                 // Wiatr: kwiat kołysze się jak trawa (fale przez łąkę i drżenie), mocniej u góry.
                 float t = _Time.y * _WindSpeed;
-                float2 windDir = float2(0.8, 0.6);
+                float2 windDir = OsadaWindDir();
                 float gust = sin(dot(xz, windDir) / _WindScale * 6.2832 - t * 1.7) * 0.5 + 0.5;
                 gust *= gust;
                 float flutter = sin(t * 3.7 + Hash(cell, 18) * 6.2832) * 0.3;
                 float up = saturate(p.y / max(height, 0.01));
-                p.xz += windDir * (gust + flutter + 0.2) * _WindStrength * up * up * height;
+                float wave = OsadaGust(xz, _Time.y);   // silny powiew (Wind.hlsl)
+                p.xz += windDir * (gust + flutter + 0.2 + wave * 2.2) * _WindStrength * OsadaWindAt(ground) * up * up * height;
 
                 float3 positionWS = float3(xz.x, ground - 0.03, xz.y) + p;
                 o.positionWS = positionWS;

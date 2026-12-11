@@ -66,6 +66,7 @@ Shader "Osada/Ground"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CloudShade.hlsl"
+            #include "Wind.hlsl"
 
             struct Attributes
             {
@@ -183,6 +184,11 @@ Shader "Osada/Ground"
                     albedo = macro * lerp(1, mult, fade);
                     normalWS = normalize(lerp(n, normalize(detailN), fade));
                 }
+
+                // Powiew przechodzący przez łąkę (Wind.hlsl): pas trawy pochylonej z wiatrem jest jaśniejszy,
+                // srebrzysty, i widać go też z daleka, gdzie źdźbeł już nie rysujemy.
+                half gust = OsadaGust(pos.xz, _Time.y) * w[0];
+                albedo *= 1 + gust * half3(0.28, 0.3, 0.26);
 
                 // Światło liczymy sami (rozproszone + odbicie nieba + lekki połysk śniegu): dane o świetle,
                 // które Unity podaje zwykłym obiektom, przy terenie rysowanym bez instancingu bywają puste.

@@ -99,13 +99,22 @@ namespace Osada.View
             return asset;
         }
 
-        Material NewMaterial(string name, Color color, float brightness)
+        // sway, flutter: kołysanie na wietrze (shader Osada/Vegetation, Wind.hlsl); 0 = nie rusza się (kamienie).
+        // Wszystkie materiały jednej bryły muszą mieć to samo sway, inaczej korona odjedzie od pnia.
+        Material NewMaterial(string name, Color color, float brightness, float sway = 0f, float flutter = 0f)
         {
             var m = Own(new Material(template) { name = name });
             m.SetColor("_BaseColor", color * brightness);
+            m.SetFloat("_Sway", sway);
+            m.SetFloat("_Flutter", flutter);
             m.enableInstancing = true;
             return m;
         }
+
+        // [propozycja Claude] Siła kołysania (część wysokości rośliny w lekkim wietrze ok. 1/3 tego, w powiewie ok. 1,7 raza).
+        const float TreeSway = 0.018f, LeafFlutter = 0.05f, DeadSway = 0.004f;
+        const float BushSway = 0.04f, BushFlutter = 0.025f;
+        internal const float ReedSway = 0.09f, SedgeSway = 0.08f, FernSway = 0.05f, StemFlutter = 0.03f;
 
         // Skala drzewa z niższą wysokością (przysadziste drzewo w górach), szerokość bez zmian.
         static Vector3 Squat(Vector3 scale, float squat) => new Vector3(scale.x, scale.y * squat, scale.z);
@@ -115,25 +124,25 @@ namespace Osada.View
         public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness,
                              System.Func<float, float, float> surfaceAt = null, System.Func<float, float, bool> snowyAt = null)
         {
-            var deadWood = NewMaterial("DeadWood", DeadWoodColor, brightness);
-            var wetWood = NewMaterial("WetWood", WetWoodColor, brightness);
+            var deadWood = NewMaterial("DeadWood", DeadWoodColor, brightness, DeadSway);
+            var wetWood = NewMaterial("WetWood", WetWoodColor, brightness, DeadSway);
             var snags = new Layer(snagLods, new[] { deadWood, wetWood }, TreeLods);
             var branched = new Layer(branchedLods, new[] { deadWood, wetWood }, TreeLods);
             var logs = new Layer(logLods, new[] { deadWood, wetWood }, LogLods);
             var stumps = new Layer(stumpLods, new[] { deadWood, wetWood }, LogLods);
-            var trunk = NewMaterial("Trunk", TrunkColor, brightness);
-            var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness) }, TreeLods);
+            var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway);
+            var conifers = new Layer(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
             // [decyzja gracza] Drzewa na śniegu (wysoko w górach) są lekko przyprószone: korona wyraźnie jaśniejsza, biaława.
-            var snowyConifers = new Layer(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness) }, TreeLods);
-            var snowyDeciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness) }, TreeLods);
-            var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness) }, TreeLods);
-            var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness) }, TreeLods);
-            var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness) }, TreeLods);
-            var solitary = new Layer(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness) }, TreeLods);
+            var snowyConifers = new Layer(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter) }, TreeLods);
+            var snowyDeciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter) }, TreeLods);
+            var deciduous = new Layer(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
+            var willows = new Layer(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
+            var alders = new Layer(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
+            var solitary = new Layer(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness, TreeSway, LeafFlutter) }, TreeLods);
             var birches = new Layer(birchLods, new[]
             {
-                NewMaterial("BirchBark", BirchBarkColor, brightness), NewMaterial("BirchLeaf", BirchLeafColor, brightness),
-                NewMaterial("BirchMark", BirchMarkColor, brightness)
+                NewMaterial("BirchBark", BirchBarkColor, brightness, TreeSway), NewMaterial("BirchLeaf", BirchLeafColor, brightness, TreeSway, LeafFlutter),
+                NewMaterial("BirchMark", BirchMarkColor, brightness, TreeSway)
             }, TreeLods);
 
             var random = new System.Random(seed);
@@ -257,8 +266,8 @@ namespace Osada.View
         // pojedynczo w dolnych partiach gór. Nie rosną w wodzie, na stromych zboczach ani na szczytach.
         public void AddBushes(MapData map)
         {
-            var leafy = new Layer(bushLods, new[] { null, NewMaterial("Bush", BushColor, 1f) }, BushLods);
-            var juniper = new Layer(bushLods, new[] { null, NewMaterial("Juniper", JuniperColor, 1f) }, BushLods);
+            var leafy = new Layer(bushLods, new[] { null, NewMaterial("Bush", BushColor, 1f, BushSway, BushFlutter) }, BushLods);
+            var juniper = new Layer(bushLods, new[] { null, NewMaterial("Juniper", JuniperColor, 1f, BushSway, BushFlutter) }, BushLods);
             var random = new System.Random(map.Seed + 99);
             const float block = 3f;
             int n = MapData.Resolution;

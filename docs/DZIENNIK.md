@@ -1447,3 +1447,22 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
 - Gracz: „czy są rzeczywiście cienie chmur, bo nic nie widzę”.
 - Sprawdzone w działającej grze: tekstura cieni na słońcu jest (ok. 25% obszaru w cieniu), a porównanie obrazu z cieniami i bez nich pokazuje przyciemnione plamy. Na widoku gracza leżały jednak tylko na ok. 8% kadru i przyciemniały teren o ok. 30%, więc łatwo je przeoczyć.
 - Siła cienia 0,6 -> 0,7 (słońce w cieniu słabnie o 70%). Ustawione też od razu w działającej grze.
+
+## 2026-12-11 — Wiatr w roślinach i ptaki
+
+Gracz: rośliny mają się kołysać na wietrze (mocniej na halach), przez łąkę od czasu do czasu ma przechodzić powiew widoczny jako fala, a nad mapą mają być ptaki: klucze gęsi i żurawi, orły i kruki nad górami, skowronki i jaskółki na łąkach, stadka i dzięcioły w lesie, kaczki, łabędzie i zimorodek na wodzie, czaple i bociany na bagnach. Do tego A (ptaki zrywają się przed kamerą), B (widać je tylko z bliska, poza kluczami i drapieżnikami) i C (najwięcej rano i wieczorem).
+
+**Wiatr** (`Assets/Shaders/Wind.hlsl`, wspólny dla wszystkich shaderów):
+- Drzewa, krzaki, trzcina, pałka, turzyce i paprocie mają nowy shader `Osada/Vegetation` (kopia URP Lit z przesuwaniem wierzchołków na wietrze, `VegetationWind.hlsl`). Materiał drzew `Tree.mat` używa teraz tego shadera. Jak mocno roślina się kołysze, mówią `_Sway` i `_Flutter` w materiale. Wartości są w `VegetationView.cs` (`TreeSway`, `BushSway`, `ReedSway` itd.). Kamienie mają 0 i się nie ruszają. Leżące drzewa też się nie ruszają.
+- Powiew: pas jaśniejszej, pochylonej trawy idzie przez łąkę z wiatrem (8 m/s, co ok. 75 s w danym miejscu). Widać go na źdźbłach (`Grass.shader`), kwiatach (`Flowers.shader`) i na kolorze terenu z daleka (`Ground.shader`).
+- Na halach wieje mocniej. `MapView.SetWind` szuka najniżej położonej hali i od tej wysokości wiatr rośnie.
+
+**Ptaki** (`Assets/Scripts/View/BirdView.cs`):
+- 13 gatunków jako proste, kanciaste bryły w 8 ułożeniach (6 faz machnięcia, szybowanie, spoczynek), rysowane hurtowo jak drzewa.
+- Klucze i drapieżniki są zawsze. Reszta pojawia się wokół kamery w swoich miejscach (łąka, las, spokojna woda, płycizna na mokradle, rzeka) i znika, gdy kamera się oddali. Blisko na widoku ptak nie pojawia się znikąd.
+- Kaczki, łabędzie, czaple, bocian i skowronek zrywają się, gdy kamera podleci blisko, i odlatują od niej.
+- Liczba ptaków zależy od pory dnia: szczyty o 7 i 19, w nocy nie latają.
+
+Sprawdzone w grze (mapa 475646): drzewa się kołyszą (porównanie dwóch zrzutów), widać kaczki, czaple, bociana, skowronki, jaskółki, stadko w lesie, dzięcioła, orła, kruka i klucz gęsi (V widać też z ziemi), kaczki zrywały się przed kamerą. Fala na łące była widoczna przy próbnie zagęszczonych powiewach. Nie sprawdzone: łabędzie i zimorodek (na tym kawałku mapy się nie trafiły), liczba klatek na sekundę.
+
+Co można zmienić: siłę kołysania (stałe w `VegetationView.cs`), częstość i siłę powiewów (`OsadaGust` w `Wind.hlsl`), liczby ptaków, zasięgi i odległości ucieczki (`BuildSpecies` w `BirdView.cs`).

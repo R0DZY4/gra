@@ -45,6 +45,7 @@ Shader "Osada/Grass"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CloudShade.hlsl"
+            #include "Wind.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _WindStrength;
@@ -128,12 +129,14 @@ Shader "Osada/Grass"
                            (p.x * s + p.z * c) * width * _GrassScale.x) * size;
 
                 // Wiatr: fale idące przez łąkę i drżenie pojedynczych kępek; zginają się końce.
+                // Do tego od czasu do czasu silny powiew (Wind.hlsl): pas pochylonej, jaśniejszej trawy.
                 float t = _Time.y * _WindSpeed;
-                float2 windDir = float2(0.8, 0.6);
+                float2 windDir = OsadaWindDir();
                 float gust = sin(dot(xz, windDir) / _WindScale * 6.2832 - t * 1.7) * 0.5 + 0.5;
                 gust = gust * gust;
                 float flutter = sin(t * 4.3 + Hash(cell, 7) * 6.2832) * 0.25;
-                float bend = (gust + flutter + 0.25) * _WindStrength * input.uv.y * input.uv.y;
+                float wave = OsadaGust(xz, _Time.y);
+                float bend = (gust + flutter + 0.25 + wave * 2.2) * _WindStrength * OsadaWindAt(ground) * input.uv.y * input.uv.y;
                 p.xz += windDir * bend * p.y;
                 p.y -= bend * bend * 0.3 * p.y;
 
@@ -151,6 +154,8 @@ Shader "Osada/Grass"
                 half3 col = baseColor * shade * tint;
                 // Niektóre kępki bardziej żółte (suche końce).
                 col = lerp(col, col * half3(1.15, 1.05, 0.7), step(0.8, Hash(cell, 9)) * input.uv.y);
+                // W powiewie trawa się kładzie i widać jaśniejszy, srebrzysty spód źdźbeł.
+                col *= 1 + wave * 0.6 * input.uv.y;
                 o.color = col;
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;

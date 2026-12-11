@@ -22,7 +22,7 @@ namespace Osada.View
             var wet = new Layer(rockLods, new[] { null, NewMaterial("WetStone", WetStoneColor, 1f) }, BoulderLods);
             var mossy = new Layer(rockLods, new[] { null, NewMaterial("MossyStone", MossyStoneColor, 1f) }, BoulderLods);
             var pebbles = new Layer(rockLods, new[] { null, NewMaterial("WetPebble", PebbleDarkColor, 1f) }, PebbleLods);
-            var ferns = new Layer(fernLods, new[] { NewMaterial("FallFern", FernColor, 1f) }, LowPlantLods);
+            var ferns = new Layer(fernLods, new[] { NewMaterial("FallFern", FernColor, 1f, FernSway, StemFlutter) }, LowPlantLods);
             var random = new System.Random(map.Seed + 337);
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
             Quaternion Spin(float tilt) => Quaternion.Euler(R(-tilt, tilt), R(0f, 360f), R(-tilt, tilt));

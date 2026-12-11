@@ -110,11 +110,11 @@ namespace Osada.View
                 NewMaterial("DuckweedLight", DuckweedLightColor, 1f), NewMaterial("DuckweedDark", DuckweedDarkColor, 1f) };
             var duckweed = new Layer(duckweedLods, duckweedMaterials, LowPlantLods);
             var duckweed2 = new Layer(duckweedLods2, duckweedMaterials, LowPlantLods);
-            var cattails = new Layer(cattailLods, new[] { NewMaterial("CattailLeaf", CattailLeafColor, 1f),
-                NewMaterial("CattailHead", CattailHeadColor, 1f) }, ReedLods);
-            var reeds = new Layer(reedLods, new[] { NewMaterial("Reed", ReedColor, 1f), NewMaterial("ReedPlume", ReedPlumeColor, 1f) }, ReedLods);
-            var sedges = new Layer(sedgeLods, new[] { NewMaterial("Sedge", SedgeColor, 1f), NewMaterial("SedgeBase", SedgeBaseColor, 1f) }, LowPlantLods);
-            var ferns = new Layer(fernLods, new[] { NewMaterial("Fern", FernColor, 1f) }, LowPlantLods);
+            var cattails = new Layer(cattailLods, new[] { NewMaterial("CattailLeaf", CattailLeafColor, 1f, ReedSway, StemFlutter),
+                NewMaterial("CattailHead", CattailHeadColor, 1f, ReedSway, StemFlutter) }, ReedLods);
+            var reeds = new Layer(reedLods, new[] { NewMaterial("Reed", ReedColor, 1f, ReedSway, StemFlutter), NewMaterial("ReedPlume", ReedPlumeColor, 1f, ReedSway, StemFlutter) }, ReedLods);
+            var sedges = new Layer(sedgeLods, new[] { NewMaterial("Sedge", SedgeColor, 1f, SedgeSway, StemFlutter), NewMaterial("SedgeBase", SedgeBaseColor, 1f, SedgeSway, StemFlutter) }, LowPlantLods);
+            var ferns = new Layer(fernLods, new[] { NewMaterial("Fern", FernColor, 1f, FernSway, StemFlutter) }, LowPlantLods);
 
             int n = MapData.Resolution;
             // Dla lądu: jak daleko do wody stojącej (i jakiego mokradła). Dla wody: jak daleko do brzegu.

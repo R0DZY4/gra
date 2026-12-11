@@ -32,12 +32,15 @@ namespace Osada.View
         GameSimulation simulation;
         MapView mapView;
         SkyView skyView;
+        BirdView birdView;
+        float dayFraction;
         float cloudTime;
         GameSpeed speedBeforePause = GameSpeed.Normal;
         float generationSeconds;
         GUIStyle hudStyle;
 
         public GameSimulation Simulation => simulation;
+        public BirdView Birds => birdView;
 
         void Awake()
         {
@@ -109,6 +112,8 @@ namespace Osada.View
 
             mapView?.Destroy();
             mapView = new MapView(map, transform, treeMaterial, waterMaterial, groundMaterial, grassMaterial, flowerMaterial, mistMaterial);
+            birdView?.Destroy();
+            birdView = new BirdView(map, treeMaterial);
 
             var start = map.StartPosition;
             cameraController.Setup(MapData.SizeMeters, map.HeightAt,
@@ -132,12 +137,14 @@ namespace Osada.View
             float day = clock.DayFraction + simulation.StepProgress / GameClock.TicksPerDay;
             // Chmury płyną w czasie gry: przy x2 i x4 szybciej, przy pauzie stoją (decyzja gracza).
             cloudTime += Time.unscaledDeltaTime * (int)simulation.Speed;
-            skyView?.Update(day - Mathf.Floor(day), cloudTime, cameraController.transform.position);
+            dayFraction = day - Mathf.Floor(day);
+            skyView?.Update(dayFraction, cloudTime, cameraController.transform.position);
         }
 
         void LateUpdate()
         {
             mapView.DrawVegetation(cameraController.Camera);
+            birdView?.Update(Time.deltaTime, dayFraction, cameraController.Camera);
         }
 
         void HandleKeys()

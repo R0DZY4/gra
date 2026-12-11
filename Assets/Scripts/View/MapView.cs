@@ -95,6 +95,20 @@ namespace Osada.View
             MistView.Build(map, root.transform, mistMaterial, ownedAssets);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
             flowers = new FlowerView(flowerMaterial, map.HeightAt, ownedAssets);
+            SetWind(map);
+        }
+
+        // Wiatr dla trawy, kwiatów i roślin (Wind.hlsl): kierunek i to, od jakiej wysokości są hale
+        // (najniżej położona hala na mapie), bo tam wieje mocniej (decyzja gracza).
+        static void SetWind(MapData map)
+        {
+            float lowestHala = float.MaxValue;
+            for (int i = 0; i < map.Ground.Length; i += 3)
+                if (map.Ground[i] == GroundKind.AlpineMeadow && map.Heights[i] < lowestHala)
+                    lowestHala = map.Heights[i];
+            if (lowestHala == float.MaxValue)
+                lowestHala = map.MaxHeight * 0.6f;
+            Shader.SetGlobalVector("_OsadaWind", new Vector4(0.8f, 0.6f, lowestHala - 5f, 25f));
         }
 
         public bool ShowingCostOverlay { get; private set; }
