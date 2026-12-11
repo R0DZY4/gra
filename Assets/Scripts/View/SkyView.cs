@@ -258,8 +258,10 @@ namespace Osada.View
             RenderSettings.ambientSkyColor = ambient;
             RenderSettings.ambientEquatorColor = Color.Lerp(ambient, horizon, 0.3f) * 0.85f;
             RenderSettings.ambientGroundColor = ambient * 0.5f;
-            // Daleka okolica rozpływa się w barwie nieba nad horyzontem.
-            RenderSettings.fogColor = horizon;
+            // Daleka okolica rozpływa się w barwie nieba nad horyzontem. Za dnia mgiełka jest jaśniejsza i bardziej
+            // niebieska niż sam horyzont (powietrze rozprasza błękit), rano i wieczorem bierze barwę zorzy.
+            float hazeBlue = Mathf.Clamp01(y * 3f) * 0.4f;
+            RenderSettings.fogColor = Color.Lerp(horizon, new Color(0.66f, 0.78f, 0.95f) * Mathf.Max(horizon.maxColorComponent, 0.2f), hazeBlue);
 
             sky.SetColor(ZenithId, Evaluate(Zenith, y));
             sky.SetColor(HorizonId, horizon);

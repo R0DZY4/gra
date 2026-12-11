@@ -222,6 +222,7 @@ Dzięki temu:
   - **[propozycja Claude]** Wschód o 6:00, zachód o 18:00 (na razie tak samo w każdej porze roku). W południe słońce stoi na południu, ok. 55° nad horyzontem. Kąt światła nie schodzi poniżej ok. 4°, więc cienie są długie, ale nie nieskończone.
   - **[propozycja Claude]** Gra zaczyna się o 7:00 pierwszego dnia, a nie o północy.
 - **Barwa światła zależy od pory dnia.** Rano i wieczorem światło jest ciepłe, złotopomarańczowe, a cienie długie. W południe jest białe i jasne. Przy zachodzie niebo nad horyzontem robi się pomarańczowo-różowe, najmocniej po stronie słońca. Daleka okolica rozpływa się w barwie nieba nad horyzontem.
+  - **Mgiełka w oddali [decyzja gracza z 2026-12-11]:** odległe góry i lasy są jaśniejsze i bardziej niebieskawe. **[propozycja Claude]** Mgła rośnie z kwadratem odległości: ok. 6% na 500 m, 22% na 1 km, 63% na 2 km, 90% na 3 km. Za dnia jej barwa to horyzont przesunięty o ok. 40% ku jasnemu błękitowi; o świcie i zmierzchu ma barwę zorzy, nocą barwę nocnego horyzontu.
 - **Noc.** Po zachodzie światło jest przyciemnione, chłodne i niebieskawe, a na niebie są księżyc i migoczące gwiazdy. Noc jest ciemna tylko lekko, nie czarna, żeby gra pozostała czytelna.
   - **[propozycja Claude]** Nocą to samo światło świeci jako księżyc z przeciwnej strony nieba, ok. 40% siły słońca. Światło otoczenia jest granatowe, ale dość jasne. Odbicie nieba w wodzie jest nocą ciemniejsze.
 - **Słońce, które gracz widzi [decyzja gracza z 2026-12-10]:** na niebie jest wyraźna tarcza słońca z poświatą, przesuwająca się z godziną. Żeby ją zobaczyć, kamerę można odchylić w górę, ponad horyzont.
@@ -255,6 +256,13 @@ Dzięki temu:
   - **B.** Ptaki widać tylko z bliska: pojawiają się wokół kamery (drobne do ok. 130–170 m, wodne i brodzące do ok. 220–260 m) i znikają, gdy kamera się oddali. Nie pojawiają się znikąd blisko na widoku. Wyjątek: klucze i ptaki drapieżne są zawsze, więc widać je z daleka.
   - **C.** Najwięcej ptaków rano (ok. 7) i wieczorem (ok. 19), w południe ok. 40% tego, w nocy nie latają. Kaczki, łabędzie i czaple są na wodzie też w nocy (śpią), w mniejszej liczbie.
   - **[propozycja Claude]** Ptaki to proste, kanciaste bryły jak drzewa, w kilku ułożeniach skrzydeł (machanie, szybowanie, spoczynek); drobne ptaki są ok. 1,3 raza większe niż w naturze, żeby były czymś więcej niż kropką. Ptaki i rośliny poruszają się w czasie rzeczywistym, a nie w czasie gry: przy x4 nie latają 4 razy szybciej, a przy pauzie dalej żyją (chmury stoją).
+
+#### Dźwięki otoczenia [decyzja gracza z 2026-12-11]
+
+- Szum rzeki, który rośnie, gdy kamera się zbliża, huk wodospadu, wiatr w górach, ptaki w lesie, żaby nad bagnem, a nocą świerszcze i sowa.
+- **[propozycja Claude]** W projekcie nie ma nagrań, więc wszystkie dźwięki są składane w kodzie przy starcie gry (szumy filtrowane, ćwierknięcia, rechot, cykanie, pohukiwanie puszczyka). Można je później zamienić na nagrania.
+- **[propozycja Claude]** Rzeka: źródło dźwięku stoi w najbliższym kamerze punkcie rzeki; pełna głośność do ok. 15 m, cichnie do ok. 400 m; szersza rzeka szumi głośniej. Wodospad: źródło przy każdym wodospadzie, słychać do ok. 700 m, wyższy próg głośniej. Wiatr: cichy w dolinach, głośny na halach, skałach i szczytach oraz gdy kamera jest wysoko.
+- **[propozycja Claude]** Ptaki w lesie: od świtu do zmierzchu, gdy wokół kamery (ok. 90 m) jest las, najgłośniej rano i wieczorem. Żaby: nad mokradłami i stawami, cicho za dnia, najgłośniej wieczorem i nocą. Nocą świerszcze na łąkach i co ok. 20–60 s sowa w lesie, za każdym razem z innej strony. Dźwięki okolicy cichną, gdy kamera wzniesie się wyżej niż ok. 40–300 m nad ziemię. Głośności zmieniają się płynnie; dźwięki grają też przy pauzie.
 
 ### 5.5 Osadnicy
 

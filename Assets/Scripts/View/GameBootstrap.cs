@@ -33,6 +33,7 @@ namespace Osada.View
         MapView mapView;
         SkyView skyView;
         BirdView birdView;
+        AmbientSound ambientSound;
         float dayFraction;
         float cloudTime;
         GameSpeed speedBeforePause = GameSpeed.Normal;
@@ -44,12 +45,13 @@ namespace Osada.View
 
         void Awake()
         {
-            // Mgła na horyzoncie: daleka okolica za mapą płynnie w niej znika.
+            // Mgiełka w oddali (decyzja gracza z 2026-12-11): im dalej, tym jaśniejsze i bardziej niebieskawe są góry
+            // i lasy. Mgła rośnie z kwadratem odległości: [propozycja Claude] ok. 6% na 500 m, 22% na 1 km, 43% na 1,5 km,
+            // 63% na 2 km, 90% na 3 km; okolica za mapą prawie całkiem rozpływa się w barwie nieba (SkyView ją barwi).
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.74f, 0.80f, 0.86f);
-            RenderSettings.fogStartDistance = 2500f;
-            RenderSettings.fogEndDistance = 7500f;
+            RenderSettings.fogDensity = 0.0005f;
             var cam = cameraController.GetComponent<Camera>();
             cam.farClipPlane = 9000f;
             SetupPostProcessing(cam);
@@ -114,6 +116,8 @@ namespace Osada.View
             mapView = new MapView(map, transform, treeMaterial, waterMaterial, groundMaterial, grassMaterial, flowerMaterial, mistMaterial);
             birdView?.Destroy();
             birdView = new BirdView(map, treeMaterial);
+            ambientSound?.Destroy();
+            ambientSound = new AmbientSound(map, transform);
 
             var start = map.StartPosition;
             cameraController.Setup(MapData.SizeMeters, map.HeightAt,
@@ -139,6 +143,7 @@ namespace Osada.View
             cloudTime += Time.unscaledDeltaTime * (int)simulation.Speed;
             dayFraction = day - Mathf.Floor(day);
             skyView?.Update(dayFraction, cloudTime, cameraController.transform.position);
+            ambientSound?.Update(Time.unscaledDeltaTime, dayFraction, cameraController.transform.position);
         }
 
         void LateUpdate()

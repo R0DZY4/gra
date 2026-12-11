@@ -1473,3 +1473,10 @@ Co można zmienić: siłę kołysania (stałe w `VegetationView.cs`), częstoś�
 - `BirdView.cs`: usunięte sprawdzanie odległości od kamery (pole `Flee`). Ptaki dalej same od czasu do czasu odlatują.
 - Więcej ptaków: skowronki i jaskółki 6 -> 8, kaczki 6 -> 9, czaple 3 -> 4, bociany 1 -> 2; do 3 stadek w lesie naraz (było 2) i częściej (co 3,5–8 s zamiast 5–12 s); dzięcioł, zimorodek i klucze też częściej.
 - Sprawdzone w Unity: kamera 2 m od kaczki przez 5 s, kaczka dalej spokojnie pływa; po 15 s wokół bagna było 10 kaczek, 8 jaskółek, 8 skowronków, 2 bociany i stadko w lesie.
+
+## 2026-12-11 — Mgiełka w oddali i dźwięki otoczenia
+
+- Gracz: odległe góry i lasy mają być jaśniejsze i bardziej niebieskawe, i dodać dźwięki otoczenia (rzeka rośnie z bliskością, wodospad, wiatr w górach, ptaki w lesie, żaby nad bagnem, nocą świerszcze i sowa).
+- Mgła: zamiast liniowej od 2,5 km (której na mapie 2 km prawie nie było widać) jest mgła rosnąca z kwadratem odległości (gęstość 0,0005: 22% na 1 km, 63% na 2 km). Za dnia jej barwa jest jaśniejsza i bardziej niebieska niż horyzont (`SkyView`). Sprawdzone na zrzutach: dalekie wzgórza bladoniebieskie, bliska łąka bez zmian; próbowane też 0,00021 i 0,00028 — za słabo.
+- Nowy `AmbientSound.cs`: dźwięki składane w kodzie (nie ma nagrań w projekcie), pętle bez trzasku. Rzeka: źródło 3D przesuwa się do najbliższego punktu rzeki. Wodospady: źródło 3D przy każdym. Wiatr, ptaki, żaby, świerszcze: głośność z tego, co jest wokół kamery (siatka 9×9 na ok. 90 m) i z pory dnia. Sowa: pojedyncze pohukiwania nocą w lesie.
+- Sprawdzone w Unity (bez słuchania, tylko głośności): las o 7:00 ptaki 0,38, o 13:00 0,18, nocą 0 i sowa się odzywa; bagno o 20:00 żaby 0,40, w południe 0,10; łąka nocą świerszcze; 500 m nad ziemią tylko wiatr; wodospad na mapie 3 gra. Brzmienia nie były słuchane — do oceny przez gracza.
