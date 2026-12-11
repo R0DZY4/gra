@@ -1514,3 +1514,12 @@ Co można zmienić: siłę odcienia każdego drzewa (`CrownTint` w `VegetationVi
 - Korona z wielu brył wystawała ponad obszar, którym sprawdzamy, czy kwadrat lasu jest w kadrze. Dodany zapas 30%.
 - Zabezpieczenie przed dzieleniem przez zero w cieniowaniu stożka (dziś żaden stożek nie ma zerowej wysokości).
 - Zostawione, jak są: przy skrajnych drzewach odcień dochodzi do brzegu palety (płaski kolor, bez błędu); powalone drzewo ma jaśniejszy bok zamiast wierzchu; 3 wersje to do 3 razy więcej wywołań rysowania dla drzew.
+
+## 2026-12-11 — Spokojna rzeka, ptaki z przerwami, ciszej
+
+- Gracz: rzeka brzmi jak rwąca, a większość płynie spokojnie — zmienić i ściszyć; ptaki ściszyć, żeby nie było ich słychać ciągiem, tylko z losowymi przerwami, i dodać więcej ptaków; wiatr też ściszyć.
+- Rzeka: nowy dźwięk, czyli niski, miękki szmer (filtr ok. 650 Hz zamiast 2400 Hz) i rzadkie, delikatne pluski w małych skupiskach. Głośność 0,4 -> 0,25.
+- Ptaki: zamiast jednej pętli z wieloma głosami są pojedyncze krótkie śpiewy 9 gatunków (zięba, kos, bogatka, kukułka, rudzik, strzyżyk, grzywacz, drozd śpiewak, bębnienie dzięcioła), po 2 odmiany. Każdy śpiew dochodzi z losowego miejsca w koronach blisko kamery, z lekko zmienioną wysokością. Śpiewają najwyżej 3 naraz, między śpiewami są losowe przerwy, a co ok. czwarty raz cisza na 12–30 s. Głośność 0,28 -> 0,2.
+- Wiatr: głośność 0,45 -> 0,28.
+- Sprawdzone w Unity (w trybie edycji, bo gra nie chciała się uruchomić przy edytorze w tle), na 10 minutach: o 7:00 81 śpiewów (przerwy między początkami 1,9–29 s, mediana 4 s), o 13:00 43 (mediana 12,5 s), nocą 0; słychać wszystkie 9 gatunków. Brzmień nie słuchałem.
+- „Więcej ptaków” zrozumiałem jako więcej rodzajów głosów, a nie więcej ptaków widocznych w grze.

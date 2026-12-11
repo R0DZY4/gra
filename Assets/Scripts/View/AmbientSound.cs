@@ -4,13 +4,13 @@
 // W projekcie nie ma nagrań, więc wszystkie dźwięki są składane w kodzie przy starcie gry (AmbientSynth niżej):
 // szumy filtrowane jak woda i wiatr, krótkie ćwierknięcia, rechot, cykanie i pohukiwanie. Każdy to pętla kilku sekund.
 //
-// - Rzeka: jedno źródło dźwięku stoi zawsze w najbliższym kamerze punkcie rzeki, więc szum rośnie, gdy kamera
-//   się zbliża (do ok. 15 m pełna głośność, cichnie do ok. 400 m). Szersza rzeka szumi głośniej.
+// - Rzeka: spokojny, cichy szmer z delikatnym pluskaniem (większość rzek płynie spokojnie). Jedno źródło dźwięku
+//   stoi zawsze w najbliższym kamerze punkcie rzeki, więc szum rośnie, gdy kamera się zbliża (do ok. 15 m pełna głośność, cichnie do ok. 400 m). Szersza rzeka szumi głośniej.
 // - Wodospad: źródło przy każdym wodospadzie, słychać go z dalej (do ok. 700 m); im wyższy próg, tym głośniej.
 // - Wiatr: słychać go wysoko w górach (na halach, skałach i śniegu) i gdy kamera jest wysoko nad ziemią.
 // - Ptaki w lesie: za dnia, najwięcej rano i wieczorem (jak ptaki w BirdView). Słychać je tylko z bliska
-//   (decyzja gracza z 2026-12-11): śpiewają z najbliższego kamerze miejsca lasu, pełną głośnością do ok. 15 m
-//   od koron, cichną do zera ok. 110 m od nich.
+//   (pełna głośność do ok. 15 m od koron, cisza od ok. 110 m) i nie bez przerwy: pojedyncze śpiewy 9 gatunków
+//   z losowych miejsc w koronach, z losowymi przerwami (decyzje gracza z 2026-12-11).
 // - Żaby: nad mokradłami i stawami, najgłośniej wieczorem i w nocy.
 // - Nocą: świerszcze na łąkach i od czasu do czasu sowa w lesie (z boku, w innym miejscu za każdym razem).
 //
@@ -25,22 +25,25 @@ namespace Osada.View
     public sealed class AmbientSound
     {
         // [propozycja Claude] Głośności poszczególnych dźwięków (0..1) w najlepszym miejscu i porze.
-        const float RiverVolume = 0.4f, WaterfallVolume = 0.9f, WindVolume = 0.45f;
-        const float ForestBirdVolume = 0.28f, FrogVolume = 0.4f, CricketVolume = 0.22f, OwlVolume = 0.6f;
+        const float RiverVolume = 0.25f, WaterfallVolume = 0.9f, WindVolume = 0.28f;
+        const float ForestBirdVolume = 0.2f, FrogVolume = 0.4f, CricketVolume = 0.22f, OwlVolume = 0.6f;
         const float SampleRadius = 90f;   // m wokół kamery, z których liczymy, ile jest lasu, wody i łąki
         const float BirdHearFull = 15f, BirdHearMax = 110f;   // m: ptaki w lesie pełną głośnością i granica słyszenia
 
-        static AudioClip riverClip, waterfallClip, windClip, birdsClip, frogsClip, cricketsClip, owlClip;
+        static AudioClip riverClip, waterfallClip, windClip, frogsClip, cricketsClip, owlClip;
+        static AudioClip[] birdSongs;
 
         readonly MapData map;
         readonly GameObject root;
-        readonly AudioSource river, wind, birds, frogs, crickets, owl;
+        readonly AudioSource river, wind, frogs, crickets, owl;
+        readonly AudioSource[] birdVoices = new AudioSource[3];
+        readonly List<Vector3> forestSpots = new List<Vector3>();
         readonly List<AudioSource> waterfalls = new List<AudioSource>();
         readonly System.Random random = new System.Random(5);
         readonly float haleStart;
-        float sampleTimer, owlTimer = 20f;
+        float sampleTimer, owlTimer = 20f, birdTimer = 2f;
         float forestShare, wetShare, meadowShare, mountainShare, riverWidth = 10f;
-        Vector3 riverPoint, forestPoint = new Vector3(0, -10000f, 0);
+        Vector3 riverPoint;
 
         public AmbientSound(MapData map, Transform parent)
         {
@@ -51,11 +54,13 @@ namespace Osada.View
 
             river = NewSource("River", riverClip, true, 15f, 400f);
             wind = NewSource("Wind", windClip, false);
-            // Ptaki w lesie (decyzja gracza z 2026-12-11): słychać je dopiero, gdy kamera jest blisko lasu, w którym
-            // śpiewają. Dźwięk stoi w najbliższym kamerze miejscu lasu, na wysokości koron, i cichnie do zera
-            // ok. 110 m od niego.
-            birds = NewSource("Forest birds", birdsClip, true, BirdHearFull, BirdHearMax);
-            birds.rolloffMode = AudioRolloffMode.Linear;
+            // Ptaki w lesie (decyzje gracza z 2026-12-11): słychać je tylko z bliska i nie bez przerwy. Każdy śpiew to
+            // pojedynczy krótki zwrot jednego ptaka, z losowego miejsca w koronach blisko kamery; między nimi przerwy.
+            for (int k = 0; k < birdVoices.Length; k++)
+            {
+                birdVoices[k] = NewSource("Forest bird", null, true, BirdHearFull, BirdHearMax, loop: false);
+                birdVoices[k].rolloffMode = AudioRolloffMode.Linear;
+            }
             frogs = NewSource("Frogs", frogsClip, false);
             crickets = NewSource("Crickets", cricketsClip, false);
             owl = NewSource("Owl", owlClip, true, 30f, 600f, loop: false);
@@ -121,9 +126,6 @@ namespace Osada.View
                 FindRiverPoint(eye);
             }
             river.transform.position = riverPoint;
-            // Płynnie, żeby dźwięk nie skakał z miejsca na miejsce; z daleka od razu.
-            var bp = birds.transform.position;
-            birds.transform.position = (bp - forestPoint).sqrMagnitude > 200f * 200f ? forestPoint : Vector3.MoveTowards(bp, forestPoint, dt * 40f);
 
             float dayBirds = BirdActivity(hour);
             float night = NightFactor(hour);
@@ -136,7 +138,7 @@ namespace Osada.View
 
             Fade(river, RiverVolume * Mathf.Clamp01(0.4f + riverWidth / 25f), dt);
             Fade(wind, windTarget, dt);
-            Fade(birds, ForestBirdVolume * Mathf.Clamp01(0.4f + forestShare) * dayBirds, dt);
+            UpdateBirdSongs(dt, dayBirds * Mathf.Clamp01(0.4f + forestShare));
             Fade(frogs, FrogVolume * wetShare * Mathf.Lerp(0.25f, 1f, dusk) * near, dt);
             Fade(crickets, CricketVolume * meadowShare * night * near, dt);
 
@@ -158,6 +160,37 @@ namespace Osada.View
                 }
             }
         }
+
+        // Ptaki w lesie: co jakiś czas jeden ptak śpiewa krótki zwrot z losowego miejsca w koronach blisko kamery.
+        // [propozycja Claude] Przy pełnej aktywności (rano, gęsty las) śpiew co ok. 1,5–5 s, w południe rzadziej;
+        // co ok. czwarty raz dłuższa cisza (12–30 s). Śpiewają najwyżej 3 ptaki naraz.
+        void UpdateBirdSongs(float dt, float activity)
+        {
+            birdTimer -= dt;
+            if (birdTimer > 0f)
+                return;
+            float gap = Mathf.Lerp(14f, 3f, activity) * Rnd(0.5f, 1.6f);
+            birdTimer = random.NextDouble() < 0.25 ? Rnd(12f, 30f) : gap;
+            if (activity < 0.03f || forestSpots.Count == 0)
+                return;
+            AudioSource voice = null;
+            foreach (var v in birdVoices)
+                if (!v.isPlaying)
+                {
+                    voice = v;
+                    break;
+                }
+            if (voice == null)
+                return;
+            var spot = forestSpots[random.Next(forestSpots.Count)];
+            voice.transform.position = spot + new Vector3(Rnd(-5f, 5f), Rnd(-4f, 6f), Rnd(-5f, 5f));
+            voice.clip = birdSongs[random.Next(birdSongs.Length)];
+            voice.volume = ForestBirdVolume * Rnd(0.6f, 1f);
+            voice.pitch = Rnd(0.93f, 1.07f);
+            voice.Play();
+        }
+
+        float Rnd(float a, float b) => a + (float)random.NextDouble() * (b - a);
 
         static float Sq(float x) => x * x;
 
@@ -211,26 +244,17 @@ namespace Osada.View
             meadowShare = Mathf.Clamp01(meadow / (float)total * 1.4f);
             mountainShare = mountain / (float)total;
 
-            // Najbliższe kamerze miejsce lasu (co 10 m, do ok. 100 m), na wysokości koron: stąd śpiewają ptaki.
-            float best = float.MaxValue;
-            var found = new Vector3(0, -10000f, 0);
+            // Miejsca lasu wokół kamery (co 10 m, do ok. 100 m), na wysokości koron: stąd śpiewają ptaki.
+            forestSpots.Clear();
             for (int gz = -10; gz <= 10; gz++)
             for (int gx = -10; gx <= 10; gx++)
             {
                 float x = eye.x + gx * 10f, z = eye.z + gz * 10f;
                 if (x < 0 || z < 0 || x >= MapData.SizeMeters || z >= MapData.SizeMeters)
                     continue;
-                if (map.Forest[MapData.Index((int)x, (int)z)] < 1)
-                    continue;
-                var p = new Vector3(x, map.HeightAt(x, z) + 12f, z);
-                float d = (p - eye).sqrMagnitude;
-                if (d < best)
-                {
-                    best = d;
-                    found = p;
-                }
+                if (map.Forest[MapData.Index((int)x, (int)z)] >= 1)
+                    forestSpots.Add(new Vector3(x, map.HeightAt(x, z) + 12f, z));
             }
-            forestPoint = found;
         }
 
         // Najbliższy kamerze punkt na którejś rzece (na lustrze wody).
@@ -269,7 +293,7 @@ namespace Osada.View
             riverClip = AmbientSynth.River();
             waterfallClip = AmbientSynth.Waterfall();
             windClip = AmbientSynth.Wind();
-            birdsClip = AmbientSynth.ForestBirds();
+            birdSongs = AmbientSynth.BirdSongs();
             frogsClip = AmbientSynth.Frogs();
             cricketsClip = AmbientSynth.Crickets();
             owlClip = AmbientSynth.Owl();
@@ -352,32 +376,44 @@ namespace Osada.View
             }
         }
 
-        // Rzeka: szum w środku pasma, który lekko faluje, i bulgotanie (krótkie, opadające tony).
+        // Rzeka (decyzja gracza z 2026-12-11: większość rzek płynie spokojnie, więc nie brzmi jak rwąca woda):
+        // cichy, miękki, niski szmer, który powoli faluje, i od czasu do czasu delikatne pluski i bulgotanie
+        // w małych skupiskach, jak woda opływająca kamień przy brzegu.
         public static AudioClip River()
         {
             var r = new System.Random(11);
-            int fade = Rate / 2, n = Rate * 8 + fade;
+            int fade = Rate, n = Rate * 12 + fade;
             var x = Pink(n, r);
-            HighPass(x, 180f);
-            LowPass(x, 2400f);
+            HighPass(x, 90f);
+            LowPass(x, 650f);
+            LowPass(x, 900f);
+            Normalize(x, 0.3f);
             for (int i = 0; i < n; i++)
-                x[i] *= 0.85f + 0.15f * Mathf.Sin(i * TwoPi * 0.37f / Rate) * Mathf.Sin(i * TwoPi * 0.11f / Rate + 1f);
-            int bubbles = 8 * 18;
-            for (int k = 0; k < bubbles; k++)
             {
-                int start = r.Next(n - Rate / 10);
-                float f = 450f + (float)r.NextDouble() * 1100f, amp = 0.04f + (float)r.NextDouble() * 0.08f;
-                int len = Rate / 25 + r.Next(Rate / 25);
-                float phase = 0;
-                for (int i = 0; i < len; i++)
+                float s = i / (float)Rate;
+                x[i] *= 0.75f + 0.25f * Mathf.Sin(s * TwoPi / 5.3f) * Mathf.Sin(s * TwoPi / 2.1f + 0.7f);
+            }
+            int groups = 12 * 3;
+            for (int g = 0; g < groups; g++)
+            {
+                int center = r.Next(n - Rate);
+                int count = 2 + r.Next(5);
+                for (int k = 0; k < count; k++)
                 {
-                    float t = i / (float)len;
-                    phase += TwoPi * f * (1f + t * 0.6f) / Rate;   // bąbel: ton lekko rośnie
-                    x[start + i] += Mathf.Sin(phase) * amp * Mathf.Sin(t * Mathf.PI) * (1f - t);
+                    int start = center + r.Next(Rate * 6 / 10);
+                    float f = 280f + (float)r.NextDouble() * 700f, amp = 0.08f + (float)r.NextDouble() * 0.17f;
+                    int len = Rate / 30 + r.Next(Rate / 20);
+                    float phase = 0;
+                    for (int i = 0; i < len && start + i < n; i++)
+                    {
+                        float t = i / (float)len;
+                        phase += TwoPi * f * (1f + t * 0.5f) / Rate;   // bąbel: ton lekko rośnie
+                        x[start + i] += Mathf.Sin(phase) * amp * Mathf.Sin(t * Mathf.PI) * Mathf.Pow(1f - t, 1.5f);
+                    }
                 }
             }
             var y = Loop(x, fade);
-            Normalize(y, 0.8f);
+            Normalize(y, 0.7f);
             return Make("River", y);
         }
 
@@ -422,46 +458,192 @@ namespace Osada.View
             return Make("Wind", y);
         }
 
-        // Ptaki w lesie: kilka głosów (gwizdy w górę, trele, dwa tony), rozrzuconych w czasie, z lekkim pogłosem.
-        public static AudioClip ForestBirds()
+        // Ptaki w lesie: osobne, krótkie śpiewy kilku gatunków (po 2 odmiany każdego), puszczane pojedynczo
+        // z przerwami (AmbientSound). Uproszczone naśladowanie: zięba, kos, bogatka, kukułka, rudzik, strzyżyk,
+        // grzywacz, drozd śpiewak i bębnienie dzięcioła.
+        public static AudioClip[] BirdSongs()
         {
             var r = new System.Random(14);
-            int n = Rate * 12;
-            var x = new float[n];
-            int calls = 26;
-            for (int k = 0; k < calls; k++)
+            var songs = new List<AudioClip>();
+            for (int v = 0; v < 2; v++)
             {
-                int start = r.Next(n - Rate);
-                float amp = 0.15f + (float)r.NextDouble() * 0.35f;
-                int kind = r.Next(3);
-                float baseF = 2400f + (float)r.NextDouble() * 1800f;
-                if (kind == 0)
-                {
-                    // Seria gwizdów w górę.
-                    int notes = 3 + r.Next(4);
-                    for (int m = 0; m < notes; m++)
-                        Tone(x, start + m * Rate / 8, Rate / 12, baseF, baseF * 1.4f, amp, 0f);
-                }
-                else if (kind == 1)
-                {
-                    // Trel: szybkie drganie siły tonu.
-                    Tone(x, start, Rate * 6 / 10, baseF, baseF * 1.05f, amp * 0.8f, 24f + (float)r.NextDouble() * 10f);
-                }
-                else
-                {
-                    // Dwa tony: wyżej i niżej.
-                    Tone(x, start, Rate / 7, baseF, baseF, amp, 0f);
-                    Tone(x, start + Rate / 5, Rate / 6, baseF * 0.8f, baseF * 0.78f, amp, 0f);
-                }
+                songs.Add(Song("Chaffinch", Chaffinch(r)));
+                songs.Add(Song("Blackbird", Blackbird(r)));
+                songs.Add(Song("GreatTit", GreatTit(r)));
+                songs.Add(Song("Cuckoo", Cuckoo(r)));
+                songs.Add(Song("Robin", Robin(r)));
+                songs.Add(Song("Wren", Wren(r)));
+                songs.Add(Song("WoodPigeon", WoodPigeon(r)));
+                songs.Add(Song("Thrush", Thrush(r)));
+                songs.Add(Song("Woodpecker", Woodpecker(r)));
             }
-            // Pogłos lasu: dwa krótkie odbicia.
-            for (int i = n - 1; i >= 0; i--)
+            return songs.ToArray();
+        }
+
+        static float Rnd(System.Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
+        static int At(float seconds) => (int)(seconds * Rate);
+
+        // Lekki pogłos lasu (dwa krótkie odbicia) i wyrównanie głośności.
+        static AudioClip Song(string name, float[] x)
+        {
+            for (int i = x.Length - 1; i >= 0; i--)
             {
                 if (i >= Rate / 17) x[i] += x[i - Rate / 17] * 0.25f;
                 if (i >= Rate / 9) x[i] += x[i - Rate / 9] * 0.12f;
             }
             Normalize(x, 0.7f);
-            return Make("ForestBirds", x);
+            return Make(name, x);
+        }
+
+        // Zięba: przyspieszająca seria opadających nut zakończona zamaszystym zawijasem w dół.
+        static float[] Chaffinch(System.Random r)
+        {
+            var x = new float[At(2.6f)];
+            int notes = 9 + r.Next(4);
+            float t = 0.1f, f = Rnd(r, 4600f, 5200f);
+            for (int m = 0; m < notes; m++)
+            {
+                Tone(x, At(t), At(0.05f), f, f * 0.85f, 0.6f, 0f);
+                t += Mathf.Lerp(0.14f, 0.07f, m / (float)notes);
+                f *= 0.975f;
+            }
+            Tone(x, At(t + 0.03f), At(0.28f), 4300f, 2500f, 0.8f, 0f);
+            return x;
+        }
+
+        // Kos: niski, fletowy, melodyjny zwrot z kilku nut z poślizgami, na końcu cichy, wysoki szczebiot.
+        static float[] Blackbird(System.Random r)
+        {
+            var x = new float[At(3f)];
+            int notes = 5 + r.Next(4);
+            float t = 0.08f;
+            for (int m = 0; m < notes; m++)
+            {
+                float len = Rnd(r, 0.12f, 0.3f), f = Rnd(r, 1300f, 2600f);
+                Tone(x, At(t), At(len), f, f * Rnd(r, 0.8f, 1.2f), 0.7f, 0f);
+                t += len + Rnd(r, 0.03f, 0.1f);
+            }
+            for (int m = 0; m < 3; m++)
+                Tone(x, At(t + m * 0.06f), At(0.04f), Rnd(r, 5000f, 6200f), Rnd(r, 4500f, 6000f), 0.18f, 0f);
+            return x;
+        }
+
+        // Bogatka: „ti-ta, ti-ta, ti-ta”: na zmianę wysoka i niższa nuta.
+        static float[] GreatTit(System.Random r)
+        {
+            int reps = 3 + r.Next(3);
+            var x = new float[At(0.3f * reps + 0.3f)];
+            float hi = Rnd(r, 5000f, 5600f), lo = hi * Rnd(r, 0.66f, 0.74f);
+            for (int m = 0; m < reps; m++)
+            {
+                Tone(x, At(0.1f + m * 0.3f), At(0.08f), hi, hi * 0.97f, 0.7f, 0f);
+                Tone(x, At(0.21f + m * 0.3f), At(0.1f), lo, lo * 0.95f, 0.7f, 0f);
+            }
+            return x;
+        }
+
+        // Kukułka: „ku-ku” kilka razy, niskie, czyste tony.
+        static float[] Cuckoo(System.Random r)
+        {
+            int reps = 2 + r.Next(3);
+            var x = new float[At(0.95f * reps + 0.3f)];
+            float f = Rnd(r, 660f, 720f);
+            for (int m = 0; m < reps; m++)
+            {
+                Tone(x, At(0.1f + m * 0.95f), At(0.2f), f, f * 0.98f, 0.8f, 0f);
+                Tone(x, At(0.38f + m * 0.95f), At(0.32f), f * 0.8f, f * 0.77f, 0.8f, 0f);
+            }
+            return x;
+        }
+
+        // Rudzik: cienkie, wysokie, zmienne nuty i krótkie trele, raz wyżej, raz niżej.
+        static float[] Robin(System.Random r)
+        {
+            var x = new float[At(2.4f)];
+            float t = 0.08f;
+            while (t < 2.1f)
+            {
+                float len = Rnd(r, 0.04f, 0.13f), f = Rnd(r, 3500f, 7000f);
+                bool trill = r.NextDouble() < 0.25;
+                Tone(x, At(t), At(trill ? len * 2.5f : len), f, f * Rnd(r, 0.75f, 1.25f), 0.5f, trill ? Rnd(r, 25f, 40f) : 0f);
+                t += (trill ? len * 2.5f : len) + Rnd(r, 0.02f, 0.12f);
+            }
+            return x;
+        }
+
+        // Strzyżyk: bardzo szybkie, głośne trele wysoko, kilka odcinków na różnej wysokości.
+        static float[] Wren(System.Random r)
+        {
+            var x = new float[At(2.3f)];
+            float t = 0.08f;
+            for (int m = 0; m < 5; m++)
+            {
+                float len = Rnd(r, 0.2f, 0.45f), f = Rnd(r, 4500f, 6500f);
+                Tone(x, At(t), At(len), f, f * Rnd(r, 0.9f, 1.1f), 0.6f, Rnd(r, 35f, 55f));
+                t += len + Rnd(r, 0.01f, 0.05f);
+            }
+            return x;
+        }
+
+        // Grzywacz: niskie, miękkie gruchanie „hu-HUU-hu, hu-hu”.
+        static float[] WoodPigeon(System.Random r)
+        {
+            var x = new float[At(2.6f)];
+            float f = Rnd(r, 420f, 480f);
+            Tone(x, At(0.1f), At(0.25f), f, f * 0.95f, 0.5f, 0f);
+            Tone(x, At(0.45f), At(0.5f), f * 1.08f, f, 0.8f, 0f);
+            Tone(x, At(1.05f), At(0.25f), f, f * 0.95f, 0.5f, 0f);
+            Tone(x, At(1.6f), At(0.22f), f, f * 0.95f, 0.5f, 0f);
+            Tone(x, At(1.95f), At(0.3f), f, f * 0.92f, 0.5f, 0f);
+            LowPass(x, 1500f);
+            return x;
+        }
+
+        // Drozd śpiewak: krótki motyw z 2–3 nut powtórzony 2–3 razy, potem nowy motyw.
+        static float[] Thrush(System.Random r)
+        {
+            var x = new float[At(3f)];
+            float t = 0.08f;
+            for (int motif = 0; motif < 2; motif++)
+            {
+                int notes = 2 + r.Next(2), reps = 2 + r.Next(2);
+                var fs = new float[notes];
+                for (int k = 0; k < notes; k++)
+                    fs[k] = Rnd(r, 2000f, 4200f);
+                for (int rep = 0; rep < reps; rep++)
+                {
+                    for (int k = 0; k < notes; k++)
+                    {
+                        Tone(x, At(t), At(0.07f), fs[k], fs[k] * 1.1f, 0.6f, 0f);
+                        t += 0.1f;
+                    }
+                    t += 0.08f;
+                }
+                t += 0.25f;
+            }
+            return x;
+        }
+
+        // Dzięcioł: bębnienie, ok. 15–20 szybkich stuknięć na sekundę, na końcu słabnie.
+        static float[] Woodpecker(System.Random r)
+        {
+            var x = new float[At(1.3f)];
+            float rate = Rnd(r, 15f, 20f), length = Rnd(r, 0.7f, 1f);
+            int knocks = (int)(rate * length);
+            for (int k = 0; k < knocks; k++)
+            {
+                int start = At(0.05f + k / rate);
+                float amp = 1f - 0.6f * k / knocks;
+                float phase = 0;
+                for (int i = 0; i < At(0.012f); i++)
+                {
+                    float env = Mathf.Exp(-i / (Rate * 0.003f));
+                    phase += TwoPi * 900f / Rate;
+                    x[start + i] += (Mathf.Sin(phase) * 0.7f + ((float)r.NextDouble() * 2f - 1f) * 0.5f) * env * amp;
+                }
+            }
+            LowPass(x, 3000f);
+            return x;
         }
 
         // Ton od f0 do f1 z miękkim początkiem i końcem; tremolo (Hz) > 0 robi z niego trel.
