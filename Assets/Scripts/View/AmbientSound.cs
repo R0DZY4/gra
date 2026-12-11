@@ -25,8 +25,8 @@ namespace Osada.View
     public sealed class AmbientSound
     {
         // [propozycja Claude] Głośności poszczególnych dźwięków (0..1) w najlepszym miejscu i porze.
-        const float RiverVolume = 0.55f, WaterfallVolume = 0.9f, WindVolume = 0.45f;
-        const float ForestBirdVolume = 0.4f, FrogVolume = 0.4f, CricketVolume = 0.22f, OwlVolume = 0.6f;
+        const float RiverVolume = 0.4f, WaterfallVolume = 0.9f, WindVolume = 0.45f;
+        const float ForestBirdVolume = 0.28f, FrogVolume = 0.4f, CricketVolume = 0.22f, OwlVolume = 0.6f;
         const float SampleRadius = 90f;   // m wokół kamery, z których liczymy, ile jest lasu, wody i łąki
         const float BirdHearFull = 15f, BirdHearMax = 110f;   // m: ptaki w lesie pełną głośnością i granica słyszenia
 

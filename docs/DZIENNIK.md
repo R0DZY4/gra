@@ -1486,3 +1486,8 @@ Co można zmienić: siłę kołysania (stałe w `VegetationView.cs`), częstoś�
 - Gracz: ptaki ma być słychać dopiero, gdy kamera jest blisko nich.
 - `AmbientSound.cs`: śpiew ptaków nie jest już tłem słyszanym wszędzie, gdzie wokół jest las. To źródło 3D w najbliższym kamerze miejscu lasu (szukane co 10 m do ok. 100 m), na wysokości koron, przesuwane płynnie. Głośność spada liniowo: pełna do 15 m, zero od 110 m.
 - Sprawdzone w Unity (głośności): kamera 20 m nad lasem ~0,38, 60 m ~0,25, 150 m i wyżej cisza.
+
+## 2026-12-11 — Ciszej ptaki w lesie i rzeka
+
+- Gracz: trochę ściszyć ptaki i rzekę.
+- `AmbientSound.cs`: głośność ptaków w lesie 0,4 -> 0,28, rzeki 0,55 -> 0,4 (obie ok. 30% ciszej). Tylko zmiana liczb, bez sprawdzania w Unity.
