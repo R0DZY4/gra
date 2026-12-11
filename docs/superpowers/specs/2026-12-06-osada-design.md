@@ -235,7 +235,7 @@ Dzięki temu:
   - Chmury barwią się z porą dnia: przy zachodzie są różowo-pomarańczowe, a nocą ciemne.
 - **Cienie chmur na ziemi:** każdy cień leży dokładnie pod swoją chmurą, przy obecnym kierunku słońca; rano i wieczorem jest daleko przesunięty. Cienie przesuwają się razem z chmurami po łąkach, lasach, górach i wodzie.
   - **[decyzja gracza z 2026-12-10]** Cienie mają być wyraźnie widać na mapie.
-  - **[propozycja Claude]** W cieniu chmury słońce słabnie o ok. 75%, a światło nieba o ok. 37% (na terenie, trawie, kwiatach i wodzie; drzewom tylko słońce). Cienie są liczone co klatkę na obszarze 12 km wokół kamery.
+  - **[decyzja gracza z 2026-12-11: cień trochę słabszy]** W cieniu chmury słońce słabnie o ok. 60%, a światło nieba o ok. 30% (na terenie, trawie, kwiatach i wodzie; drzewom tylko słońce). Cienie są liczone co klatkę na obszarze 12 km wokół kamery.
 - Tylko wygląd: nic nie zmienia w symulacji poza godziną startu.
 
 ### 5.5 Osadnicy

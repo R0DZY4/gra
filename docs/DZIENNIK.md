@@ -1435,3 +1435,9 @@ Gracz pokazał trzy zrzuty i opisał, co wygląda nienaturalnie:
   - bagno z bliska, ze średniej wysokości i z góry: ciemniejsza woda, cieńsza i bardziej poszarpana mgła.
 - Nie sprawdzone w grze na żywo: zmiana prędkości chmur przy x2 i x4, liczba klatek na sekundę przy pełnej rozdzielczości obrazu do odbić.
 - Z bliska pod małym kątem bagno nadal jest jasne. To prawidłowe: pod małym kątem woda odbija głównie niebo.
+
+## 2026-12-11 — Słabsze cienie chmur
+
+- Gracz: cień z chmur ma być trochę słabszy.
+- Siła cienia chmur zmniejszona z 0,75 do 0,6: w cieniu dochodzi teraz ok. 40% słońca zamiast 25%, a światło nieba słabnie o ok. 30% zamiast 37%.
+- Zmiana jednej stałej w `SkyView.cs`; nie oglądana w grze.

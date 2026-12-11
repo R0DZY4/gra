@@ -33,7 +33,7 @@ namespace Osada.View
         const float CloudBoxHalf = 5600f;               // pudło, na którym rysujemy chmury 3D (w zasięgu kamery 9 km)
         const float CookieArea = 12000f;
         const int CookieResolution = 1024;
-        const float CloudShadowStrength = 0.75f;        // o tyle słabnie słońce w cieniu chmury (światło otoczenia o połowę tego)
+        const float CloudShadowStrength = 0.6f;         // o tyle słabnie słońce w cieniu chmury (światło otoczenia o połowę tego)
         // [decyzja gracza: chmury żywsze] Chmury płyną z wiatrem ok. 15 m/s (z zachodu), a ich kształt powoli się zmienia
         // (druga, szersza warstwa szumu płynie w innym kierunku).
         static readonly Vector2 WindMetersPerSecond = new Vector2(14f, 5f);
