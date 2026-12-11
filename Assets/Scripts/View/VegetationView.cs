@@ -161,7 +161,8 @@ namespace Osada.View
         internal const float ReedSway = 0.09f, SedgeSway = 0.08f, FernSway = 0.05f, StemFlutter = 0.03f;
 
         // [propozycja Claude] Siła odcienia każdego drzewa w koronach (OsadaTreeTone w VegetationWind.hlsl); 0 = wyłączony.
-        const float CrownTint = 1f;
+        // 1,6 ustawione na oko po zrzutach z gry: przy 1 różnice były prawie niewidoczne.
+        const float CrownTint = 1.6f;
 
         // Skala drzewa z niższą wysokością (przysadziste drzewo w górach), szerokość bez zmian.
         static Vector3 Squat(Vector3 scale, float squat) => new Vector3(scale.x, scale.y * squat, scale.z);

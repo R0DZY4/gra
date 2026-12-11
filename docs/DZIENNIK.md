@@ -1491,3 +1491,20 @@ Co można zmienić: siłę kołysania (stałe w `VegetationView.cs`), częstoś�
 
 - Gracz: trochę ściszyć ptaki i rzekę.
 - `AmbientSound.cs`: głośność ptaków w lesie 0,4 -> 0,28, rzeki 0,55 -> 0,4 (obie ok. 30% ciszej). Tylko zmiana liczb, bez sprawdzania w Unity.
+
+## 2026-12-11 — Drzewa dokładniejsze, różnorodne i w niejednolitych kolorach
+
+Gracz: styl drzew się podoba, ale mają być dokładniejsze, bardziej różnorodne i nie w jednolitych kolorach. Wybrał sposób A (kolor zapisany w bryle, kilka wersji kształtu, odcień każdego drzewa). Projekt: `docs/superpowers/specs/2026-12-11-drzewa-design.md`, plan: `docs/superpowers/plans/2026-12-11-drzewa.md`.
+
+- **Odcień w bryle i paleta** (`VegetationView.cs`, `Vegetation.shader`, `VegetationWind.hlsl`): `MeshBuilder` zapisuje odcień każdego wierzchołka w UV (jasność i barwa: żółtawa albo sinawa). Materiały drzew mają paletę 32×32 (`BuildTonePalette`), którą shader mnoży przez kolor. Krzaki, kamienie i rośliny mokradeł nie mają palety, więc wyglądają jak dotąd.
+- **Odcień każdego drzewa** liczony w shaderze z położenia drzewa (`OsadaTreeTone`): los dla każdego drzewa i łagodne płaty co ok. 60–75 m. Tylko na koronach, siła `CrownTint` = 1,6 (przy 1 różnice były prawie niewidoczne).
+- **Cieniowanie w drzewie:** wierzch bryły jaśniejszy, spód ciemniejszy, dolne bryły korony ciemniejsze, pień ciemnieje u dołu. Bryły korony różnią się odcieniem.
+- **3 wersje kształtu na gatunek** (świerk, liściaste, wierzba, olcha, samotne, brzoza). Wersja wynika z położenia drzewa, więc los widoku i reszta lasu się nie zmieniają. Powalone drzewa i drzewa na śniegu też mają wersje.
+- **Więcej szczegółu z bliska:** korona liściastych z bryły środkowej, 3–5 dużych i 3–5 drobnych brył oraz 2–4 konarów; wierzba ma drobne bryły zwisające nisko; świerk ma 5 pięter igliwia (było 3), każde lekko obrócone i przesunięte. Trójkąty na pierwszym poziomie: świerk 57 -> 95, liściaste 258 -> 462, wierzba 338 -> 482, samotne 433 -> 565, brzoza 478 -> 494, olcha 178 -> 374. Dalsze poziomy bez zmian.
+
+### Sprawdzone
+- Unity: kompilacja C# i shadera bez błędów i ostrzeżeń.
+- Zrzuty z gry (mapa 475646, południe i 17:17): las z bliska (widać konary, jaśniejsze wierzchy i różne odcienie drzew), ze średniej wysokości (las cętkowany kępami), z góry, świerk na śniegu. Kolory nie są pstrokate, wieczorem też wyglądają dobrze.
+- Nie sprawdzone: liczba klatek na sekundę, powalone drzewa z bliska, okolica za granicą mapy.
+
+Co można zmienić: siłę odcienia każdego drzewa (`CrownTint` w `VegetationView.cs`), rozrzut i wielkość płatów (`OsadaTreeTone` w `VegetationWind.hlsl`), cieniowanie w bryle (`CrownGradient`, `TrunkGradient`, `BlobToneSpread`, `BlobHueSpread`, `InnerShade`), liczbę brył i konarów (wywołania `Crown` w `BuildDeciduous` itd.).
