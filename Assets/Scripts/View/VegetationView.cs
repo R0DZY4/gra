@@ -449,7 +449,9 @@ namespace Osada.View
                     Variants[v] = new Layer(lods[v], materials, lodDistance);
             }
 
-            public void Add(int variant, Vector3 position, Matrix4x4 m, float height) => Variants[variant].Add(position, m, height);
+            // Korona z wielu brył wystaje trochę ponad wysokość i szerokość drzewa: zapas, żeby kwadrat lasu
+            // nie znikał z kadru za wcześnie.
+            public void Add(int variant, Vector3 position, Matrix4x4 m, float height) => Variants[variant].Add(position, m, height * 1.3f);
         }
 
         // Wołane co klatkę.
@@ -621,7 +623,8 @@ namespace Osada.View
             public void Cone(int submesh, int sides, float bottom, float top, float radius, float topRadius = 0, float twist = 0,
                              bool cap = true, float shadeGradient = 0)
             {
-                Vector2 Shade(Vector3 p) => Tone + new Vector2(((p.y - bottom) / (top - bottom) - 0.5f) * shadeGradient, 0);
+                Vector2 Shade(Vector3 p) => shadeGradient == 0 || top == bottom
+                    ? Tone : Tone + new Vector2(((p.y - bottom) / (top - bottom) - 0.5f) * shadeGradient, 0);
                 void Tri(Vector3 a, Vector3 b, Vector3 c) => Triangle(submesh, a, b, c, Shade(a), Shade(b), Shade(c));
                 for (int s = 0; s < sides; s++)
                 {
@@ -776,7 +779,7 @@ namespace Osada.View
         //   big: duże bryły dookoła środka, small: drobne bryły na obrzeżu, droop: drobne bryły niżej (wierzba),
         //   limbs: konary z pnia (od wysokości limbFrom) do dużych brył, limbRadius: grubość konaru u pnia.
         // Los zużywany jest tak samo na każdym poziomie szczegółów, więc wersja drzewa ma z bliska i z daleka ten sam zarys.
-        // Poziom 0: wszystkie bryły i konary; poziom 1: środek i jedna duża bryła; poziom 2: jedna bryła.
+        // Poziom 0: wszystkie bryły i konary; poziom 1: dwie bryły, poziom 2: jedna, obie w obrysie korony z poziomu 0.
         static void Crown(MeshBuilder b, System.Random r, int lod, int seed, Vector3 center, Vector3 extent, int big, int small,
                           float droop = 0, int limbs = 0, float limbFrom = 0.4f, float limbRadius = 0.028f)
         {
@@ -803,22 +806,40 @@ namespace Osada.View
             for (int k = 0; k < Mathf.Min(limbs, big); k++)
                 limbEnds.Add((limbFrom + Rnd(r, -0.05f, 0.08f), Vector3.Lerp(new Vector3(0, specs[k].center.y, 0), specs[k].center, 0.8f)));
 
+            // Obrys całej korony z bliska (środek i wszystkie bryły): z daleka korona ma ten sam rozmiar i środek,
+            // inaczej przy przejściu na prostszą bryłę korona by skakała.
+            Vector3 low = center - extent * 0.8f, high = center + extent * 0.8f;
+            foreach (var spec in specs)
+            {
+                low = Vector3.Min(low, spec.center - spec.radius);
+                high = Vector3.Max(high, spec.center + spec.radius);
+            }
+            Vector3 outlineCenter = (low + high) * 0.5f, outline = (high - low) * 0.5f;
+
             if (lod == 2)
             {
                 b.Tone = coreTone * 0.5f;
-                b.Blob(1, center, extent, seed, false, 0.3f, CrownGradient);
+                b.Blob(1, outlineCenter, Vector3.Scale(outline, new Vector3(1.08f, 0.95f, 1.08f)), seed, false, 0.3f, CrownGradient);
+                return;
+            }
+            if (lod == 1)
+            {
+                // Główna bryła i jaśniejsza czapa na wierzchu (wierzch korony w słońcu).
+                b.Tone = coreTone;
+                b.Blob(1, outlineCenter - new Vector3(0, outline.y * 0.1f, 0), Vector3.Scale(outline, new Vector3(1.08f, 0.85f, 1.08f)),
+                       seed, false, 0.3f, CrownGradient);
+                b.Tone = new Vector2(InnerShade * 0.5f, coreTone.y);
+                b.Blob(1, outlineCenter + new Vector3(0, outline.y * 0.4f, 0), Vector3.Scale(outline, new Vector3(0.6f, 0.55f, 0.6f)),
+                       seed + 1, false, 0.3f, CrownGradient);
                 return;
             }
             b.Tone = coreTone;
             b.Blob(1, center, extent * 0.8f, seed, false, 0.3f, CrownGradient);
             for (int k = 0; k < specs.Count; k++)
             {
-                if (lod == 1 && k > 0)
-                    break;
                 b.Tone = specs[k].tone;
-                b.Blob(1, specs[k].center, specs[k].radius, seed + 1 + k, lod == 0 && specs[k].big, 0.3f, CrownGradient);
+                b.Blob(1, specs[k].center, specs[k].radius, seed + 1 + k, specs[k].big, 0.3f, CrownGradient);
             }
-            if (lod == 0)
             {
                 b.Tone = new Vector2(-0.03f, 0);
                 foreach (var (from, to) in limbEnds)

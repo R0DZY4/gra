@@ -1508,3 +1508,9 @@ Gracz: styl drzew się podoba, ale mają być dokładniejsze, bardziej różnoro
 - Nie sprawdzone: liczba klatek na sekundę, powalone drzewa z bliska, okolica za granicą mapy.
 
 Co można zmienić: siłę odcienia każdego drzewa (`CrownTint` w `VegetationView.cs`), rozrzut i wielkość płatów (`OsadaTreeTone` w `VegetationWind.hlsl`), cieniowanie w bryle (`CrownGradient`, `TrunkGradient`, `BlobToneSpread`, `BlobHueSpread`, `InnerShade`), liczbę brył i konarów (wywołania `Crown` w `BuildDeciduous` itd.).
+
+### Poprawki po przeglądzie
+- Z daleka korona była o ok. 20–35% węższa niż z bliska i przesunięta w bok, więc przy 160 m drzewo „skakało”. Teraz bryły dalszych poziomów są liczone z obrysu wszystkich brył bliskiego poziomu: środek i wysokość się zgadzają, szerokość z dokładnością do ok. 10% (pomiar brył w Unity przed i po poprawce).
+- Korona z wielu brył wystawała ponad obszar, którym sprawdzamy, czy kwadrat lasu jest w kadrze. Dodany zapas 30%.
+- Zabezpieczenie przed dzieleniem przez zero w cieniowaniu stożka (dziś żaden stożek nie ma zerowej wysokości).
+- Zostawione, jak są: przy skrajnych drzewach odcień dochodzi do brzegu palety (płaski kolor, bez błędu); powalone drzewo ma jaśniejszy bok zamiast wierzchu; 3 wersje to do 3 razy więcej wywołań rysowania dla drzew.
