@@ -93,7 +93,7 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
   Pas trzciny nie otacza oczka równo dookoła. Ma przerwy, w których woda dochodzi do samego brzegu, i jest szerszy w płytkich zatoczkach. *(Zrobione: przerwy są co kilkadziesiąt metrów, w jeziorze trzcina kończy się na ok. 1 m głębokości, a przy oczkach bagna jest węższa. Wszystkie rośliny to tylko obraz.)*
 - [x] Trzcina także nad rzekami, wzdłuż spokojnych odcinków, po wewnętrznej stronie zakoli, gdzie nurt jest słaby. Nad rwącymi odcinkami i przy wodospadach jej nie ma. *(Zrobione 2026-12-10. Po wewnętrznej stronie zakola pas ma do ok. 8 m, po zewnętrznej prawie go nie ma.)*
 - [x] Dokładniejsza rzęsa: zamiast jednolitej, jaskrawej płachty kożuch drobnych listków, z ząbkowanym brzegiem i przerwami wolnej wody. *(Zrobione 2026-12-10.)*
-- [x] **Lekka mgła nad bagnami** (pomysł autora z 2026-12-09): niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą, powoli płynąca. Pnie i trzcina z niej wystają. Słabsza także nad starorzeczami i stawami. Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z kosztownej mgły przestrzennej.
+- [x] **Lekka mgła nad bagnami** (pomysł autora z 2026-12-09; 2026-12-10 poprawione tak, że mgła leży tylko nad wodą bagna, a na kępy i zbocza wychodzi tylko jej miękki skraj): niska, do kilku metrów, cienka i nierówna, gęstsza nad wodą, powoli płynąca. Pnie i trzcina z niej wystają. Słabsza także nad starorzeczami i stawami. Zrobiona z półprzezroczystych płatów nisko nad ziemią, a nie z kosztownej mgły przestrzennej.
   - **Mgła jest zawsze, ale lekka (decyzja autora z 2026-12-10).** Nie zmienia się z porą dnia ani porą roku.
 - [x] Stawy i jeziorka. *(Zrobione jako wygląd: jeziora przy rzece i osobno w zagłębieniach, małe stawy na łąkach i w lesie, tylko woda i drzewa.)* Na później: ryby i woda.
 
@@ -137,18 +137,30 @@ To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
 
 ## Słońce i chmury
 
-Ustalone z autorem 2026-12-10. W grze płynie już czas (zegar w rogu ekranu), ale słońce stoi w miejscu i na niebie nie ma chmur.
+Ustalone z autorem 2026-12-10. Wcześniej w grze płynął czas (zegar w rogu ekranu), ale słońce stało w miejscu, a na niebie nie było chmur. *(Zrobione 2026-12-10. Doba trwa 6 minut przy prędkości ×1, więc pora roku z 6 dniami trwa ok. 36 minut. Gra zaczyna się o 7:00.)*
 
 **Słońce** (autor wybrał A, B i C):
-- [ ] **A. Słońce wędruje z zegarem gry:** rano wschodzi nisko na wschodzie, w południe stoi najwyżej, wieczorem zachodzi na zachodzie. Cienie drzew i gór obracają się i wydłużają w ciągu dnia.
-- [ ] **B. Barwa światła zależy od pory dnia:** rano i wieczorem ciepłe, złotopomarańczowe światło i długie cienie, w południe białe i jasne. Przy zachodzie niebo nad horyzontem robi się pomarańczowo-różowe.
-- [ ] **C. Noc:** po zachodzie przyciemnione, chłodne, niebieskawe światło, księżyc i gwiazdy. Noc jest ciemna **tylko lekko**, nie czarna, żeby gra była czytelna.
+- [x] **A. Słońce wędruje z zegarem gry:** rano wschodzi nisko na wschodzie, w południe stoi najwyżej, wieczorem zachodzi na zachodzie. Cienie drzew i gór obracają się i wydłużają w ciągu dnia. *(Zrobione: wschód o 6:00, w południe ok. 55° nad horyzontem, zachód o 18:00. Tarczę słońca widać na niebie, a kamerę można odchylić w górę.)*
+- [x] **B. Barwa światła zależy od pory dnia:** rano i wieczorem ciepłe, złotopomarańczowe światło i długie cienie, w południe białe i jasne. Przy zachodzie niebo nad horyzontem robi się pomarańczowo-różowe. *(Zrobione. Daleka okolica rozpływa się w barwie nieba.)*
+- [x] **C. Noc:** po zachodzie przyciemnione, chłodne, niebieskawe światło, księżyc i gwiazdy. Noc jest ciemna **tylko lekko**, nie czarna, żeby gra była czytelna. *(Zrobione. Pierwsza wersja nocy była za ciemna, więc ją rozjaśniono.)*
 - *(Na później, razem z porami roku w całej grze:)* D. słońce zależne od pory roku, czyli latem wyżej i dłuższy dzień, zimą nisko, krótki dzień i blade światło.
 
 **Chmury** (autor wybrał E i F):
-- [ ] **E. Chmury na niebie:** pierzaste i kłębiaste, powoli płynące z wiatrem, widoczne zwłaszcza nad horyzontem, gdy kamera patrzy daleko.
-- [ ] **F. Cienie chmur na ziemi:** duże, miękkie plamy cienia przesuwające się po łąkach, lasach i górach, zgodnie z chmurami na niebie.
+- [x] **E. Chmury na niebie:** pierzaste i kłębiaste, powoli płynące z wiatrem, widoczne zwłaszcza nad horyzontem, gdy kamera patrzy daleko. *(Zrobione jako chmury 3D w świecie, a nie obraz na niebie, na wysokości ok. 330–630 m. Z pełnego oddalenia kamery widać je pod sobą. Mają szary spód, jasny wierzch i kłęby, płyną z wiatrem i powoli zmieniają kształt, a góry je zasłaniają.)*
+- [x] **F. Cienie chmur na ziemi:** duże, miękkie plamy cienia przesuwające się po łąkach, lasach i górach, zgodnie z chmurami na niebie. *(Zrobione. Cień leży dokładnie pod chmurą. Pierwsza wersja była prawie niewidoczna, więc cienie są mocniejsze.)*
 - *(Na później:)* G. pogoda: dni pochmurne, szare i bez cieni, deszcz, śnieg zimą, mgła.
+- [x] **Odbicia w wodzie** (prośba autora): w wodzie odbijają się brzeg, trzciny, drzewa, góry i niebo. Z góry woda jest przejrzysta, a pod małym kątem prawie jak lustro. *(Zrobione 2026-12-10.)*
+- *(Do sprawdzenia przez autora:)* chmury 3D są najcięższą częścią obrazu. Jeśli gra zwolni, można je uprościć.
+
+## Życie i atmosfera mapy (propozycje Claude z 2026-12-11, autor jeszcze nie wybrał)
+
+- [ ] **A. Dźwięki otoczenia:** szum rzeki, który rośnie, gdy kamera się zbliża, huk wodospadu, wiatr w górach, ptaki w lesie, żaby nad bagnem, a nocą świerszcze i sowa.
+- [ ] **B. Kołysanie roślin:** korony drzew, trzcina i krzaki lekko kołyszą się na wietrze, mocniej na halach. Od czasu do czasu przez łąkę przechodzi powiew, widoczny jako fala na trawie.
+- [ ] **C. Ptaki (tylko ozdoba):** klucze ptaków nad mapą, kruk krążący nad górami, czapla na płyciźnie przy bagnie.
+- [ ] **D. Drobne życie z bliska:** motyle nad kwiatami w dzień, świetliki nad mokradłami nocą.
+- [ ] **E. Mgiełka w oddali:** odległe góry i lasy stają się jaśniejsze i bardziej niebieskawe. *(Częściowo już jest, bo daleka okolica rozpływa się w barwie nieba.)*
+- [ ] **G. Minimapa:** mały podgląd całej mapy w rogu ekranu.
+- Propozycja Claude: najpierw A, B i E. *(Dawny punkt F, czyli odbicia w wodzie, jest już zrobiony.)*
 
 ## Zmiany z porami roku na mapie (łączą mapę z drugim rdzeniem gry)
 
