@@ -7,7 +7,8 @@
 //   - krzaki (decyzja gracza 2026-12-11: więcej rodzajów i rozmiarów): leszczyna, głóg i dzika róża z kwiatami,
 //     jałowiec, kosodrzewina i krzewinki na halach, podrost (młode świerki i buki) w lesie; każdy w 3 wersjach.
 //   - uschnięte drzewa (decyzja gracza): nagie, złamane pnie, martwe drzewa z gołymi gałęziami,
-//     przewrócone kłody (w wodzie leżą tuż pod lustrem) i pniaki; wyblakłe, szare drewno.
+//     przewrócone kłody (w wodzie leżą tuż pod lustrem) i pniaki; wyblakłe, szare drewno. (decyzja gracza 2026-12-11)
+//     Każdy rodzaj w 3 wersjach: krzywe pnie, huby, kikuty gałęzi, mech na kłodach i pniakach, ścięte i spróchniałe pniaki.
 // Gdzie rośnie jaki rodzaj drzewa, decyduje symulacja (TreeData.Kind). Krzaki to na razie tylko ozdoba widoku.
 //
 // Wydajność (decyzja gracza: „zoptymalizuj wszystko”) [propozycja Claude: sposób]:
@@ -17,6 +18,7 @@
 //   - cienie rzucają tylko rośliny w zasięgu cieni (dalej cień i tak nie jest liczony),
 //   - widoczne kopie zbieramy do wspólnych tablic i rysujemy hurtowo (po 1023 naraz).
 using System.Collections.Generic;
+using System.Linq;
 using Osada.Simulation.Map;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -67,6 +69,7 @@ namespace Osada.View
         // na złamaniach i w środku pniaka ciemne, mokre i omszałe.
         static readonly Color DeadWoodColor = new Color32(128, 120, 106, 255);
         static readonly Color WetWoodColor = new Color32(62, 58, 44, 255);
+        static readonly Color MossColor = new Color32(88, 108, 48, 255);   // mech na kłodach i pniakach
 
         // Odległości (m), do których rysujemy wersję 0, 1 i 2 bryły. Dalej rośliny nie ma.
         static readonly float[] TreeLods = { 160f, 650f, 100000f };
@@ -83,7 +86,7 @@ namespace Osada.View
         readonly Mesh[][] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods; // [wersja][poziom]
         readonly Mesh[][] leafyBushLods, hawthornLods, roseLods, juniperLods, dwarfPineLods, heathLods, spruceSaplingLods, beechSaplingLods;
         readonly Mesh[] rockLods, outcropLods;
-        readonly Mesh[] snagLods, branchedLods, logLods, stumpLods;
+        readonly Mesh[][] snagLods, branchedLods, logLods, stumpLods;   // [wersja][poziom]
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
 
@@ -107,10 +110,10 @@ namespace Osada.View
             beechSaplingLods = TreeMeshes(BuildBeechSapling, 2);
             rockLods = new[] { Own(BuildRock(0)), Own(BuildRock(1)) };
             outcropLods = new[] { Own(BuildOutcrop(0)), Own(BuildOutcrop(1)), Own(BuildOutcrop(2)) };
-            snagLods = new[] { Own(BuildSnag(0)), Own(BuildSnag(1)), Own(BuildSnag(2)) };
-            branchedLods = new[] { Own(BuildBranched(0)), Own(BuildBranched(1)), Own(BuildBranched(2)) };
-            logLods = new[] { Own(BuildLog(0)), Own(BuildLog(1)) };
-            stumpLods = new[] { Own(BuildStump(0)), Own(BuildStump(1)) };
+            snagLods = TreeMeshes(BuildSnag);
+            branchedLods = TreeMeshes(BuildBranched);
+            logLods = TreeMeshes(BuildLog, 2);
+            stumpLods = TreeMeshes(BuildStump, 2);
         }
 
         T Own<T>(T asset) where T : Object
@@ -189,12 +192,15 @@ namespace Osada.View
         public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness,
                              System.Func<float, float, float> surfaceAt = null, System.Func<float, float, bool> snowyAt = null)
         {
-            var deadWood = NewMaterial("DeadWood", DeadWoodColor, brightness, DeadSway);
-            var wetWood = NewMaterial("WetWood", WetWoodColor, brightness, DeadSway);
-            var snags = new Layer(snagLods, new[] { deadWood, wetWood }, TreeLods);
-            var branched = new Layer(branchedLods, new[] { deadWood, wetWood }, TreeLods);
-            var logs = new Layer(logLods, new[] { deadWood, wetWood }, LogLods);
-            var stumps = new Layer(stumpLods, new[] { deadWood, wetWood }, LogLods);
+            // (decyzja gracza 2026-12-11) Uschnięte drzewa w 3 wersjach, drewno w różnych odcieniach, na kłodach i pniakach mech.
+            var deadWood = NewMaterial("DeadWood", DeadWoodColor, brightness, DeadSway, 0, true, 0.8f);
+            var wetWood = NewMaterial("WetWood", WetWoodColor, brightness, DeadSway, 0, true);
+            var moss = NewMaterial("Moss", MossColor, brightness, DeadSway, 0, true, 0.6f);
+            var deadMaterials = new[] { deadWood, wetWood, moss };
+            var snags = new Species(snagLods, deadMaterials, TreeLods);
+            var branched = new Species(branchedLods, deadMaterials, TreeLods);
+            var logs = new Species(logLods, deadMaterials, LogLods);
+            var stumps = new Species(stumpLods, deadMaterials, LogLods);
             var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway, toned: true);
             var conifers = new Species(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
             // [decyzja gracza] Drzewa na śniegu (wysoko w górach) są lekko przyprószone: korona wyraźnie jaśniejsza, biaława.
@@ -226,13 +232,13 @@ namespace Osada.View
                 {
                     // Złamany na różnej wysokości: od ok. 3 do 11 m.
                     float h = (3f + (float)random.NextDouble() * 8f) * tree.Size;
-                    snags.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(5f, h, 5f) * Mathf.Sqrt(tree.Size)), h);
+                    snags.Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(5f, h, 5f) * Mathf.Sqrt(tree.Size)), h);
                     continue;
                 }
                 if (tree.Kind == TreeKind.DeadBranched)
                 {
                     float h = (8f + (float)random.NextDouble() * 4f) * tree.Size;
-                    branched.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(h * 0.7f, h, h * 0.7f)), h);
+                    branched.Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(h * 0.7f, h, h * 0.7f)), h);
                     continue;
                 }
                 if (tree.Kind == TreeKind.DeadLog)
@@ -244,14 +250,14 @@ namespace Osada.View
                     float length = (5f + (float)random.NextDouble() * 5f) * tree.Size;
                     float thick = (0.5f + (float)random.NextDouble() * 0.25f) * Mathf.Sqrt(tree.Size);
                     var lying = Quaternion.Euler(0, (float)random.NextDouble() * 360f, ((float)random.NextDouble() - 0.5f) * 6f);
-                    logs.Add(at, Matrix4x4.TRS(at, lying, new Vector3(length, thick, thick)), thick);
+                    logs.Add(variant, at, Matrix4x4.TRS(at, lying, new Vector3(length, thick, thick)), thick);
                     continue;
                 }
                 if (tree.Kind == TreeKind.DeadStump)
                 {
                     float w = (0.6f + (float)random.NextDouble() * 0.35f) * Mathf.Sqrt(tree.Size);
                     float h = 0.4f + (float)random.NextDouble() * 0.6f;
-                    stumps.Add(position, Matrix4x4.TRS(position, rotation, new Vector3(w, h + 0.3f, w)), h);
+                    stumps.Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(w, h + 0.3f, w)), h);
                     continue;
                 }
                 if (tree.Kind == TreeKind.FallenLog || tree.Kind == TreeKind.FallenConifer || tree.Kind == TreeKind.FallenDeciduous)
@@ -269,7 +275,7 @@ namespace Osada.View
                         float h1 = heightAt(tree.X + side.x * length * 0.5f, tree.Z + side.z * length * 0.5f);
                         float tilt = Mathf.Atan2(h1 - h0, length) * Mathf.Rad2Deg;
                         var at = new Vector3(tree.X, Mathf.Min((h0 + h1) * 0.5f, heightAt(tree.X, tree.Z)) + thick * 0.35f, tree.Z);
-                        logs.Add(at, Matrix4x4.TRS(at, Quaternion.Euler(0, yaw, tilt), new Vector3(length, thick, thick)), thick);
+                        logs.Add(variant, at, Matrix4x4.TRS(at, Quaternion.Euler(0, yaw, tilt), new Vector3(length, thick, thick)), thick);
                     }
                     else
                     {
@@ -1093,102 +1099,277 @@ namespace Osada.View
             }
         }
 
-        // Stojący, nagi pień złamany u góry (wysokość złamania to skala kopii). Przy ziemi mokry, ciemny pas.
-        static Mesh BuildSnag(int lod)
+        // Krzywy pień z kilku odcinków: punkty osi od ziemi do wierzchołka, z wychyleniem do ±lean w bok.
+        static Vector3[] CrookedAxis(System.Random r, int segments, float top, float lean)
         {
-            var b = new MeshBuilder();
-            if (lod == 0)
+            var axis = new Vector3[segments + 1];
+            for (int k = 1; k <= segments; k++)
             {
-                b.Cone(0, 6, 0.08f, 0.94f, 0.058f, 0.042f, 0, false);
-                b.Cone(1, 6, 0f, 0.08f, 0.064f, 0.058f);
-                BrokenTop(b, 6, 0.94f, 0.042f, 91);
+                float t = k / (float)segments;
+                axis[k] = new Vector3(Rnd(r, -lean, lean) * t, top * t, Rnd(r, -lean, lean) * t);
             }
-            else if (lod == 1)
-            {
-                b.Cone(0, 4, 0f, 0.96f, 0.06f, 0.042f, 0, false);
-                BrokenTop(b, 4, 0.96f, 0.042f, 91);
-            }
-            else
-                b.Cone(0, 3, 0f, 1f, 0.06f, 0.03f, 0, false);
-            return b.Build("Snag" + lod);
+            return axis;
         }
 
-        // Martwe drzewo z kilkoma gołymi, wygiętymi ku górze gałęziami, z odłamanym wierzchołkiem.
-        static Mesh BuildBranched(int lod)
+        // Punkt na osi pnia na wysokości y.
+        static Vector3 AxisAt(Vector3[] axis, float y)
+        {
+            for (int k = 1; k < axis.Length; k++)
+                if (y <= axis[k].y || k == axis.Length - 1)
+                    return Vector3.Lerp(axis[k - 1], axis[k], Mathf.InverseLerp(axis[k - 1].y, axis[k].y, y));
+            return axis[axis.Length - 1];
+        }
+
+        // Pień wzdłuż osi, zwężający się od radius do topRadius; drewno u dołu ciemniejsze (mokre, w cieniu).
+        static void CrookedTrunk(MeshBuilder b, int sides, Vector3[] axis, float radius, float topRadius, float startY = 0)
+        {
+            float top = axis[axis.Length - 1].y;
+            for (int k = 1; k < axis.Length; k++)
+            {
+                float t0 = (k - 1) / (float)(axis.Length - 1), t1 = k / (float)(axis.Length - 1);
+                var from = k == 1 ? AxisAt(axis, startY) : axis[k - 1];
+                // Odcinki lekko na siebie zachodzą, żeby na zgięciu nie było szpary.
+                if (k > 1)
+                    from -= (axis[k] - axis[k - 1]).normalized * 0.02f;
+                b.Tone = new Vector2(Mathf.Lerp(-0.1f, 0.06f, t0), 0);
+                b.Limb(0, sides, from, axis[k], Mathf.Lerp(radius, topRadius, t0), Mathf.Lerp(radius, topRadius, t1));
+            }
+            b.Tone = Vector2.zero;
+        }
+
+        // Huby (grzyby nadrzewne): płaskie, jasne półki przyklejone do boku pnia.
+        static void Fungi(MeshBuilder b, System.Random r, Vector3[] axis, float radius, int count, int seed)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                float y = Rnd(r, 0.15f, 0.6f) * axis[axis.Length - 1].y, a = Rnd(r, 0, Mathf.PI * 2);
+                var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                b.Tone = new Vector2(0.28f, -0.7f);
+                b.Blob(0, AxisAt(axis, y) + dir * radius * 1.1f, new Vector3(radius * 0.7f, 0.007f, radius * 0.7f), seed + k, false, 0.2f);
+            }
+            b.Tone = Vector2.zero;
+        }
+
+        // Stojący, nagi pień złamany u góry (wysokość złamania to skala kopii). Przy ziemi mokry, ciemny pas.
+        // (decyzja gracza 2026-12-11) 3 wersje: z hubami, z kikutami gałęzi, z długą drzazgą na złamaniu.
+        static Mesh BuildSnag(int lod, int variant)
         {
             var b = new MeshBuilder();
-            // gałęzie: kąt wokół pnia (°), wysokość odejścia, długość, wzniesienie
-            float[,] limbs = { { 20, 0.42f, 0.34f, 0.2f }, { 140, 0.52f, 0.3f, 0.26f }, { 250, 0.6f, 0.26f, 0.22f },
-                               { 320, 0.7f, 0.2f, 0.24f }, { 80, 0.76f, 0.16f, 0.2f } };
-            int count = lod == 0 ? 5 : lod == 1 ? 3 : 2;
+            var r = new System.Random(3000 + variant * 7919);
+            var axis = CrookedAxis(r, lod == 0 ? 3 : 1, 0.94f, 0.02f);
+            var top = axis[axis.Length - 1];
+            int stubs = variant == 1 ? 3 : 1, fungi = variant == 0 ? 3 : variant == 2 ? 1 : 0;
+            if (lod == 2)
+            {
+                b.Cone(0, 3, 0f, 1f, 0.06f, 0.03f, 0, false);
+                return b.Build("Snag" + variant + "_" + lod);
+            }
+            int sides = lod == 0 ? 7 : 5;
+            if (lod == 0)
+                b.Cone(1, 7, 0f, 0.08f, 0.066f, 0.058f);
+            CrookedTrunk(b, sides, axis, 0.058f, 0.042f, lod == 0 ? 0.06f : 0);
+            b.Offset = new Vector3(top.x, 0, top.z);
+            b.Tone = new Vector2(0.06f, 0);
+            BrokenTop(b, sides, top.y, 0.042f, 91 + variant, variant == 2 ? 2.2f : 1f);
+            b.Offset = Vector3.zero;
+            b.Tone = Vector2.zero;
+            if (lod == 0)
+            {
+                // Kikuty dawnych gałęzi: krótkie, sterczące w bok i lekko w górę.
+                for (int k = 0; k < stubs; k++)
+                {
+                    float y = Rnd(r, 0.45f, 0.85f), a = Rnd(r, 0, Mathf.PI * 2);
+                    var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                    var from = AxisAt(axis, y);
+                    b.Limb(0, 4, from, from + dir * Rnd(r, 0.04f, 0.08f) + Vector3.up * 0.03f, 0.012f, 0.005f);
+                }
+                Fungi(b, r, axis, 0.05f, fungi, 3050 + variant * 10);
+            }
+            return b.Build("Snag" + variant + "_" + lod);
+        }
+
+        // Martwe drzewo z gołymi, krzywymi gałęziami i odłamanym wierzchołkiem.
+        // 3 wersje: inny układ, długość i wygięcie gałęzi; część gałęzi złamana.
+        static Mesh BuildBranched(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(3100 + variant * 7919);
+            var axis = CrookedAxis(r, lod == 0 ? 3 : 2, 0.86f, 0.03f);
+            // Gałęzie losuje się zawsze tak samo dla wszystkich poziomów, a dalej rysuje tylko najdłuższe:
+            // obrys z daleka zostaje ten sam.
+            int total = 5 + variant;
+            var limbs = new List<(float y, float a, float len, float rise, float bend, bool broken)>();
+            float angle = Rnd(r, 0, 360);
+            for (int k = 0; k < total; k++)
+            {
+                angle += 137.5f + Rnd(r, -25, 25);
+                float y = Mathf.Lerp(0.38f, 0.8f, k / (float)(total - 1)) + Rnd(r, -0.04f, 0.04f);
+                float len = Mathf.Lerp(0.36f, 0.16f, (y - 0.38f) / 0.42f) * Rnd(r, 0.8f, 1.15f);
+                bool broken = k % 3 == 2;
+                limbs.Add((y, angle * Mathf.Deg2Rad, broken ? len * 0.4f : len, Rnd(r, 0.12f, 0.3f), Rnd(r, -0.08f, 0.1f), broken));
+            }
+            int count = lod == 0 ? total : lod == 1 ? 3 : 2;
+            var drawn = limbs.OrderByDescending(l => l.len).Take(count);
             int sides = lod == 0 ? 6 : lod == 1 ? 4 : 3;
-            b.Cone(0, sides, 0f, 0.86f, 0.035f, 0.013f, 0, false);
+            CrookedTrunk(b, sides, axis, 0.035f, 0.013f);
+            var top = axis[axis.Length - 1];
             if (lod == 0)
             {
                 b.Cone(1, 6, 0f, 0.05f, 0.04f, 0.035f);
-                BrokenTop(b, 6, 0.86f, 0.013f, 92);
+                b.Offset = new Vector3(top.x, 0, top.z);
+                BrokenTop(b, 6, top.y, 0.013f, 92 + variant);
+                b.Offset = Vector3.zero;
             }
-            for (int k = 0; k < count; k++)
+            int limbSides = lod == 0 ? 4 : 3;
+            foreach (var l in drawn)
             {
-                float a = limbs[k, 0] * Mathf.Deg2Rad, y = limbs[k, 1], len = limbs[k, 2], rise = limbs[k, 3];
-                var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                var from = new Vector3(0, y, 0);
-                var mid = from + dir * len * 0.55f + Vector3.up * rise * 0.35f;
-                var end = from + dir * len + Vector3.up * rise;
-                int limbSides = lod == 0 ? 4 : 3;
+                var dir = new Vector3(Mathf.Cos(l.a), 0, Mathf.Sin(l.a));
+                var from = AxisAt(axis, l.y);
+                // Gałąź wygięta: w połowie wyżej albo niżej niż prosto.
+                var mid = from + dir * l.len * 0.55f + Vector3.up * (l.rise * 0.35f + l.bend * l.len);
+                var end = from + dir * l.len + Vector3.up * l.rise;
+                b.Tone = new Vector2(Rnd(r, -0.04f, 0.06f), 0);
                 b.Limb(0, limbSides, from, mid, 0.014f, 0.009f);
+                if (l.broken)
+                {
+                    b.Limb(0, limbSides, mid, mid + (mid - from) * 0.3f, 0.009f, 0.007f);
+                    continue;
+                }
                 b.Limb(0, limbSides, mid, end, 0.009f, 0.002f);
                 if (lod == 0)
                 {
-                    // Gałązka odchodząca od połowy gałęzi, trochę w bok i do góry.
-                    var twigDir = Quaternion.Euler(0, 50f * (k % 2 == 0 ? 1 : -1), 0) * dir;
-                    b.Limb(0, 3, mid, mid + twigDir * len * 0.35f + Vector3.up * rise * 0.5f, 0.006f, 0.001f);
+                    // Gałązki od połowy i z końca gałęzi, w bok i do góry.
+                    var twigDir = Quaternion.Euler(0, Rnd(r, 35, 60) * (r.Next(2) == 0 ? 1 : -1), 0) * dir;
+                    b.Limb(0, 3, mid, mid + twigDir * l.len * 0.35f + Vector3.up * l.rise * 0.5f, 0.006f, 0.001f);
+                    var tipDir = Quaternion.Euler(0, Rnd(r, -40, 40), 0) * dir;
+                    var bend = end - Vector3.up * l.rise * 0.2f;
+                    b.Limb(0, 3, Vector3.Lerp(mid, end, 0.7f), bend + tipDir * l.len * 0.2f + Vector3.up * l.rise * 0.3f, 0.004f, 0.001f);
                 }
             }
-            return b.Build("DeadBranched" + lod);
+            b.Tone = Vector2.zero;
+            if (lod == 0)
+                Fungi(b, r, axis, 0.03f, variant == 1 ? 2 : 0, 3150 + variant * 10);
+            return b.Build("DeadBranched" + variant + "_" + lod);
         }
 
-        // Przewrócona kłoda: pień leżący wzdłuż osi X (długość i grubość to skala kopii), z ciemnymi, mokrymi
-        // końcami i wyrwaną bryłą korzeni z ziemią na jednym końcu.
-        static Mesh BuildLog(int lod)
+        // Przewrócona kłoda: pień leżący wzdłuż osi X (długość i grubość to skala kopii), lekko wygięty, z kikutami
+        // gałęzi, mchem na wierzchu i ciemnymi, mokrymi końcami. Część 2: mech.
+        // 3 wersje: z wyrwaną bryłą korzeni, z kikutami i mchem, z obydwoma końcami złamanymi.
+        static Mesh BuildLog(int lod, int variant)
         {
             var b = new MeshBuilder();
-            int sides = lod == 0 ? 7 : 5;
-            var a = new Vector3(-0.5f, 0, 0);
-            var c = new Vector3(0.5f, 0, 0);
-            b.Limb(0, sides, a, c, 0.5f, 0.38f);
-            // Końce: ciemne przekroje.
+            var r = new System.Random(3200 + variant * 7919);
+            int sides = lod == 0 ? 8 : 5;
+            int segments = lod == 0 ? 3 : 1;
+            var axis = new Vector3[segments + 1];
+            var radius = new float[segments + 1];
+            for (int k = 0; k <= segments; k++)
+            {
+                float t = k / (float)segments;
+                bool end = k == 0 || k == segments;
+                axis[k] = new Vector3(t - 0.5f, end ? 0 : Rnd(r, -0.06f, 0.06f), end ? 0 : Rnd(r, -0.12f, 0.12f));
+                radius[k] = Mathf.Lerp(0.5f, 0.38f, t);
+            }
+            for (int k = 1; k <= segments; k++)
+            {
+                b.Tone = new Vector2(Rnd(r, -0.06f, 0.06f), 0);
+                var from = k > 1 ? axis[k - 1] - (axis[k] - axis[k - 1]).normalized * 0.04f : axis[k - 1];
+                b.Limb(0, sides, from, axis[k], radius[k - 1], radius[k]);
+            }
+            b.Tone = Vector2.zero;
+            // Końce: ciemne przekroje (w wersji 2 obydwa złamane, z drzazgami).
+            var a = axis[0];
+            var c = axis[segments];
             for (int s = 0; s < sides; s++)
             {
                 float a0 = s / (float)sides * Mathf.PI * 2, a1 = (s + 1) / (float)sides * Mathf.PI * 2;
                 var d0 = new Vector3(0, Mathf.Sin(a0), Mathf.Cos(a0));
                 var d1 = new Vector3(0, Mathf.Sin(a1), Mathf.Cos(a1));
-                b.Triangle(1, c, c + d1 * 0.38f, c + d0 * 0.38f);
-                b.Triangle(1, a, a + d0 * 0.5f, a + d1 * 0.5f);
+                b.Triangle(1, c, c + d1 * radius[segments], c + d0 * radius[segments]);
+                b.Triangle(1, a, a + d0 * radius[0], a + d1 * radius[0]);
+                if (lod == 0 && variant == 2 && s % 2 == 0)
+                {
+                    var tip = c + (d0 + d1) * 0.5f * radius[segments] * 0.6f + Vector3.right * Rnd(r, 0.03f, 0.08f);
+                    b.Triangle(0, c + d0 * radius[segments], c + d1 * radius[segments], tip);
+                }
             }
             if (lod == 0)
             {
                 // Bryła korzeni z ziemią: płaska, szeroka, ciemna.
-                b.Blob(1, new Vector3(-0.51f, 0.15f, 0), new Vector3(0.03f, 1.5f, 1.4f), 93, false, 0.6f);
+                if (variant == 0)
+                    b.Blob(1, new Vector3(-0.51f, 0.15f, 0), new Vector3(0.03f, 1.5f, 1.4f), 93, false, 0.6f);
+                // Kikuty gałęzi, prostopadle do pnia.
+                int stubs = variant == 1 ? 4 : 2;
+                for (int k = 0; k < stubs; k++)
+                {
+                    float x = Rnd(r, -0.3f, 0.4f), ang = Rnd(r, -0.4f, Mathf.PI + 0.4f);
+                    var dir = new Vector3(0, Mathf.Sin(ang), Mathf.Cos(ang));
+                    var at = new Vector3(x, 0, 0) + dir * Mathf.Lerp(0.5f, 0.38f, x + 0.5f) * 0.8f;
+                    b.Limb(0, 4, at, at + dir * Rnd(r, 0.35f, 0.7f), 0.1f, 0.05f);
+                }
+                // Mech na wierzchu: płaskie, zielone płaty.
+                int moss = variant == 1 ? 4 : 2;
+                for (int k = 0; k < moss; k++)
+                {
+                    float x = Rnd(r, -0.4f, 0.35f);
+                    b.Tone = new Vector2(Rnd(r, -0.08f, 0.08f), Rnd(r, -0.1f, 0.1f));
+                    b.Blob(2, new Vector3(x, Mathf.Lerp(0.5f, 0.38f, x + 0.5f) * 0.95f, Rnd(r, -0.1f, 0.1f)),
+                           new Vector3(Rnd(r, 0.06f, 0.12f), 0.13f, 0.28f), 3250 + variant * 10 + k, false, 0.3f);
+                }
+                b.Tone = Vector2.zero;
             }
-            return b.Build("DeadLog" + lod);
+            return b.Build("DeadLog" + variant + "_" + lod);
         }
 
-        // Niski pniak: krótki, gruby walec z rozchodzącymi się u dołu korzeniami i ciemnym, poszarpanym wierzchem.
-        static Mesh BuildStump(int lod)
+        // Niski pniak: krótki, gruby walec z rozchodzącymi się u dołu korzeniami. Część 2: mech.
+        // 3 wersje: złamany, z poszarpanym wierzchem; ścięty piłą, z jasnym przekrojem; spróchniały i omszały.
+        static Mesh BuildStump(int lod, int variant)
         {
             var b = new MeshBuilder();
-            int sides = lod == 0 ? 7 : 5;
-            b.Cone(0, sides, 0f, 1f, 0.5f, 0.42f, 0, false);
-            BrokenTop(b, sides, 1f, 0.42f, 94, 0.3f);
+            var r = new System.Random(3300 + variant * 7919);
+            int sides = lod == 0 ? 8 : 5;
+            float top = variant == 1 ? 0.8f : 1f;
+            b.Tone = new Vector2(-0.04f, 0);
+            b.Cone(0, sides, 0f, top, 0.5f, 0.42f, Rnd(r, 0f, 1f), variant == 1, TrunkGradient);
+            if (variant == 1)
+            {
+                // Jasny przekrój po pile z ciemniejszą obwódką kory.
+                b.Tone = new Vector2(0.3f, -0.5f);
+                b.Cone(0, sides, top, top + 0.02f, 0.36f, 0.36f);
+            }
+            else
+            {
+                b.Tone = new Vector2(0.04f, 0);
+                BrokenTop(b, sides, top, 0.42f, 94 + variant, variant == 0 ? 0.5f : 0.25f);
+            }
+            b.Tone = Vector2.zero;
             if (lod == 0)
-                for (int k = 0; k < 4; k++)
+            {
+                int roots = 3 + variant;
+                float start = Rnd(r, 0, 90);
+                for (int k = 0; k < roots; k++)
                 {
-                    float a = (k * 90f + 25f) * Mathf.Deg2Rad;
+                    float a = (start + k * 360f / roots + Rnd(r, -20, 20)) * Mathf.Deg2Rad;
                     var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                    b.Limb(0, 4, dir * 0.3f + Vector3.up * 0.45f, dir * 0.85f + Vector3.up * 0.1f, 0.17f, 0.05f);
+                    float reach = Rnd(r, 0.75f, 0.95f);
+                    var mid = dir * reach * 0.6f + Vector3.up * 0.25f;
+                    b.Limb(0, 4, dir * 0.3f + Vector3.up * 0.45f, mid, 0.17f, 0.11f);
+                    b.Limb(0, 4, mid, dir * reach + Vector3.up * 0.05f, 0.11f, 0.04f);
                 }
-            return b.Build("DeadStump" + lod);
+                if (variant != 1)
+                {
+                    int moss = variant == 2 ? 4 : 1;
+                    for (int k = 0; k < moss; k++)
+                    {
+                        float a = Rnd(r, 0, Mathf.PI * 2);
+                        var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                        b.Tone = new Vector2(Rnd(r, -0.08f, 0.08f), Rnd(r, -0.1f, 0.1f));
+                        b.Blob(2, dir * 0.42f + Vector3.up * Rnd(r, 0.15f, 0.6f), new Vector3(0.16f, 0.14f, 0.16f), 3350 + k, false, 0.35f);
+                    }
+                    b.Tone = Vector2.zero;
+                }
+            }
+            return b.Build("DeadStump" + variant + "_" + lod);
         }
 
         // Kamień (i głaz): jedna kanciasta, nieregularna bryła, spłaszczona u dołu przez wkopanie w ziemię.
