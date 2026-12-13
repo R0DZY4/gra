@@ -928,21 +928,9 @@ namespace Osada.View
             }
             Vector3 outlineCenter = (low + high) * 0.5f, outline = (high - low) * 0.5f;
 
-            if (lod == 2)
+            if (lod > 0)
             {
-                b.Tone = coreTone * 0.5f;
-                b.Blob(1, outlineCenter, Vector3.Scale(outline, new Vector3(1.08f, 0.95f, 1.08f)), seed, false, 0.3f, CrownGradient);
-                return;
-            }
-            if (lod == 1)
-            {
-                // Główna bryła i jaśniejsza czapa na wierzchu (wierzch korony w słońcu).
-                b.Tone = coreTone;
-                b.Blob(1, outlineCenter - new Vector3(0, outline.y * 0.1f, 0), Vector3.Scale(outline, new Vector3(1.08f, 0.85f, 1.08f)),
-                       seed, false, 0.3f, CrownGradient);
-                b.Tone = new Vector2(InnerShade * 0.5f, coreTone.y);
-                b.Blob(1, outlineCenter + new Vector3(0, outline.y * 0.4f, 0), Vector3.Scale(outline, new Vector3(0.6f, 0.55f, 0.6f)),
-                       seed + 1, false, 0.3f, CrownGradient);
+                CrownFar(b, lod, seed, outlineCenter, outline, coreTone);
                 return;
             }
             b.Tone = coreTone;
@@ -959,8 +947,92 @@ namespace Osada.View
             }
         }
 
-        // Świerk: pień i pięć coraz mniejszych pięter igliwia, każde trochę obrócone i przesunięte w bok, niższe ciemniejsze.
-        // Dalej: dwa stożki, a daleko jeden, bez pnia.
+        // Korona z daleka: poziom 1 to główna bryła i jaśniejsza czapa na wierzchu (wierzch korony w słońcu),
+        // poziom 2 jedna bryła. Obie w obrysie korony z bliska (outlineCenter, outline), żeby korona nie skakała.
+        static void CrownFar(MeshBuilder b, int lod, int seed, Vector3 outlineCenter, Vector3 outline, Vector2 coreTone)
+        {
+            if (lod == 2)
+            {
+                b.Tone = coreTone * 0.5f;
+                b.Blob(1, outlineCenter, Vector3.Scale(outline, new Vector3(1.08f, 0.95f, 1.08f)), seed, false, 0.3f, CrownGradient);
+                return;
+            }
+            b.Tone = coreTone;
+            b.Blob(1, outlineCenter - new Vector3(0, outline.y * 0.1f, 0), Vector3.Scale(outline, new Vector3(1.08f, 0.85f, 1.08f)),
+                   seed, false, 0.3f, CrownGradient);
+            b.Tone = new Vector2(InnerShade * 0.5f, coreTone.y);
+            b.Blob(1, outlineCenter + new Vector3(0, outline.y * 0.4f, 0), Vector3.Scale(outline, new Vector3(0.6f, 0.55f, 0.6f)),
+                   seed + 1, false, 0.3f, CrownGradient);
+        }
+
+        // [decyzja gracza 2026-12-13: styl wersji 3, kształty jak w Diplomacy is Not an Option] Korona z kilku dużych,
+        // kanciastych mas zamiast wielu drobnych brył: sylwetkę widać z wysoka, kanty są wyraźne.
+        // [propozycja Claude] Masy to raz podzielone dwudziestościany z lekko nierówną powierzchnią. Sąsiednie masy
+        // różnią się jasnością (MassToneStep), masy wyżej są jaśniejsze (MassTopLight), a każda ma jaśniejszy wierzch.
+        //   masses: środek i promienie kolejnych mas (przed losowym przesunięciem wersji),
+        //   limbs: konary z pnia (od wysokości limbFrom) do pierwszych mas bocznych (masy od indeksu 1).
+        const float MassToneStep = 0.10f;
+        const float MassTopLight = 0.14f;
+        const float MassRoughness = 0.2f;
+
+        static void MassCrown(MeshBuilder b, System.Random r, int lod, int seed, List<(Vector3 center, Vector3 radius)> masses,
+                              int limbs = 0, float limbFrom = 0.4f, float limbRadius = 0.03f)
+        {
+            // Wersja: cała korona trochę przesunięta w bok, każda masa trochę inna.
+            var shift = new Vector3(Rnd(r, -0.03f, 0.03f), 0, Rnd(r, -0.03f, 0.03f));
+            float lowY = float.MaxValue, highY = float.MinValue;
+            foreach (var m in masses)
+            {
+                lowY = Mathf.Min(lowY, m.center.y);
+                highY = Mathf.Max(highY, m.center.y);
+            }
+            var specs = new List<(Vector3 center, Vector3 radius, Vector2 tone)>();
+            for (int k = 0; k < masses.Count; k++)
+            {
+                var c = masses[k].center + shift + new Vector3(Rnd(r, -0.02f, 0.02f), Rnd(r, -0.02f, 0.02f), Rnd(r, -0.02f, 0.02f));
+                var rad = masses[k].radius * Rnd(r, 0.92f, 1.08f);
+                float up = highY > lowY ? (masses[k].center.y - lowY) / (highY - lowY) - 0.5f : 0f;
+                var tone = new Vector2((k % 2 == 0 ? 0.5f : -0.5f) * MassToneStep + up * MassTopLight + Rnd(r, -0.03f, 0.03f),
+                                       Rnd(r, -BlobHueSpread, BlobHueSpread));
+                specs.Add((c, rad, tone));
+            }
+            Vector3 low = specs[0].center, high = specs[0].center;
+            foreach (var s in specs)
+            {
+                low = Vector3.Min(low, s.center - s.radius);
+                high = Vector3.Max(high, s.center + s.radius);
+            }
+            if (lod > 0)
+            {
+                CrownFar(b, lod, seed, (low + high) * 0.5f, (high - low) * 0.5f, new Vector2(-InnerShade * 0.5f, specs[0].tone.y * 0.5f));
+                return;
+            }
+            for (int k = 0; k < specs.Count; k++)
+            {
+                b.Tone = specs[k].tone;
+                b.Blob(1, specs[k].center, specs[k].radius, seed + k, true, MassRoughness, CrownGradient);
+            }
+            b.Tone = new Vector2(-0.03f, 0);
+            for (int k = 1; k <= Mathf.Min(limbs, specs.Count - 1); k++)
+            {
+                var to = Vector3.Lerp(new Vector3(0, specs[k].center.y, 0), specs[k].center, 0.7f);
+                b.Limb(0, 4, new Vector3(0, limbFrom + Rnd(r, -0.04f, 0.04f), 0), to, limbRadius, limbRadius * 0.45f);
+            }
+        }
+
+        // Masy rozstawione w pierścieniu: count mas w odległości dist od osi, na wysokości y, o promieniach radius.
+        static void Ring(List<(Vector3, Vector3)> masses, System.Random r, int count, float dist, float y, Vector3 radius)
+        {
+            float start = Rnd(r, 0f, Mathf.PI * 2);
+            for (int k = 0; k < count; k++)
+            {
+                float a = start + (k + Rnd(r, -0.15f, 0.15f)) / count * Mathf.PI * 2, d = dist * Rnd(r, 0.9f, 1.1f);
+                masses.Add((new Vector3(Mathf.Cos(a) * d, y + Rnd(r, -0.03f, 0.03f), Mathf.Sin(a) * d), radius));
+            }
+        }
+
+        // Świerk [decyzja gracza 2026-12-13: styl wersji 3]: pień i cztery kanciaste stożki piętrami, dolny najszerszy,
+        // każdy trochę obrócony i przesunięty w bok, niższe ciemniejsze. Dalej: dwa stożki, a daleko jeden, bez pnia.
         static Mesh BuildConifer(int lod, int variant)
         {
             var b = new MeshBuilder();
@@ -968,16 +1040,16 @@ namespace Osada.View
             float width = Rnd(r, 0.9f, 1.1f), start = Rnd(r, 0.1f, 0.16f);
             if (lod == 0)
             {
-                Trunk(b, 5, 0.3f, 0.05f, 0.03f, true);
-                const int tiers = 5;
+                Trunk(b, 6, 0.3f, 0.06f, 0.035f, true);
+                int tiers = variant == 1 ? 3 : 4;
                 for (int k = 0; k < tiers; k++)
                 {
                     float t = k / (float)(tiers - 1);
-                    float bottom = Mathf.Lerp(start, 0.64f, t), top = Mathf.Lerp(0.5f, 1.0f, t);
-                    float radius = Mathf.Lerp(0.5f, 0.2f, t) * width * Rnd(r, 0.92f, 1.08f);
-                    b.Offset = new Vector3(Rnd(r, -0.02f, 0.02f), 0, Rnd(r, -0.02f, 0.02f)) * (1 - t);
-                    b.Tone = new Vector2(-InnerShade * (1 - t) + Rnd(r, -0.05f, 0.05f), Rnd(r, -0.08f, 0.08f));
-                    b.Cone(1, 8, bottom, top, radius, 0, Rnd(r, 0f, 1f), true, CrownGradient);
+                    float bottom = Mathf.Lerp(start, 0.6f, t), top = Mathf.Lerp(0.52f, 1.0f, t);
+                    float radius = Mathf.Lerp(0.5f, 0.22f, t) * width * Rnd(r, 0.94f, 1.06f);
+                    b.Offset = new Vector3(Rnd(r, -0.025f, 0.025f), 0, Rnd(r, -0.025f, 0.025f)) * (1 - t);
+                    b.Tone = new Vector2((k % 2 == 0 ? -0.04f : 0.04f) - InnerShade * (1 - t) + Rnd(r, -0.03f, 0.03f), Rnd(r, -0.08f, 0.08f));
+                    b.Cone(1, 7, bottom, top, radius, 0, Rnd(r, 0f, 1f), true, CrownGradient);
                 }
                 b.Offset = Vector3.zero;
             }
@@ -997,42 +1069,54 @@ namespace Osada.View
             return b.Build("Conifer" + variant + "_" + lod);
         }
 
-        // Drzewo liściaste: pień, kilka konarów i korona z wielu nieregularnych brył. Dalej prostsze bryły.
+        // Drzewo liściaste [styl wersji 3]: gruby, krótki pień i okrągła korona z 4–5 mas: duża środkowa,
+        // 2–3 boczne trochę niżej i mała na szczycie. Dalej prostsze bryły.
         static Mesh BuildDeciduous(int lod, int variant)
         {
             var b = new MeshBuilder();
             var r = new System.Random(1100 + variant * 7919);
             if (lod < 2)
-                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.55f : 0.5f, 0.06f, 0.035f, lod == 0);
-            Crown(b, r, lod, 11 + variant * 50, new Vector3(0, 0.7f, 0), new Vector3(0.38f, 0.3f, 0.38f), 4, 4, 0, 3, 0.4f);
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.55f : 0.5f, 0.085f, 0.05f, lod == 0);
+            var masses = new List<(Vector3, Vector3)> { (new Vector3(0, 0.68f, 0), new Vector3(0.3f, 0.25f, 0.3f)) };
+            Ring(masses, r, variant == 1 ? 2 : 3, 0.22f, 0.6f, new Vector3(0.21f, 0.18f, 0.21f));
+            masses.Add((new Vector3(Rnd(r, -0.05f, 0.05f), variant == 1 ? 0.88f : 0.85f, Rnd(r, -0.05f, 0.05f)), new Vector3(0.17f, 0.14f, 0.17f)));
+            MassCrown(b, r, lod, 11 + variant * 50, masses, 3, 0.42f);
             return b.Build("Deciduous" + variant + "_" + lod);
         }
 
-        // Wierzba: krótki, gruby pień i szeroka, opadająca korona: drobne bryły zwisają nisko na obrzeżu.
+        // Wierzba [styl wersji 3]: krótki, gruby pień i szeroka korona z czterech spłaszczonych mas,
+        // trzy boczne nawisają nisko po bokach.
         static Mesh BuildWillow(int lod, int variant)
         {
             var b = new MeshBuilder();
             var r = new System.Random(1200 + variant * 7919);
             if (lod < 2)
-                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.4f : 0.35f, 0.08f, 0.05f, lod == 0);
-            Crown(b, r, lod, 31 + variant * 50, new Vector3(0, 0.52f, 0), new Vector3(0.44f, 0.32f, 0.44f), 4, 5, 0.45f, 3, 0.3f, 0.035f);
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.4f : 0.35f, 0.1f, 0.06f, lod == 0);
+            var masses = new List<(Vector3, Vector3)> { (new Vector3(0, 0.6f, 0), new Vector3(0.34f, 0.2f, 0.34f)) };
+            Ring(masses, r, 3, 0.3f, variant == 2 ? 0.38f : 0.42f, new Vector3(0.19f, 0.23f, 0.19f));
+            if (variant != 1)
+                masses.Add((new Vector3(Rnd(r, -0.04f, 0.04f), 0.74f, Rnd(r, -0.04f, 0.04f)), new Vector3(0.2f, 0.12f, 0.2f)));
+            MassCrown(b, r, lod, 31 + variant * 50, masses, 3, 0.3f, 0.04f);
             return b.Build("Willow" + variant + "_" + lod);
         }
 
-        // Samotne drzewo (dąb, lipa na łące): krótki, gruby pień, który rozwidla się nisko,
-        // i szeroka, spłaszczona korona z wielu brył, sięgająca daleko na boki.
+        // Samotne drzewo (dąb, lipa na łące) [styl wersji 3]: krótki, gruby pień, który rozwidla się nisko,
+        // i szeroka, niska korona z 5–6 mas szeroko rozstawionych.
         static Mesh BuildSolitary(int lod, int variant)
         {
             var b = new MeshBuilder();
             var r = new System.Random(1300 + variant * 7919);
             if (lod == 0)
             {
-                Trunk(b, 6, 0.36f, 0.07f, 0.04f, true);
-                b.Cone(0, 5, 0.25f, 0.5f, 0.035f, 0.015f, 0.1f, true, TrunkGradient);
+                Trunk(b, 6, 0.36f, 0.09f, 0.055f, true);
+                b.Cone(0, 5, 0.25f, 0.5f, 0.045f, 0.02f, 0.1f, true, TrunkGradient);
             }
             else if (lod == 1)
-                Trunk(b, 4, 0.4f, 0.07f, 0.04f, false);
-            Crown(b, r, lod, 71 + variant * 50, new Vector3(0, 0.6f, 0), new Vector3(0.5f, 0.24f, 0.5f), 5, 4, 0, 4, 0.3f, 0.035f);
+                Trunk(b, 4, 0.4f, 0.09f, 0.055f, false);
+            var masses = new List<(Vector3, Vector3)> { (new Vector3(0, 0.58f, 0), new Vector3(0.36f, 0.2f, 0.36f)) };
+            Ring(masses, r, variant == 1 ? 3 : 4, 0.33f, 0.54f, new Vector3(0.22f, 0.16f, 0.22f));
+            masses.Add((new Vector3(Rnd(r, -0.06f, 0.06f), 0.72f, Rnd(r, -0.06f, 0.06f)), new Vector3(0.2f, 0.13f, 0.2f)));
+            MassCrown(b, r, lod, 71 + variant * 50, masses, 4, 0.3f, 0.04f);
             return b.Build("Solitary" + variant + "_" + lod);
         }
 
@@ -1055,18 +1139,34 @@ namespace Osada.View
             }
             else
                 Trunk(b, lod == 1 ? 4 : 3, lod == 1 ? 0.7f : 0.5f, 0.035f, lod == 1 ? 0.015f : 0.02f, false);
-            Crown(b, r, lod, 81 + variant * 50, new Vector3(0, 0.72f, 0), new Vector3(0.22f, 0.26f, 0.22f), 4, 3, 0, 2, 0.5f, 0.014f);
+            // [styl wersji 3] Lekka korona z trzech wąskich mas jedna nad drugą, przesuniętych w bok: między nimi widać pień.
+            var masses = new List<(Vector3, Vector3)>();
+            float side = Rnd(r, 0f, Mathf.PI * 2);
+            for (int k = 0; k < 3; k++)
+            {
+                float a = side + k * 2.2f, d = k == 2 ? 0.02f : 0.08f;
+                masses.Add((new Vector3(Mathf.Cos(a) * d, 0.62f + k * 0.13f, Mathf.Sin(a) * d), new Vector3(0.16f, 0.13f, 0.16f) * (1 - k * 0.15f)));
+            }
+            MassCrown(b, r, lod, 81 + variant * 50, masses, 2, 0.5f, 0.014f);
             return b.Build("Birch" + variant + "_" + lod);
         }
 
-        // Olcha: prosty pień i wąska, jajowata korona.
+        // Olcha [styl wersji 3]: prosty pień i wąska, jajowata korona z trzech mas jedna nad drugą.
         static Mesh BuildAlder(int lod, int variant)
         {
             var b = new MeshBuilder();
             var r = new System.Random(1500 + variant * 7919);
             if (lod < 2)
-                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.5f : 0.45f, 0.06f, 0.03f, lod == 0);
-            Crown(b, r, lod, 41 + variant * 50, new Vector3(0, 0.68f, 0), new Vector3(0.3f, 0.34f, 0.3f), 3, 4, 0, 2, 0.45f);
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.5f : 0.45f, 0.075f, 0.04f, lod == 0);
+            var masses = new List<(Vector3, Vector3)>
+            {
+                (new Vector3(0, 0.62f, 0), new Vector3(0.26f, 0.2f, 0.26f)),
+                (new Vector3(Rnd(r, -0.05f, 0.05f), 0.78f, Rnd(r, -0.05f, 0.05f)), new Vector3(0.22f, 0.18f, 0.22f)),
+                (new Vector3(Rnd(r, -0.03f, 0.03f), 0.91f, Rnd(r, -0.03f, 0.03f)), new Vector3(0.14f, 0.11f, 0.14f)),
+            };
+            if (variant == 2)
+                Ring(masses, r, 1, 0.18f, 0.66f, new Vector3(0.15f, 0.14f, 0.15f));
+            MassCrown(b, r, lod, 41 + variant * 50, masses, 2, 0.45f);
             return b.Build("Alder" + variant + "_" + lod);
         }
 

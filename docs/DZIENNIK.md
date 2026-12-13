@@ -1596,3 +1596,18 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Jak mierzyłem:** średni kolor łąki na zrzucie w słońcu. Wzorzec ma zieleń ok. 1,12 raza mocniejszą od czerwieni. Po etapie 1 było 1,06 (za żółto), teraz 1,14–1,21. Hale w górach w pierwszej próbie wyszły jaskrawe jak limonka, więc je przygasiłem.
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty łąki, lasu, gór i rzeki na mapie 475646. Testy symulacji 54/54.
 - **Co można zmienić:** kolory gruntów w `MapView.GroundColor`/`ScreeColor`/`AlpineColor`, skały w `Granite`/`Limestone` i w przypadku Beskidów, kontrast faktury w `GroundTextures`.
+
+## 2026-12-13 — Nowy styl, etap 3: drzewa z dużych, kanciastych mas
+
+- **Co się zmieniło:** korony drzew liściastych są z kilku dużych mas zamiast wielu drobnych brył, jak w Diplomacy is Not an Option. Sylwetka drzewa jest czytelna z wysoka, a kanty wyraźne.
+  - drzewo liściaste: duża masa w środku, 2–3 boczne i mała na szczycie,
+  - samotne drzewo na łące: 5–6 mas, szeroko i nisko,
+  - wierzba: spłaszczone masy nawisające nisko po bokach,
+  - olcha: wąska korona z mas jedna nad drugą,
+  - brzoza: trzy wąskie masy przesunięte w bok, między nimi widać biały pień,
+  - świerk: 3–4 kanciaste piętra zamiast 5.
+- Sąsiednie masy różnią się jasnością, a wyższe są jaśniejsze, więc korona ma wyraźne płaszczyzny światła. Pnie są ok. 1,3 raza grubsze. Każdy gatunek ma dalej 3 wersje kształtu, a z daleka te same proste bryły co wcześniej.
+- **Wydajność:** z bliska drzewa mają 10–35% mniej trójkątów (np. drzewo liściaste 442 zamiast 462, świerk 74 zamiast 95). Nad gęstym lasem 156 klatek na sekundę, przed zmianą 159 (różnica w granicach pomiaru).
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty łąki z lasem i lasu z góry na mapie 475646. Testy symulacji 54/54.
+- **Co można zmienić:** układ mas w `BuildDeciduous`, `BuildSolitary`, `BuildWillow`, `BuildAlder`, `BuildBirch`; różnice jasności mas w `MassToneStep` i `MassTopLight`.
+- Krzaki, uschnięte drzewa i kamienie zostają na etap 4.
