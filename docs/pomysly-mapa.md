@@ -13,6 +13,13 @@ Oznaczenia:
 - [x] Bór iglasty (sosny, świerki): wyżej, bliżej gór. *(Zrobiony jako wygląd.)* Na później: drewno odrasta szybciej, ale jest gorsze, a z czasem można z niego robić smołę.
 - [x] Łęg nadrzeczny (wierzby, olchy): wąski pas przy rzekach. *(Zrobiony jako wygląd.)* Na później: wiklina na kosze, a wiosną łęg może być zalewany.
 - [x] Brzozy: białe pnie na skraju lasu i na wrzosowiskach.
+- [x] **Dokładniejsze, różnorodne drzewa w niejednolitych kolorach** (prośba autora z 2026-12-11): ten sam styl brył, ale 3 wersje kształtu na gatunek, więcej brył i konary z bliska, cieniowana korona i trochę inny odcień każdego drzewa, z płatami żółtszych i ciemniejszych kęp. *(Zrobione 2026-12-11.)*
+- [ ] **Klony, jesiony i buki w lesie liściastym** (decyzja autora z 2026-12-13). Teraz las liściasty ma jeden ogólny wygląd drzewa (w grze jest to jeden rodzaj „liściaste”), a dęby i buki są w nim tylko z nazwy. Nowe gatunki dostają własny wygląd, w tym samym stylu brył i po 3 wersje kształtu, jak inne drzewa.
+  - **Buk:** gładki, jasnoszary pień, gęsta, kopulasta korona. *(Propozycja Claude:)* rośnie w płatach, czyli w buczynach, na zboczach wzgórz i niżej w górach (w Beskidach często). Pod bukami jest cień, więc rośnie tam mało krzaków.
+  - **Jesion:** wysoki, prosty pień i lekka, ażurowa korona z jaśniejszym, przewiewnym listowiem. *(Propozycja Claude:)* rośnie w wilgotnych dolinach, przy rzekach i na skraju łęgu.
+  - **Klon:** krótszy pień i szeroka, okrągła, gęsta korona. *(Propozycja Claude:)* rośnie pojedynczo i w małych grupkach, wymieszany z dębami, także na skraju lasu.
+  - **Dąb** zostaje jako główne drzewo lasu liściastego, a samotne drzewa na łąkach dalej wyglądają jak rozłożyste dęby.
+  - *(Na później, z porami roku:)* jesienią każdy gatunek przebarwia się inaczej: klony na czerwono i pomarańczowo, buki na miedziano, jesiony na żółto, a dęby na brązowo.
 - [x] Polany w środku dużych lasów.
 - [x] **Różna wielkość drzew** (pomysł autora z 2026-12-09). Wielkość zależy od miejsca, a nie tylko od losu:
   - w dolinach i w środku lasu rosną najwyższe, stare drzewa,
