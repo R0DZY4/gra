@@ -757,9 +757,11 @@ namespace Osada.View
 
             // Nieregularna, kanciasta kula: dwudziestościan (20 ścian), a gdy subdivide, podzielony raz (80 ścian),
             // z lekko przesuniętymi wierzchołkami. shadeGradient: wierzch jaśniejszy, spód ciemniejszy (Tone.x ± shadeGradient).
+            // rotation: obrót bryły wokół środka (ostre bryły korony leżą w różnych kierunkach).
             public void Blob(int submesh, Vector3 center, Vector3 radius, int seed, bool subdivide = true, float roughness = 0.3f,
-                             float shadeGradient = 0)
+                             float shadeGradient = 0, Quaternion? rotation = null)
             {
+                var rot = rotation ?? Quaternion.identity;
                 float p = (1 + Mathf.Sqrt(5)) / 2;
                 var v = new List<Vector3>
                 {
@@ -800,7 +802,7 @@ namespace Osada.View
                 {
                     float jitter = 1 - roughness / 2 + (float)random.NextDouble() * roughness;
                     var d = v[k].normalized * jitter;
-                    pts[k] = center + Vector3.Scale(d, radius);
+                    pts[k] = center + rot * Vector3.Scale(d, radius);
                     tones[k] = Tone + new Vector2(v[k].normalized.y * shadeGradient, 0);
                 }
                 for (int k = 0; k < faces.Count; k += 3)
@@ -949,31 +951,36 @@ namespace Osada.View
 
         // Korona z daleka: poziom 1 to główna bryła i jaśniejsza czapa na wierzchu (wierzch korony w słońcu),
         // poziom 2 jedna bryła. Obie w obrysie korony z bliska (outlineCenter, outline), żeby korona nie skakała.
-        static void CrownFar(MeshBuilder b, int lod, int seed, Vector3 outlineCenter, Vector3 outline, Vector2 coreTone)
+        // sharp: [styl „ostre bryły”] bryły obrócone wokół pionu i bardziej nierówne, jak masy korony z bliska.
+        static void CrownFar(MeshBuilder b, int lod, int seed, Vector3 outlineCenter, Vector3 outline, Vector2 coreTone, bool sharp = false)
         {
+            float rough = sharp ? 0.35f : 0.3f;
+            Quaternion? turn = sharp ? Quaternion.Euler(0, seed * 37 % 360, 0) : (Quaternion?)null;
             if (lod == 2)
             {
                 b.Tone = coreTone * 0.5f;
-                b.Blob(1, outlineCenter, Vector3.Scale(outline, new Vector3(1.08f, 0.95f, 1.08f)), seed, false, 0.3f, CrownGradient);
+                b.Blob(1, outlineCenter, Vector3.Scale(outline, new Vector3(1.08f, 0.95f, 1.08f)), seed, false, rough, CrownGradient, turn);
                 return;
             }
             b.Tone = coreTone;
             b.Blob(1, outlineCenter - new Vector3(0, outline.y * 0.1f, 0), Vector3.Scale(outline, new Vector3(1.08f, 0.85f, 1.08f)),
-                   seed, false, 0.3f, CrownGradient);
+                   seed, false, rough, CrownGradient, turn);
             b.Tone = new Vector2(InnerShade * 0.5f, coreTone.y);
             b.Blob(1, outlineCenter + new Vector3(0, outline.y * 0.4f, 0), Vector3.Scale(outline, new Vector3(0.6f, 0.55f, 0.6f)),
-                   seed + 1, false, 0.3f, CrownGradient);
+                   seed + 1, false, rough, CrownGradient, turn);
         }
 
         // [decyzja gracza 2026-12-13: styl wersji 3, kształty jak w Diplomacy is Not an Option] Korona z kilku dużych,
         // kanciastych mas zamiast wielu drobnych brył: sylwetkę widać z wysoka, kanty są wyraźne.
-        // [propozycja Claude] Masy to raz podzielone dwudziestościany z lekko nierówną powierzchnią. Sąsiednie masy
-        // różnią się jasnością (MassToneStep), masy wyżej są jaśniejsze (MassTopLight), a każda ma jaśniejszy wierzch.
+        // [decyzja gracza 2026-12-13: „ostre bryły” z podglądu wersji drzew] Masy to niepodzielone dwudziestościany
+        // (20 dużych ścian) z mocno nierówną powierzchnią, każdy losowo obrócony: korona wygląda jak z ostrych brył.
+        // [propozycja Claude] Masy wyraźnie spłaszczone (y < 0,8·x) obracają się tylko wokół pionu, żeby nie stawały dęba.
+        // Sąsiednie masy różnią się jasnością (MassToneStep), masy wyżej są jaśniejsze (MassTopLight), każda ma jaśniejszy wierzch.
         //   masses: środek i promienie kolejnych mas (przed losowym przesunięciem wersji),
         //   limbs: konary z pnia (od wysokości limbFrom) do pierwszych mas bocznych (masy od indeksu 1).
         const float MassToneStep = 0.10f;
         const float MassTopLight = 0.14f;
-        const float MassRoughness = 0.2f;
+        const float MassRoughness = 0.4f;
 
         static void MassCrown(MeshBuilder b, System.Random r, int lod, int seed, List<(Vector3 center, Vector3 radius)> masses,
                               int limbs = 0, float limbFrom = 0.4f, float limbRadius = 0.03f)
@@ -986,7 +993,7 @@ namespace Osada.View
                 lowY = Mathf.Min(lowY, m.center.y);
                 highY = Mathf.Max(highY, m.center.y);
             }
-            var specs = new List<(Vector3 center, Vector3 radius, Vector2 tone)>();
+            var specs = new List<(Vector3 center, Vector3 radius, Vector2 tone, Quaternion rot)>();
             for (int k = 0; k < masses.Count; k++)
             {
                 var c = masses[k].center + shift + new Vector3(Rnd(r, -0.02f, 0.02f), Rnd(r, -0.02f, 0.02f), Rnd(r, -0.02f, 0.02f));
@@ -994,7 +1001,10 @@ namespace Osada.View
                 float up = highY > lowY ? (masses[k].center.y - lowY) / (highY - lowY) - 0.5f : 0f;
                 var tone = new Vector2((k % 2 == 0 ? 0.5f : -0.5f) * MassToneStep + up * MassTopLight + Rnd(r, -0.03f, 0.03f),
                                        Rnd(r, -BlobHueSpread, BlobHueSpread));
-                specs.Add((c, rad, tone));
+                bool flat = rad.y < rad.x * 0.8f;
+                var rot = flat ? Quaternion.Euler(0, Rnd(r, 0, 360), 0)
+                               : Quaternion.Euler(Rnd(r, 0, 360), Rnd(r, 0, 360), Rnd(r, 0, 360));
+                specs.Add((c, rad, tone, rot));
             }
             Vector3 low = specs[0].center, high = specs[0].center;
             foreach (var s in specs)
@@ -1004,13 +1014,13 @@ namespace Osada.View
             }
             if (lod > 0)
             {
-                CrownFar(b, lod, seed, (low + high) * 0.5f, (high - low) * 0.5f, new Vector2(-InnerShade * 0.5f, specs[0].tone.y * 0.5f));
+                CrownFar(b, lod, seed, (low + high) * 0.5f, (high - low) * 0.5f, new Vector2(-InnerShade * 0.5f, specs[0].tone.y * 0.5f), true);
                 return;
             }
             for (int k = 0; k < specs.Count; k++)
             {
                 b.Tone = specs[k].tone;
-                b.Blob(1, specs[k].center, specs[k].radius, seed + k, true, MassRoughness, CrownGradient);
+                b.Blob(1, specs[k].center, specs[k].radius, seed + k, false, MassRoughness, CrownGradient, specs[k].rot);
             }
             b.Tone = new Vector2(-0.03f, 0);
             for (int k = 1; k <= Mathf.Min(limbs, specs.Count - 1); k++)
@@ -1031,8 +1041,9 @@ namespace Osada.View
             }
         }
 
-        // Świerk [decyzja gracza 2026-12-13: styl wersji 3]: pień i cztery kanciaste stożki piętrami, dolny najszerszy,
-        // każdy trochę obrócony i przesunięty w bok, niższe ciemniejsze. Dalej: dwa stożki, a daleko jeden, bez pnia.
+        // Świerk [decyzja gracza 2026-12-13: „ostre bryły”]: pień i trzy (w jednej wersji cztery) pięcioboczne ostrosłupy
+        // piętrami, dolny najszerszy, każdy obrócony i trochę przesunięty w bok, niższe ciemniejsze.
+        // Dalej: dwa ostrosłupy, a daleko jeden, bez pnia.
         static Mesh BuildConifer(int lod, int variant)
         {
             var b = new MeshBuilder();
@@ -1040,16 +1051,16 @@ namespace Osada.View
             float width = Rnd(r, 0.9f, 1.1f), start = Rnd(r, 0.1f, 0.16f);
             if (lod == 0)
             {
-                Trunk(b, 6, 0.3f, 0.06f, 0.035f, true);
-                int tiers = variant == 1 ? 3 : 4;
+                Trunk(b, 5, 0.3f, 0.06f, 0.035f, true);
+                int tiers = variant == 1 ? 4 : 3;
                 for (int k = 0; k < tiers; k++)
                 {
                     float t = k / (float)(tiers - 1);
-                    float bottom = Mathf.Lerp(start, 0.6f, t), top = Mathf.Lerp(0.52f, 1.0f, t);
-                    float radius = Mathf.Lerp(0.5f, 0.22f, t) * width * Rnd(r, 0.94f, 1.06f);
+                    float bottom = Mathf.Lerp(start, 0.62f, t), top = Mathf.Lerp(0.55f, 1.0f, t);
+                    float radius = Mathf.Lerp(0.44f, 0.2f, t) * width * Rnd(r, 0.94f, 1.06f);
                     b.Offset = new Vector3(Rnd(r, -0.025f, 0.025f), 0, Rnd(r, -0.025f, 0.025f)) * (1 - t);
                     b.Tone = new Vector2((k % 2 == 0 ? -0.04f : 0.04f) - InnerShade * (1 - t) + Rnd(r, -0.03f, 0.03f), Rnd(r, -0.08f, 0.08f));
-                    b.Cone(1, 7, bottom, top, radius, 0, Rnd(r, 0f, 1f), true, CrownGradient);
+                    b.Cone(1, 5, bottom, top, radius, 0, Rnd(r, 0f, 1f), true, CrownGradient);
                 }
                 b.Offset = Vector3.zero;
             }
@@ -1057,9 +1068,9 @@ namespace Osada.View
             {
                 Trunk(b, 4, 0.2f, 0.05f, 0.03f, false);
                 b.Tone = new Vector2(-InnerShade * 0.6f, Rnd(r, -0.06f, 0.06f));
-                b.Cone(1, 6, start, 0.7f, 0.48f * width, 0, 0, false, CrownGradient);
+                b.Cone(1, 5, start, 0.7f, 0.44f * width, 0, 0, false, CrownGradient);
                 b.Tone = new Vector2(0.02f, Rnd(r, -0.06f, 0.06f));
-                b.Cone(1, 6, 0.45f, 1.0f, 0.32f * width, 0, 0.08f, false, CrownGradient);
+                b.Cone(1, 5, 0.45f, 1.0f, 0.3f * width, 0, 0.1f, false, CrownGradient);
             }
             else
             {

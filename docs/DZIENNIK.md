@@ -1611,3 +1611,16 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty łąki z lasem i lasu z góry na mapie 475646. Testy symulacji 54/54.
 - **Co można zmienić:** układ mas w `BuildDeciduous`, `BuildSolitary`, `BuildWillow`, `BuildAlder`, `BuildBirch`; różnice jasności mas w `MassToneStep` i `MassTopLight`.
 - Krzaki, uschnięte drzewa i kamienie zostają na etap 4.
+
+## 2026-12-13 — Nowy styl, etap 3b: drzewa z ostrych brył
+
+- **Skąd zmiana:** gracz chciał nowy model drzew pasujący do połączenia Foundation i Diplomacy is Not an Option. Pokazałem 4 wersje na tej samej łące: fasetowane kule, miękkie chmurki, ostre bryły i warstwy. Gracz wybrał **ostre bryły** (wersja 3). Potem sprawdziliśmy jeszcze trzy odmiany z pełniejszymi, wypukłymi bryłami, ale gracz został przy wersji 3 bez zmian.
+- **Co się zmieniło:**
+  - masy korony to niepodzielone dwudziestościany (20 dużych ścian) z mocno nierówną powierzchnią, każdy losowo obrócony; wcześniej raz podzielone i prawie gładkie,
+  - masy wyraźnie spłaszczone (np. szeroka korona samotnego drzewa, wierzby) obracają się tylko wokół pionu, żeby nie stawały dęba,
+  - świerk: trzy (w jednej wersji cztery) pięcioboczne ostrosłupy piętrami zamiast siedmiobocznych stożków,
+  - korona z daleka też z ostrych brył, żeby przy przejściu nie zmieniała charakteru.
+- Układ mas każdego gatunku został z etapu 3, bo był już prawie taki jak na podglądzie.
+- **Wydajność:** z bliska ok. 3 razy mniej trójkątów (drzewo liściaste 122–142 zamiast 362–442, samotne 165–185, brzoza 154, świerk 45–55 zamiast 60–74). Nad gęstym lasem 129 klatek na sekundę; ten sam pomiar na kodzie sprzed zmiany, w tym samym stanie edytora, dał 130 (wcześniejsze 156 to inny stan edytora).
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty łąki z lasem i lasu z góry na mapie 475646. Testy symulacji 54/54.
+- **Co można zmienić:** nierówność mas w `MassRoughness`, zasada obracania w `MassCrown`, piętra świerka w `BuildConifer`.
