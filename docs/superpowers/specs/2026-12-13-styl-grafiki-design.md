@@ -34,14 +34,14 @@ Po co, w mojej ocenie [propozycja Claude]: żeby gra wyglądała ładniej i bard
 - Gra wyraźnie zwalnia.
 - Znikają rzeczy, które już działają: wersje kształtu, odcienie każdego drzewa, wiatr, kolory w wierzchołkach.
 
-## Ważna sprzeczność do rozstrzygnięcia
+## Teren zostaje realistyczny w kształcie i fakturze
 
-Wcześniejsza decyzja gracza mówi: **„teren wygląda jak z prawdziwego świata”**. Teren ma drobne tekstury trawy, ziemi i skały oraz obróbkę obrazu „jak w aparacie”. Wersja 3 to obraz stylizowany. Poniższy projekt zakłada (do potwierdzenia przez gracza), że:
+Wcześniejsza decyzja gracza mówi: **„teren wygląda jak z prawdziwego świata”**. Teren ma drobne tekstury trawy, ziemi i skały oraz obróbkę obrazu „jak w aparacie”. Wersja 3 to obraz stylizowany. [decyzja gracza z 2026-12-13: „Faktura zostaje”] Dlatego:
 - kształt terenu i jego drobna faktura zostają,
-- tekstury dostają tylko nową paletę i mniej kontrastu, żeby nie odstawały od kanciastych modeli,
-- obróbka obrazu przestaje udawać aparat i przechodzi na ciepłą, miękką korekcję barw.
+- tekstury dostają tylko nową paletę i mniej kontrastu, żeby nie odstawały od kanciastych modeli [propozycja Claude],
+- obróbka obrazu przestaje udawać aparat i przechodzi na ciepłą, miękką korekcję barw [propozycja Claude].
 
-Jeśli gracz woli, żeby i teren był płaski i kanciasty jak na obrazie wzorcowym, to osobny, duży etap. Wpisujemy go wtedy jako etap 5.
+Płaskiego, kanciastego terenu jak na obrazie wzorcowym nie robimy.
 
 ## Sposoby (rozważone)
 
