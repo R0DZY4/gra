@@ -17,8 +17,8 @@ Shader "Osada/Water"
     Properties
     {
         _NormalMap ("Wave normals + foam noise (A)", 2D) = "bump" {}
-        _ShallowColor ("Shallow color", Color) = (0.32, 0.80, 0.76, 1)
-        _DeepColor ("Deep color", Color) = (0.05, 0.34, 0.52, 1)
+        _ShallowColor ("Shallow color", Color) = (0.36, 0.76, 0.62, 1)
+        _DeepColor ("Deep color", Color) = (0.07, 0.33, 0.42, 1)
         _Absorption ("Depth absorption (1/m)", Float) = 0.55
         _ShallowAlpha ("Alpha at the shore", Range(0, 1)) = 0.45
         _EdgeSoftness ("Shore edge softness (m)", Float) = 0.06

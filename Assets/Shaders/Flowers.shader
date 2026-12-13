@@ -178,6 +178,9 @@ Shader "Osada/Flowers"
 
                 half3 petal, center;
                 Colors(kind, r, petal, center);
+                // [decyzja gracza 2026-12-13: styl wersji 3] Kwiaty kolorowe, ale trochę przygaszone (nasycenie ok. -15%).
+                petal = lerp(dot(petal, half3(0.3, 0.59, 0.11)).xxx, petal, 0.85);
+                center = lerp(dot(center, half3(0.3, 0.59, 0.11)).xxx, center, 0.85);
                 half3 grass = SAMPLE_TEXTURE2D_LOD(_GrassColorMap, sampler_GrassColorMap, uv, 0).rgb * 0.85;
                 o.color = input.uv.x < 0.5 ? grass : input.uv.x < 1.5 ? petal : center;
                 o.color *= 0.9 + Hash(cell, 19) * 0.2;

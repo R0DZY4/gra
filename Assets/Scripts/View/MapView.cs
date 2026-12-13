@@ -465,16 +465,18 @@ namespace Osada.View
                     grass = AlpineColor(shade);
                     break;
                 case GroundKind.WetMeadow:
-                    grass = Color.Lerp(new Color32(88, 132, 74, 255), new Color32(82, 124, 70, 255), shade);
+                    grass = Color.Lerp(new Color32(80, 134, 70, 255), new Color32(75, 126, 66, 255), shade);
                     break;
                 case GroundKind.DryGrassland:
-                    grass = Color.Lerp(new Color32(118, 140, 64, 255), new Color32(110, 132, 60, 255), shade);
+                    grass = Color.Lerp(new Color32(106, 140, 60, 255), new Color32(100, 132, 56, 255), shade);
                     break;
                 case GroundKind.Heath:
-                    grass = Color.Lerp(new Color32(112, 132, 70, 255), new Color32(106, 126, 66, 255), shade);
+                    grass = Color.Lerp(new Color32(102, 130, 66, 255), new Color32(96, 124, 62, 255), shade);
                     break;
                 default: // żyzna łąka
-                    grass = Color.Lerp(new Color32(100, 140, 64, 255), new Color32(94, 132, 60, 255), shade);
+                    // [decyzja gracza 2026-12-13: styl wersji 3] Łąki oliwkowe: na ekranie, w ciepłym świetle dnia, zieleń ok. 1,15–1,2 raza
+                    // mocniejsza od czerwieni (wzorzec ok. 1,12), więc kolory łąk są trochę chłodniejsze niż dawniej [propozycja Claude].
+                    grass = Color.Lerp(new Color32(90, 140, 58, 255), new Color32(85, 132, 55, 255), shade);
                     break;
             }
             grass = Color.Lerp(grass, grass * 0.9f, fine);
@@ -486,10 +488,10 @@ namespace Osada.View
         }
 
         static Color ScreeColor(float fine, float shade) =>
-            Color.Lerp(new Color32(112, 126, 92, 255), new Color32(106, 118, 88, 255), fine * 0.6f + shade * 0.4f);
+            Color.Lerp(new Color32(116, 122, 96, 255), new Color32(110, 114, 92, 255), fine * 0.6f + shade * 0.4f);
 
         static Color AlpineColor(float shade) =>
-            Color.Lerp(new Color32(110, 150, 76, 255), new Color32(104, 142, 72, 255), shade);
+            Color.Lerp(new Color32(100, 136, 70, 255), new Color32(94, 128, 66, 255), shade);
 
         // Góry: podłoże według rodzaju ziemi (hala, piarg), a skała i śnieg nakładane płynnie według nachylenia
         // i wysokości (te same progi co w Ground.cs), żeby w rzadszej siatce okolicy nie było kanciastych płatów.
@@ -510,9 +512,9 @@ namespace Osada.View
             float snowLine = rounded ? (type == TerrainType.Peak ? 131f : 10000f) : type == TerrainType.Peak ? 80f : 92f;
             float snow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(snowLine - 6f, snowLine + 6f, h + (patches - 0.5f) * 14f))
                          * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.5f, 0.9f, slope + (fine - 0.5f) * 0.3f));
-            // Śnieg nie jest jednolity: w zagłębieniach lekko niebieskawy, a skała miejscami prześwituje.
+            // Śnieg nie jest jednolity: w zagłębieniach lekko szarawy (od 2026-12-13 kremowy, nie niebieski), a skała miejscami prześwituje.
             snow *= Mathf.Lerp(1f, 0.75f, Mathf.Clamp01((Noise.Value(x / 9f, z / 9f, 35) - 0.7f) * 4f));
-            var snowColor = Color.Lerp(new Color32(236, 239, 244, 255), new Color32(204, 212, 226, 255), fine * 0.7f + patches * 0.3f);
+            var snowColor = Color.Lerp(new Color32(242, 241, 236, 255), new Color32(218, 220, 222, 255), fine * 0.7f + patches * 0.3f);
 
             float snowW = snow;
             float rest = (1 - rockW) * (1 - snow);
@@ -613,11 +615,11 @@ namespace Osada.View
                 }
                 default:
                 {
-                    var sandstone = Color.Lerp(new Color32(122, 110, 92, 255), new Color32(156, 140, 114, 255),
+                    var sandstone = Color.Lerp(new Color32(124, 110, 90, 255), new Color32(158, 140, 112, 255),
                                                strata * 0.6f + tone * 0.4f);
                     sandstone = Color.Lerp(sandstone, new Color32(150, 108, 76, 255), Mathf.Clamp01(tone - 0.55f) * 1.6f); // rudawe
                     float thin = 0.5f + 0.5f * Mathf.Sin((h + warp * 0.3f) * 3.2f);
-                    var shale = Color.Lerp(new Color32(70, 72, 74, 255), new Color32(102, 102, 100, 255), thin * 0.7f + grain * 0.3f);
+                    var shale = Color.Lerp(new Color32(76, 72, 68, 255), new Color32(108, 102, 94, 255), thin * 0.7f + grain * 0.3f);
                     float river = RiverLevelNear(x, z);
                     float gorge = float.IsInfinity(river) ? 0f
                         : 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(river + 12f, river + 24f, h + (tone - 0.5f) * 6f));
@@ -666,15 +668,15 @@ namespace Osada.View
 
         static Color Granite(float strata, float tone, float grain)
         {
-            var c = Color.Lerp(new Color32(92, 95, 100, 255), new Color32(128, 131, 136, 255), strata * 0.25f + tone * 0.45f + grain * 0.3f);
-            return Color.Lerp(c, new Color32(150, 150, 152, 255), Mathf.Clamp01(grain - 0.8f) * 2f);   // jasne ziarna
+            var c = Color.Lerp(new Color32(98, 95, 94, 255), new Color32(134, 131, 130, 255), strata * 0.25f + tone * 0.45f + grain * 0.3f);
+            return Color.Lerp(c, new Color32(156, 150, 146, 255), Mathf.Clamp01(grain - 0.8f) * 2f);   // jasne ziarna
         }
 
         // Wapień: jasny, ciepło-kremowy, ale wyraźnie ciemniejszy od śniegu; cienkie, ciemniejsze spoiny między ławicami.
         static Color Limestone(float strata, float tone, float grain)
         {
-            var c = Color.Lerp(new Color32(150, 147, 136, 255), new Color32(192, 188, 174, 255), tone * 0.6f + grain * 0.4f);
-            return Color.Lerp(c, new Color32(120, 117, 108, 255), Mathf.Pow(1f - strata, 6f) * 0.7f);
+            var c = Color.Lerp(new Color32(156, 147, 130, 255), new Color32(198, 188, 168, 255), tone * 0.6f + grain * 0.4f);
+            return Color.Lerp(c, new Color32(126, 117, 102, 255), Mathf.Pow(1f - strata, 6f) * 0.7f);
         }
 
         static Texture2D BuildCostTexture(MapData map)

@@ -1583,3 +1583,16 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
   - obróbka obrazu (`GameBootstrap.SetupPostProcessing`): neutralne tony zamiast filmowych ACES, ciepły filtr, trochę więcej nasycenia, mocniejsza poświata.
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty na mapie 475646 w południe (nisko przy lesie i z wysokości kamery) i o świcie przed i po zmianie. Pierwsza wersja nieba była za szara, więc dodałem mu błękitu. Świt nie jest wyprany. Łąki z wysoka są teraz trochę za żółte; to poprawi etap 2 (paleta terenu).
 - **Co można zmienić:** wartości kluczy barw w `SkyView` i parametry obróbki obrazu w `GameBootstrap`.
+
+## 2026-12-13 — Nowy styl, etap 2: oliwkowa paleta terenu, cieplejsza skała, kremowy śnieg
+
+- **Co się zmieniło:**
+  - łąki chłodniejsze i bardziej zielone, bo po ociepleniu światła w etapie 1 wpadały w żółć (`MapView`: żyzna, mokra, sucha łąka, wrzosowisko, hala, piarg),
+  - skała w stronę ciepłej szarości: granit, wapień i łupek (piaskowiec prawie bez zmian, już był ciepły),
+  - śnieg kremowobiały zamiast niebieskawego,
+  - drobna faktura trawy, ziemi, skały, śniegu i żwiru ok. 40% spokojniejsza (`GroundTextures`); ciemne spoiny skały zostają wyraźne, tylko trochę jaśniejsze,
+  - kwiaty przygaszone o ok. 15% (`Flowers.shader`),
+  - woda cieplejsza i bardziej zielonkawa (`Water.mat`, wartości domyślne w `Water.shader`).
+- **Jak mierzyłem:** średni kolor łąki na zrzucie w słońcu. Wzorzec ma zieleń ok. 1,12 raza mocniejszą od czerwieni. Po etapie 1 było 1,06 (za żółto), teraz 1,14–1,21. Hale w górach w pierwszej próbie wyszły jaskrawe jak limonka, więc je przygasiłem.
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty łąki, lasu, gór i rzeki na mapie 475646. Testy symulacji 54/54.
+- **Co można zmienić:** kolory gruntów w `MapView.GroundColor`/`ScreeColor`/`AlpineColor`, skały w `Granite`/`Limestone` i w przypadku Beskidów, kontrast faktury w `GroundTextures`.

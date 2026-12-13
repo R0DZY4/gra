@@ -91,32 +91,34 @@ namespace Osada.View
             }
         }
 
+        // [decyzja gracza 2026-12-13: styl wersji 3; faktura zostaje] Drobna faktura spokojniejsza: różnice jasności
+        // i barwy w teksturach ok. 40% mniejsze niż dawniej, żeby ziemia nie była ziarnista obok kanciastych modeli.
         static void Grass(float u, float v, out Color c, out float h)
         {
             float clumps = TileNoise.Fbm(u, v, 6, 4, 101);
             float blades = TileNoise.Fbm(u, v, 96, 2, 102);
             h = Mathf.Clamp01(clumps * 0.55f + blades * 0.45f);
-            c = Color.Lerp(new Color(0.68f, 0.72f, 0.58f), new Color(1.22f, 1.2f, 1.02f), h);
+            c = Color.Lerp(new Color(0.81f, 0.83f, 0.75f), new Color(1.13f, 1.12f, 1.01f), h);
             float straw = TileNoise.Value(u * 160, v * 160, 160, 103);
             if (straw > 0.78f)
-                c = Color.Lerp(c, new Color(1.45f, 1.32f, 0.95f), (straw - 0.78f) * 4f); // suche źdźbła
+                c = Color.Lerp(c, new Color(1.27f, 1.19f, 0.97f), (straw - 0.78f) * 4f); // suche źdźbła
         }
 
         static void Soil(float u, float v, out Color c, out float h)
         {
             float clods = TileNoise.Fbm(u, v, 8, 5, 201);
             h = clods * 0.6f;
-            c = Color.Lerp(new Color(0.72f, 0.7f, 0.66f), new Color(1.15f, 1.1f, 1.02f), clods);
+            c = Color.Lerp(new Color(0.83f, 0.82f, 0.8f), new Color(1.09f, 1.06f, 1.01f), clods);
             TileNoise.Cells(u, v, 28, 202, out float f1, out _, out float id);
             if (f1 < 0.32f)
             {
                 float pebble = 1 - f1 / 0.32f;
                 h = Mathf.Max(h, 0.45f + pebble * 0.5f);
-                c = Color.Lerp(c, new Color(1.2f, 1.18f, 1.14f) * (0.8f + id * 0.4f), Mathf.Clamp01(pebble * 3f));
+                c = Color.Lerp(c, new Color(1.12f, 1.11f, 1.08f) * (0.88f + id * 0.24f), Mathf.Clamp01(pebble * 3f));
             }
             TileNoise.Cells(u, v, 18, 203, out float l1, out _, out float leaf);
             if (leaf > 0.55f && l1 < 0.4f)
-                c = Color.Lerp(c, new Color(1.25f, 0.95f, 0.6f), 0.5f); // opadłe liście
+                c = Color.Lerp(c, new Color(1.15f, 0.97f, 0.76f), 0.5f); // opadłe liście
         }
 
         static void Rock(float u, float v, out Color c, out float h)
@@ -134,12 +136,12 @@ namespace Osada.View
             float layers = 0.5f + 0.5f * Mathf.Sin(((bed % 7f) + 7f) % 7f * 2.4f);
             float seam = Mathf.SmoothStep(0, 1, Mathf.Clamp01(inBed / 0.07f)) * Mathf.SmoothStep(0, 1, Mathf.Clamp01((1 - inBed) / 0.03f));
             h = Mathf.Clamp01(0.3f + grain * 0.4f + layers * 0.15f + id * 0.05f) * (0.75f + 0.25f * crack) * (0.55f + 0.45f * seam);
-            c = Color.Lerp(new Color(0.82f, 0.82f, 0.8f), new Color(1.16f, 1.14f, 1.1f), grain * 0.7f + layers * 0.3f)
-                * (0.92f + id * 0.16f);
-            c *= Mathf.Lerp(0.86f, 1f, crack) * Mathf.Lerp(0.62f, 1f, seam);
+            c = Color.Lerp(new Color(0.89f, 0.89f, 0.88f), new Color(1.1f, 1.08f, 1.06f), grain * 0.7f + layers * 0.3f)
+                * (0.95f + id * 0.1f);
+            c *= Mathf.Lerp(0.92f, 1f, crack) * Mathf.Lerp(0.7f, 1f, seam);
             float lichen = TileNoise.Fbm(u, v, 10, 3, 303);
             if (lichen > 0.64f)
-                c = Color.Lerp(c, new Color(1.12f, 1.15f, 0.88f), Mathf.Clamp01((lichen - 0.64f) * 6f) * 0.5f);
+                c = Color.Lerp(c, new Color(1.07f, 1.09f, 0.93f), Mathf.Clamp01((lichen - 0.64f) * 6f) * 0.5f);
         }
 
         static void Snow(float u, float v, out Color c, out float h)
@@ -147,20 +149,20 @@ namespace Osada.View
             float drifts = TileNoise.Fbm(u, v, 4, 4, 401);
             float fine = TileNoise.Fbm(u, v, 64, 2, 402);
             h = Mathf.Clamp01(drifts * 0.8f + fine * 0.2f);
-            c = Color.Lerp(new Color(0.9f, 0.94f, 1.04f), new Color(1.04f, 1.04f, 1.02f), h);
+            c = Color.Lerp(new Color(0.94f, 0.96f, 1f), new Color(1.02f, 1.02f, 1.01f), h);
         }
 
         static void Gravel(float u, float v, out Color c, out float h)
         {
             float sand = TileNoise.Fbm(u, v, 64, 2, 501);
             h = sand * 0.3f;
-            c = Color.Lerp(new Color(0.8f, 0.78f, 0.72f), new Color(1.0f, 0.98f, 0.92f), sand);
+            c = Color.Lerp(new Color(0.88f, 0.87f, 0.83f), new Color(1f, 0.99f, 0.95f), sand);
             TileNoise.Cells(u, v, 22, 502, out float f1, out float f2, out float id);
             float stone = Mathf.Clamp01(1 - f1 / 0.5f);
             if (stone > 0)
             {
                 h = Mathf.Max(h, 0.3f + Mathf.Sqrt(stone) * 0.7f);
-                var tone = Color.Lerp(new Color(0.85f, 0.83f, 0.8f), new Color(1.3f, 1.25f, 1.15f), id);
+                var tone = Color.Lerp(new Color(0.91f, 0.9f, 0.88f), new Color(1.18f, 1.15f, 1.09f), id);
                 c = Color.Lerp(c, tone, Mathf.Clamp01(stone * 4f));
             }
         }
