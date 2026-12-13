@@ -1624,3 +1624,14 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Wydajność:** z bliska ok. 3 razy mniej trójkątów (drzewo liściaste 122–142 zamiast 362–442, samotne 165–185, brzoza 154, świerk 45–55 zamiast 60–74). Nad gęstym lasem 129 klatek na sekundę; ten sam pomiar na kodzie sprzed zmiany, w tym samym stanie edytora, dał 130 (wcześniejsze 156 to inny stan edytora).
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty łąki z lasem i lasu z góry na mapie 475646. Testy symulacji 54/54.
 - **Co można zmienić:** nierówność mas w `MassRoughness`, zasada obracania w `MassCrown`, piętra świerka w `BuildConifer`.
+
+## 2026-12-13 — Krzaki dopasowane do terenu
+
+- **Skąd zmiana:** gracz pokazał zrzut, na którym duże krzaki na zboczu wisiały nad ziemią po stronie spadku.
+- **Przyczyna:** krzak stawał na wysokości terenu w swoim środku. Szeroki krzak (do ok. 5,5 m) na zboczu miał więc dolny brzeg wysoko nad ziemią.
+- **Co się zmieniło (`OnGround` w `VegetationView`):**
+  - spód krzaka idzie za pochyłością terenu: krzak jest ścięty wzdłuż zbocza, ale nie przechylony, więc gałęzie i pień podrostu dalej rosną pionowo;
+  - gdy teren pod koroną jest pofalowany (wklęsły), krzak jest wkopany tak, żeby żaden z 8 punktów na brzegu korony nie odstawał od ziemi.
+- Dotyczy wszystkich krzaków, krzewinek, kosodrzewiny i podrostu. Drzewa bez zmian.
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty krzaków na zboczu przy skraju lasu i nad rzeką na mapie 814164.
+- **Co można zmienić:** zasięg korony (`r`) i głębokość osadzenia w `OnGround`.

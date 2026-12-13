@@ -461,14 +461,40 @@ namespace Osada.View
                     kind = leafy;
                     scale = new Vector3(2.2f, 1.6f, 2.2f) * size * (zone == BushZone.Undergrowth ? 0.8f : big);
                 }
-                var position = new Vector3(x, map.HeightAt(x, z) - 0.15f, z);
-                kind.Add(VariantAt(x, z), position, Matrix4x4.TRS(position, Quaternion.Euler(0, angle, 0), scale), Mathf.Max(scale.x, scale.y));
+                var m = OnGround(map, x, z, Quaternion.Euler(0, angle, 0), scale, out var position);
+                kind.Add(VariantAt(x, z), position, m, Mathf.Max(scale.x, scale.y));
             }
             foreach (var kind in new[] { leafy, hawthorn, rose, juniper, dwarfPine, heath, spruceSapling, beechSapling })
                 Finish(kind);
         }
 
         enum BushZone { Meadow, Edge, Undergrowth, Alpine, Scree, Mountain }
+
+        // [decyzja gracza 2026-12-13] Krzak dopasowany do terenu: na zboczu nie wisi w powietrzu.
+        // Spód krzaka idzie za pochyłością (pochylenie bez przechylania: krzak dalej rośnie pionowo,
+        // tylko jego podstawa jest niżej po stronie spadku), a tam, gdzie teren pod koroną jest
+        // pofalowany, krzak jest wkopany o tyle, żeby żaden brzeg nie odstawał od ziemi.
+        static Matrix4x4 OnGround(MapData map, float x, float z, Quaternion rotation, Vector3 scale, out Vector3 position)
+        {
+            float h = map.HeightAt(x, z);
+            // Zasięg spodu korony (bryły krzaków sięgają ok. 0,5 szerokości od środka).
+            float r = Mathf.Max(scale.x, scale.z) * 0.5f;
+            float gx = (map.HeightAt(x + r, z) - map.HeightAt(x - r, z)) / (2f * r);
+            float gz = (map.HeightAt(x, z + r) - map.HeightAt(x, z - r)) / (2f * r);
+            // Jak daleko teren pod brzegiem korony schodzi poniżej płaszczyzny pochyłości.
+            float gap = 0f;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI / 4f, dx = Mathf.Cos(a) * r, dz = Mathf.Sin(a) * r;
+                gap = Mathf.Max(gap, h + gx * dx + gz * dz - map.HeightAt(x + dx, z + dz));
+            }
+            position = new Vector3(x, h - 0.15f - gap, z);
+            var shear = Matrix4x4.identity;
+            shear.m10 = gx;
+            shear.m12 = gz;
+            shear.m13 = -(gx * x + gz * z);
+            return shear * Matrix4x4.TRS(position, rotation, scale);
+        }
 
         // Liczba 0..1 z położenia (i soli), bez ruszania losu widoku.
         static float Hash01(float x, float z, uint salt)
