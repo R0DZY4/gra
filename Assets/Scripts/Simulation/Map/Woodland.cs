@@ -275,7 +275,7 @@ namespace Osada.Simulation.Map
         // [decyzja gracza] Brzozy na wrzosowiskach: rzadko rozsiane, gęściej w płatach (brzezina na wrzosowisku).
 
         // [decyzja gracza] Hala żyje: pojedyncze świerki i ich kępy rozrzucone po całej hali (Beskidy). Wiatr i wysokość
-        // robią je niższe i pochylone (ShapeTrees). [propozycja Claude] Kępy co ok. 50 m: w kępie świerk na ok. 100 m²,
+        // robią je niższe i pochylone (ShapeTrees). [propozycja Claude] Kępy co ok. 50 m: w kępie świerk na ok. 150 m²,
         // poza kępami pojedynczy na ok. 2000 m².
         public static void PlaceAlpineSpruces(MapData map, MapRandom r)
         {
@@ -293,7 +293,7 @@ namespace Osada.Simulation.Map
                     || map.WaterDepth[i] > 0 || map.StillWater[i] > 0)
                     continue;
                 float clump = Noise.Fbm(x / 50f, z / 50f, s + 1311, 3);
-                if (chance > (clump > 0.6f ? 0.25f : 0.0125f))
+                if (chance > (clump > 0.6f ? 0.16f : 0.0125f))   // [decyzja gracza 2026-12-13] kępy rzadsze (było 0,25)
                     continue;
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = TreeKind.Conifer });
             }

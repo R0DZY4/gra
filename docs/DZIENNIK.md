@@ -1673,3 +1673,16 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone:** zrzuty lasu z góry i brzegu rzeki z łęgiem, wszystkie 20 modeli obejrzane z bliska i z daleka, testy symulacji 54/54, konsola bez błędów od drzew.
 - **Na później:** środkowy poziom szczegółów z samego modelu (dziś przejście na proste bryły jest od razu na 160 m), jeśli spadek fps będzie przeszkadzał.
 - **Co można zmienić:** `MaxModelWidth`, `MaxModelTriangles`, `ModelToneContrast` w `VegetationView.Models.cs`; proporcje gatunków w konstruktorze `VegetationView`.
+
+## 2026-12-13 — Las rzadszy
+
+- **Skąd zmiana:** w grze są nowe modele drzew (z Meshy), szersze od dawnych brył. Gracz chciał, żeby lasy i drzewa w ogóle nie pojawiały się tak gęsto.
+- **Co się zmieniło (tylko symulacja, `MapGenerator.PlaceTrees`, `MapBackdrop`, `Woodland`):**
+  - w gęstym lesie ok. 0,5 drzewa na kwadrat 4×4 m (było 0,8), na skraju 0,2 (było 0,3); skupiska i prześwity zostały,
+  - drzewo lasu nie stanie bliżej niż 3,5 m od drzewa w sąsiednim kwadracie, więc nie ma już par pni tuż obok siebie,
+  - las za granicą mapy tak samo rzadszy (0,45 i 0,17 zamiast 0,7 i 0,25),
+  - kępy świerków na halach rzadsze (0,16 zamiast 0,25 na kwadrat 5×5 m).
+- Los zużywany jest tak samo jak wcześniej, więc polany, kamienie, krzaki i samotne drzewa na łąkach są tam, gdzie były. Gatunki z położenia, więc proporcje gatunków bez zmian.
+- **Ile:** na mapie 814164 ok. 25 tys. żywych drzew zamiast ok. 50 tys. (świerki 21,7 tys. → 10,3 tys., dęby 12,6 tys. → 6,1 tys.).
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty lasu z boku i z góry (mapa 794008): korony stoją osobno, między nimi widać ziemię. Na mapach 1, 777, 99999 i trzech innych: ta sama mapa z tego samego ziarna, łęg tylko na mokrej łące, mapy przechodzą sprawdzenie grywalności. Pełnego zestawu testów nie uruchomiłem (Test Runner nie rusza przy edytorze w tle).
+- **Co można zmienić:** progi 0,5 i 0,2 oraz `MinTreeGap` w `PlaceTrees`.

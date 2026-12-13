@@ -126,7 +126,7 @@ namespace Osada.Simulation.Map
 
                 int i = NearestIndex(x, z);
                 byte f = Forest[i];
-                if (f == 0 || chance > (f == 2 ? 0.7f : 0.25f))
+                if (f == 0 || chance > (f == 2 ? 0.45f : 0.17f))   // [decyzja gracza 2026-12-13] rzadziej, jak las na mapie
                     continue;
                 var t = Types[i];
                 if (t == TerrainType.Peak || t == TerrainType.DeepWater || t == TerrainType.ShallowWater)

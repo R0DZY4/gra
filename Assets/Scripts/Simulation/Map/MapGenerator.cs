@@ -1659,14 +1659,38 @@ namespace Osada.Simulation.Map
         static void PlaceTrees(MapData map, MapRandom r)
         {
             // Las dzielimy na kwadraty 4×4 m. W każdym może stać jedno drzewo w losowym miejscu.
+            // [decyzja gracza 2026-12-13] Las rzadszy (nowe modele drzew mają szersze korony): mniej drzew
+            // i żadne nie stoi tuż przy drugim. [liczby: propozycja Claude] gęsty las ok. 0,5 zamiast 0,8 drzewa
+            // na kwadrat, skraj 0,2 zamiast 0,3, a od najbliższego drzewa lasu co najmniej MinTreeGap.
+            // Los zużywany tak samo jak wcześniej, więc reszta mapy (polany, kamienie, krzaki) się nie zmienia.
             const int block = 4;
-            for (int bz = 0; bz < N / block; bz++)
-            for (int bx = 0; bx < N / block; bx++)
+            const float MinTreeGap = 3.5f;
+            const int bn = N / block;
+            var placedX = new float[bn * bn];
+            var placedZ = new float[bn * bn];
+            Array.Fill(placedX, float.NaN);
+            for (int bz = 0; bz < bn; bz++)
+            for (int bx = 0; bx < bn; bx++)
             {
                 float x = bx * block + r.NextFloat() * block;
                 float z = bz * block + r.NextFloat() * block;
                 float chance = r.NextFloat();
                 float size = r.Range(0.85f, 1.15f); // resztę wielkości dokłada miejsce (Woodland.ShapeTrees)
+                // Sąsiednie kwadraty już rozpatrzone (lewy i trzy w rzędzie wyżej): czy stoi tam drzewo za blisko.
+                bool crowded = false;
+                for (int dz = -1; dz <= 0 && !crowded; dz++)
+                for (int dx = -1; dx <= 1 && !crowded; dx++)
+                {
+                    if (dz == 0 && dx >= 0)
+                        continue;
+                    int nx = bx + dx, nz = bz + dz;
+                    if (nx < 0 || nx >= bn || nz < 0)
+                        continue;
+                    float ox = placedX[nz * bn + nx], oz = placedZ[nz * bn + nx];
+                    crowded = !float.IsNaN(ox) && (ox - x) * (ox - x) + (oz - z) * (oz - z) < MinTreeGap * MinTreeGap;
+                }
+                if (crowded)
+                    continue;
 
                 // Zaokrąglenie float może dać dokładnie N na ostatnim kwadracie: trzymamy się w mapie.
                 int i = MapData.Index(Math.Min((int)x, N - 1), Math.Min((int)z, N - 1));
@@ -1675,7 +1699,7 @@ namespace Osada.Simulation.Map
                 // starszych, większych i młodszych, mniejszych drzew (co ok. 100 m). [liczby: propozycja Claude]
                 float clusters = Math.Clamp(0.9f + 1.1f * (Noise.Fbm(x / 30f, z / 30f, map.NoiseSeed + 161, 2) - 0.5f) * 2f, 0.2f, 1.25f);
                 size *= 0.8f + 0.45f * Noise.Fbm(x / 110f, z / 110f, map.NoiseSeed + 162, 2);
-                if (f == 0 || chance > (f == 2 ? 0.8f : 0.3f) * clusters)
+                if (f == 0 || chance > (f == 2 ? 0.5f : 0.2f) * clusters)
                     continue;
                 var t = map.Types[i];
                 if (t == TerrainType.Peak || IsWater(t) || map.StillWater[i] > 0.08f)
@@ -1695,6 +1719,8 @@ namespace Osada.Simulation.Map
                 }
                 if (kind == TreeKind.Deciduous)
                     kind = ChooseBroadleaf(map, x, z, f);
+                placedX[bz * bn + bx] = x;
+                placedZ[bz * bn + bx] = z;
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
         }
