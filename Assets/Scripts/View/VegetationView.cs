@@ -41,6 +41,12 @@ namespace Osada.View
         static readonly Color BirchMarkColor = new Color32(46, 44, 42, 255);    // czarne plamy na korze
         static readonly Color BirchLeafColor = new Color32(124, 150, 66, 255);  // jasna, żółtawa zieleń
         static readonly Color SolitaryColor = new Color32(84, 114, 50, 255);  // samotne drzewo na łące: pełne słońce, jaśniejsze
+        // [decyzja gracza 2026-12-13] Buk, jesion i klon w lesie liściastym. [kolory: propozycja Claude]
+        static readonly Color BeechBarkColor = new Color32(150, 148, 138, 255); // buk: gładka, jasnoszara kora
+        static readonly Color BeechLeafColor = new Color32(86, 118, 44, 255);   // buk: świeża, soczysta zieleń
+        static readonly Color AshBarkColor = new Color32(108, 102, 90, 255);    // jesion: szarawa kora
+        static readonly Color AshLeafColor = new Color32(112, 136, 66, 255);    // jesion: jasne, przewiewne listowie
+        static readonly Color MapleLeafColor = new Color32(68, 100, 42, 255);   // klon: gęsta, ciemniejsza zieleń
         static readonly Color BushColor = new Color32(96, 126, 58, 255);
         static readonly Color JuniperColor = new Color32(86, 118, 90, 255);   // jałowiec: sinawa zieleń
         // [propozycja Claude] Nowe krzaki (decyzja gracza 2026-12-11: więcej rodzajów).
@@ -83,7 +89,7 @@ namespace Osada.View
 
         readonly Material template;
         readonly List<Object> owned;
-        readonly Mesh[][] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods; // [wersja][poziom]
+        readonly Mesh[][] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods, beechLods, ashLods, mapleLods; // [wersja][poziom]
         readonly Mesh[][] leafyBushLods, hawthornLods, roseLods, juniperLods, dwarfPineLods, heathLods, spruceSaplingLods, beechSaplingLods;
         readonly Mesh[] rockLods, outcropLods;
         readonly Mesh[][] snagLods, branchedLods, logLods, stumpLods;   // [wersja][poziom]
@@ -100,6 +106,9 @@ namespace Osada.View
             alderLods = TreeMeshes(BuildAlder);
             solitaryLods = TreeMeshes(BuildSolitary);
             birchLods = TreeMeshes(BuildBirch);
+            beechLods = TreeMeshes(BuildBeech);
+            ashLods = TreeMeshes(BuildAsh);
+            mapleLods = TreeMeshes(BuildMaple);
             leafyBushLods = TreeMeshes(BuildLeafyBush, 2);
             hawthornLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0, 2100), 2);
             roseLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0.3f, 2200), 2);
@@ -215,6 +224,10 @@ namespace Osada.View
                 NewMaterial("BirchBark", BirchBarkColor, brightness, TreeSway, toned: true), NewMaterial("BirchLeaf", BirchLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint),
                 NewMaterial("BirchMark", BirchMarkColor, brightness, TreeSway, toned: true)
             }, TreeLods);
+            // [decyzja gracza 2026-12-13] Buk (jasnoszary pień), jesion i klon.
+            var beeches = new Species(beechLods, new[] { NewMaterial("BeechBark", BeechBarkColor, brightness, TreeSway, toned: true), NewMaterial("BeechLeaf", BeechLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var ashes = new Species(ashLods, new[] { NewMaterial("AshBark", AshBarkColor, brightness, TreeSway, toned: true), NewMaterial("AshLeaf", AshLeafColor, brightness, TreeSway, LeafFlutter * 1.4f, true, CrownTint) }, TreeLods);
+            var maples = new Species(mapleLods, new[] { trunk, NewMaterial("MapleLeaf", MapleLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
 
             var random = new System.Random(seed);
             foreach (var tree in trees)
@@ -293,7 +306,8 @@ namespace Osada.View
                     continue;
                 }
                 bool snowy = snowyAt != null && snowyAt(tree.X, tree.Z);
-                if (snowy && (tree.Kind == TreeKind.Conifer || tree.Kind == TreeKind.Deciduous))
+                if (snowy && (tree.Kind == TreeKind.Conifer || tree.Kind == TreeKind.Deciduous
+                              || tree.Kind == TreeKind.Beech || tree.Kind == TreeKind.Ash || tree.Kind == TreeKind.Maple))
                 {
                     if (tree.Kind == TreeKind.Conifer)
                         snowyConifers.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 12f * stretch, 4.5f) * tree.Size, squat)), 12f * tree.Size);
@@ -307,6 +321,12 @@ namespace Osada.View
                     alders.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(5f, 12f * stretch, 5f) * tree.Size, squat)), 12f * tree.Size);
                 else if (tree.Kind == TreeKind.Birch)
                     birches.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(4.5f, 11f * stretch, 4.5f) * tree.Size, squat)), 11f * tree.Size);
+                else if (tree.Kind == TreeKind.Beech)
+                    beeches.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7.5f * stretch, 12f, 7.5f) * tree.Size, squat)), 12f * tree.Size);
+                else if (tree.Kind == TreeKind.Ash)
+                    ashes.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(6.5f, 13f * stretch, 6.5f) * tree.Size, squat)), 13f * tree.Size);
+                else if (tree.Kind == TreeKind.Maple)
+                    maples.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(8f * stretch, 9.5f, 8f) * tree.Size, squat)), 9.5f * tree.Size);
                 else if (tree.Kind == TreeKind.Solitary)
                     solitary.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(12f * stretch, 11f, 12f) * tree.Size, squat)), 11f * tree.Size);
                 else if (tree.Kind == TreeKind.Riparian)
@@ -332,6 +352,9 @@ namespace Osada.View
             Finish(alders);
             Finish(solitary);
             Finish(birches);
+            Finish(beeches);
+            Finish(ashes);
+            Finish(maples);
         }
 
         // [propozycja Claude] Krzaki: gęsto na skraju lasu, rzadziej w podszyciu i w kępach na łąkach,
@@ -1205,6 +1228,52 @@ namespace Osada.View
                 Ring(masses, r, 1, 0.18f, 0.66f, new Vector3(0.15f, 0.14f, 0.15f));
             MassCrown(b, r, lod, 41 + variant * 50, masses, 2, 0.45f);
             return b.Build("Alder" + variant + "_" + lod);
+        }
+
+        // [decyzja gracza 2026-12-13] Buk [styl wersji 3]: gładki, jasnoszary pień (osobny materiał)
+        // i gęsta, kopulasta korona: duża masa w środku, 4 boczne dookoła i szeroka czapa na szczycie.
+        static Mesh BuildBeech(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(1600 + variant * 7919);
+            if (lod < 2)
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.6f : 0.55f, 0.065f, 0.035f, lod == 0);
+            var masses = new List<(Vector3, Vector3)> { (new Vector3(0, 0.66f, 0), new Vector3(0.34f, 0.27f, 0.34f)) };
+            Ring(masses, r, variant == 1 ? 3 : 4, 0.24f, 0.6f, new Vector3(0.2f, 0.18f, 0.2f));
+            masses.Add((new Vector3(Rnd(r, -0.04f, 0.04f), 0.86f, Rnd(r, -0.04f, 0.04f)), new Vector3(0.24f, 0.15f, 0.24f)));
+            MassCrown(b, r, lod, 91 + variant * 50, masses, 3, 0.48f, 0.025f);
+            return b.Build("Beech" + variant + "_" + lod);
+        }
+
+        // [decyzja gracza 2026-12-13] Jesion [styl wersji 3]: wysoki, prosty pień i lekka, ażurowa korona
+        // z małych mas rozstawionych z przerwami (przez koronę widać konary i niebo).
+        static Mesh BuildAsh(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(1700 + variant * 7919);
+            if (lod < 2)
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.78f : 0.7f, 0.05f, 0.022f, lod == 0);
+            var masses = new List<(Vector3, Vector3)> { (new Vector3(0, 0.8f, 0), new Vector3(0.15f, 0.12f, 0.15f)) };
+            Ring(masses, r, variant == 2 ? 4 : 3, 0.25f, 0.64f, new Vector3(0.15f, 0.11f, 0.15f));
+            Ring(masses, r, 2, 0.17f, 0.82f, new Vector3(0.13f, 0.1f, 0.13f));
+            masses.Add((new Vector3(Rnd(r, -0.04f, 0.04f), 0.94f, Rnd(r, -0.04f, 0.04f)), new Vector3(0.11f, 0.08f, 0.11f)));
+            MassCrown(b, r, lod, 101 + variant * 50, masses, 5, 0.5f, 0.02f);
+            return b.Build("Ash" + variant + "_" + lod);
+        }
+
+        // [decyzja gracza 2026-12-13] Klon [styl wersji 3]: krótszy, gruby pień i szeroka, okrągła,
+        // gęsta korona z dużej masy w środku i 4–5 bocznych zwartych dookoła.
+        static Mesh BuildMaple(int lod, int variant)
+        {
+            var b = new MeshBuilder();
+            var r = new System.Random(1800 + variant * 7919);
+            if (lod < 2)
+                Trunk(b, lod == 0 ? 6 : 4, lod == 0 ? 0.45f : 0.4f, 0.085f, 0.05f, lod == 0);
+            var masses = new List<(Vector3, Vector3)> { (new Vector3(0, 0.6f, 0), new Vector3(0.36f, 0.3f, 0.36f)) };
+            Ring(masses, r, variant == 0 ? 5 : 4, 0.27f, 0.55f, new Vector3(0.22f, 0.2f, 0.22f));
+            masses.Add((new Vector3(Rnd(r, -0.05f, 0.05f), 0.83f, Rnd(r, -0.05f, 0.05f)), new Vector3(0.22f, 0.15f, 0.22f)));
+            MassCrown(b, r, lod, 111 + variant * 50, masses, 3, 0.36f, 0.035f);
+            return b.Build("Maple" + variant + "_" + lod);
         }
 
         // --- Uschnięte drzewa (decyzja gracza). Część 0: wyblakłe drewno, część 1: ciemne, mokre drewno.

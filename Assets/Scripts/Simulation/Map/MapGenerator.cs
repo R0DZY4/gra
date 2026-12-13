@@ -1693,8 +1693,53 @@ namespace Osada.Simulation.Map
                     if (roll < (f == 1 ? 0.15f + 0.6f * patch : 0.03f))
                         kind = TreeKind.Birch;
                 }
+                if (kind == TreeKind.Deciduous)
+                    kind = ChooseBroadleaf(map, x, z, f);
                 map.Trees.Add(new TreeData { X = x, Z = z, Size = size, Kind = kind });
             }
+        }
+
+        // [decyzja gracza 2026-12-13] Gatunek w lesie liściastym: dąb (Deciduous), buk, jesion albo klon.
+        // [propozycja Claude] Los z hasha pozycji, a nie z r: reszta lasu (miejsca, wielkości) zostaje taka sama.
+        //   - buk: płatami po ok. 150–250 m (buczyny) na zboczach wzgórz i nisko w górach, w płacie prawie sam buk;
+        //   - jesion: w wilgotnych dolinach, gdzie w promieniu ok. 25 m jest mokra łąka, mokradło albo woda stojąca;
+        //     poza tym pojedynczo nisko w dolinach;
+        //   - klon: pojedynczo i w małych grupkach (płatki ok. 25 m), częściej na skraju lasu;
+        //   - reszta to dąb.
+        static TreeKind ChooseBroadleaf(MapData map, float x, float z, byte forest)
+        {
+            int s = map.NoiseSeed;
+            int cx = Math.Min((int)x, N - 1), cz = Math.Min((int)z, N - 1);
+            float height = map.Heights[MapData.Index(cx, cz)];
+            uint hash = Noise.Hash(s + 991, (int)(x * 8), (int)(z * 8));
+            float roll = (hash & 0xFFFF) / 65536f, roll2 = (hash >> 16) / 65536f;
+
+            // Jesion: wilgoć w pobliżu.
+            bool wet = false;
+            for (int k = 0; k < 8 && !wet; k++)
+            {
+                float a = k * MathF.PI / 4f;
+                int px = Math.Clamp((int)(x + MathF.Cos(a) * 25f), 0, N - 1), pz = Math.Clamp((int)(z + MathF.Sin(a) * 25f), 0, N - 1);
+                int j = MapData.Index(px, pz);
+                wet = map.Ground[j] == GroundKind.WetMeadow || map.Wetland[j] != WetlandKind.None || map.StillWater[j] > 0
+                      || IsWater(map.Types[j]);
+            }
+            float lowland = 1 - Noise.SmoothStep(HillMeters - 14f, HillMeters - 2f, height);
+            if (roll < (wet ? 0.55f : 0.08f * lowland))
+                return TreeKind.Ash;
+
+            // Buk: płaty na zboczach wzgórz i nisko w górach.
+            float upland = Noise.SmoothStep(HillMeters - 8f, HillMeters + 6f, height);
+            float beechPatch = Noise.Fbm(x / 200f, z / 200f, s + 992, 3);
+            if (upland > 0 && roll2 < upland * Noise.SmoothStep(0.5f, 0.58f, beechPatch) * 0.9f)
+                return TreeKind.Beech;
+
+            // Klon: pojedynczo i w małych grupkach.
+            float mapleClump = Noise.Fbm(x / 25f, z / 25f, s + 993, 2);
+            float maple = (mapleClump > 0.6f ? 0.45f : 0.07f) * (forest == 1 ? 1.5f : 1f);
+            if (roll2 > 1 - maple)
+                return TreeKind.Maple;
+            return TreeKind.Deciduous;
         }
 
         // Rodzaj drzewa: na mokrej łące łęg (wierzby, olchy), w dolinach przeważają liściaste, wyżej iglaste.

@@ -20,12 +20,16 @@ namespace Osada.Simulation.Map
 
     public enum TreeKind : byte
     {
-        Deciduous, // liściaste (dąb, buk, olcha): niżej, w dolinach
+        Deciduous, // liściaste: dąb (las liściasty niżej, w dolinach; tam też Beech, Ash, Maple)
         Conifer,   // iglaste (świerk, sosna): wyżej, na zboczach
         Riparian,  // łęg nadrzeczny (wierzba, olcha): wąski pas wzdłuż rzek, na mokrej łące
         Alder,     // ols: gęste olchy na mokradle
         Solitary,  // samotne, rozłożyste drzewo liściaste na łące (Woodland.cs)
         Birch,     // brzoza: białe pnie, na skraju lasu i na wrzosowiskach
+        // [decyzja gracza 2026-12-13] Gatunki lasu liściastego (MapGenerator.ChooseBroadleaf); Deciduous to dąb.
+        Beech,     // buk: płatami (buczyny) na zboczach wzgórz i nisko w górach
+        Ash,       // jesion: w wilgotnych dolinach, przy rzekach i na skraju łęgu
+        Maple,     // klon: pojedynczo i w małych grupkach, wymieszany z dębami, także na skraju lasu
         // Uschnięte drzewa (Woodland.PlaceDeadTrees): najwięcej na bagnach, trochę w olsach, pojedyncze przy starorzeczach.
         DeadSnag,     // stojący, nagi pień złamany na różnej wysokości
         DeadBranched, // martwe drzewo z kilkoma gołymi gałęziami

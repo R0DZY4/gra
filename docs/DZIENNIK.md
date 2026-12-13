@@ -1635,3 +1635,20 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - Dotyczy wszystkich krzaków, krzewinek, kosodrzewiny i podrostu. Drzewa bez zmian.
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty krzaków na zboczu przy skraju lasu i nad rzeką na mapie 814164.
 - **Co można zmienić:** zasięg korony (`r`) i głębokość osadzenia w `OnGround`.
+
+## 2026-12-13 — Buk, jesion i klon w lesie liściastym
+
+- **Skąd zmiana:** gracz chciał w lesie liściastym klony, jesiony i buki. Na liście pomysłów był już ich opis (wygląd i miejsca), według niego to zrobiłem.
+- **Symulacja:** trzy nowe rodzaje drzew (`TreeKind.Beech`, `Ash`, `Maple`), dopisane przed uschniętymi, więc testy „żywe drzewo = rodzaj przed `DeadSnag`” dalej działają. `MapGenerator.ChooseBroadleaf` wybiera gatunek z położenia drzewa (z hasha, a nie z losu mapy), więc miejsca i wielkości drzew się nie zmieniły:
+  - buk płatami (buczyny) na zboczach wzgórz i nisko w górach,
+  - jesion w wilgotnych dolinach (mokra łąka, mokradło albo woda w promieniu ok. 25 m), pojedynczo w nizinach,
+  - klon pojedynczo i w małych grupkach, częściej na skraju lasu,
+  - reszta to dąb (`Deciduous`).
+- **Wygląd (`VegetationView`):** każdy gatunek w stylu ostrych brył i w 3 wersjach:
+  - buk: jasnoszary, gładki pień (osobny materiał) i gęsta, kopulasta korona (ok. 12 m),
+  - jesion: wysoki, prosty, szarawy pień i ażurowa korona z małych mas, jaśniejsza i mocniej drżąca (ok. 13 m),
+  - klon: krótszy, gruby pień i szeroka, okrągła, ciemniejsza korona (ok. 9,5 m).
+- **Ile:** na mapach 814164, 475646 i 12345 las liściasty to ok. 65% dębów, 16% klonów, 9% buków i 9% jesionów.
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty skraju lasu z bukiem, jesionem i klonem (mapa 106638). Ta sama mapa z tego samego ziarna (1, 777, 99999), łęg tylko na mokrej łące, mapy przechodzą sprawdzenie grywalności. Pełnego zestawu testów nie uruchomiłem: Test Runner nie ruszył przy edytorze w tle.
+- **Na później:** mniej krzaków pod bukami (krzaki nie wiedzą dziś, jakie drzewo nad nimi rośnie), jesienne kolory każdego gatunku.
+- **Co można zmienić:** progi w `ChooseBroadleaf`, kształty w `BuildBeech`, `BuildAsh`, `BuildMaple`, kolory `BeechLeafColor`, `AshLeafColor`, `MapleLeafColor`.
