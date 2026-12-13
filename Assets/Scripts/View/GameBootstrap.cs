@@ -44,12 +44,12 @@ namespace Osada.View
 
         void Awake()
         {
-            // Mgiełka w oddali (decyzja gracza z 2026-12-11): im dalej, tym jaśniejsze i bardziej niebieskawe są góry
-            // i lasy. Mgła rośnie z kwadratem odległości: [propozycja Claude] ok. 6% na 500 m, 22% na 1 km, 43% na 1,5 km,
+            // Mgiełka w oddali (decyzja gracza z 2026-12-11): im dalej, tym jaśniejsze i bardziej rozmyte są góry
+            // i lasy (od 2026-12-13 mgiełka za dnia kremowo-szara zamiast niebieskiej). Mgła rośnie z kwadratem odległości: [propozycja Claude] ok. 6% na 500 m, 22% na 1 km, 43% na 1,5 km,
             // 63% na 2 km, 90% na 3 km; okolica za mapą prawie całkiem rozpływa się w barwie nieba (SkyView ją barwi).
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.74f, 0.80f, 0.86f);
+            RenderSettings.fogColor = new Color(0.80f, 0.79f, 0.74f);
             RenderSettings.fogDensity = 0.0005f;
             var cam = cameraController.GetComponent<Camera>();
             cam.farClipPlane = 9000f;
@@ -59,9 +59,10 @@ namespace Osada.View
                 skyView = new SkyView(sun, skyMaterial, cloudLayerMaterial, cloudShadowMaterial);
         }
 
-        // Obróbka obrazu jak w aparacie (decyzja gracza: teren ma wyglądać jak z prawdziwego świata):
-        // filmowe odwzorowanie tonów (jasne niebo i śnieg nie są płaskie i przepalone), trochę kontrastu,
-        // lekka poświata jasnych miejsc i delikatne przyciemnienie rogów. Wygładzanie krawędzi SMAA.
+        // Obróbka obrazu [decyzja gracza 2026-12-13: styl wersji 3]: zamiast udawać aparat, ciepła i miękka korekcja barw
+        // jak w Foundation. Neutralne odwzorowanie tonów (jaśniejsze i łagodniejsze niż filmowe ACES), lekko ciepły filtr,
+        // odrobina nasycenia i kontrastu, wyraźniejsza poświata jasnych miejsc i delikatne przyciemnienie rogów.
+        // [wartości: propozycja Claude] Wygładzanie krawędzi SMAA.
         void SetupPostProcessing(Camera cam)
         {
             var data = cam.GetUniversalAdditionalCameraData();
@@ -72,19 +73,18 @@ namespace Osada.View
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             profile.name = "Atmosphere";
             var tone = profile.Add<Tonemapping>();
-            tone.mode.Override(TonemappingMode.ACES);
+            tone.mode.Override(TonemappingMode.Neutral);
             var color = profile.Add<ColorAdjustments>();
-            color.postExposure.Override(0.35f);
-            color.contrast.Override(6f);
-            color.saturation.Override(-6f);
-            var white = profile.Add<WhiteBalance>();
-            white.temperature.Override(4f);
+            color.postExposure.Override(0.15f);
+            color.contrast.Override(5f);
+            color.saturation.Override(4f);
+            color.colorFilter.Override(new Color(1f, 0.97f, 0.91f));
             var bloom = profile.Add<Bloom>();
-            bloom.threshold.Override(1.1f);
-            bloom.intensity.Override(0.25f);
+            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.5f);
             bloom.scatter.Override(0.6f);
             var vignette = profile.Add<Vignette>();
-            vignette.intensity.Override(0.18f);
+            vignette.intensity.Override(0.2f);
             vignette.smoothness.Override(0.5f);
 
             var go = new GameObject("PostProcessing");

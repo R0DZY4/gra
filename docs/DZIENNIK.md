@@ -1570,3 +1570,16 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - Usunięty `AmbientSound.cs` (rzeka, wodospad, wiatr, ptaki w lesie, żaby, świerszcze, sowa) i jego wywołania w `GameBootstrap.cs`. W grze nie ma już żadnego źródła dźwięku. Kod da się przywrócić z historii gita (commit e67e754).
 - W specyfikacji opis dźwięków zostaje, z dopiskiem, że są usunięte.
 - Sprawdzone w Unity: kompilacja bez błędów.
+
+## 2026-12-13 — Nowy styl, etap 1: ciepłe światło, kremowa mgiełka, łagodna obróbka obrazu
+
+- Gracz wybrał styl „wersja 3”: kształty jak w Diplomacy is Not an Option, światło i kolory jak w Foundation. Projekt: `docs/superpowers/specs/2026-12-13-styl-grafiki-design.md`, plan: `docs/superpowers/plans/2026-12-13-styl-grafiki.md`, obraz wzorcowy: `docs/obrazy/styl-wzor-3.png`. Faktura terenu zostaje (decyzja gracza).
+- Praca idzie na gałęzi `styl-grafiki`.
+- **Co się zmieniło (tylko za dnia; noc, świt i zmierzch jak dotąd):**
+  - słońce cieplejsze, złotawe (`SkyView.SunLight`),
+  - światło otoczenia ciepłoszare zamiast niebieskiego, więc cienie nie są sine (`AmbientSky`),
+  - cienie słabsze, siła 0,75 zamiast 1,
+  - horyzont i mgiełka kremowo-szare zamiast niebieskich, niebo w zenicie bardziej przygaszone (`Horizon`, `Zenith`, barwa mgiełki w `SkyView.Update`),
+  - obróbka obrazu (`GameBootstrap.SetupPostProcessing`): neutralne tony zamiast filmowych ACES, ciepły filtr, trochę więcej nasycenia, mocniejsza poświata.
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty na mapie 475646 w południe (nisko przy lesie i z wysokości kamery) i o świcie przed i po zmianie. Pierwsza wersja nieba była za szara, więc dodałem mu błękitu. Świt nie jest wyprany. Łąki z wysoka są teraz trochę za żółte; to poprawi etap 2 (paleta terenu).
+- **Co można zmienić:** wartości kluczy barw w `SkyView` i parametry obróbki obrazu w `GameBootstrap`.

@@ -61,25 +61,28 @@ namespace Osada.View
             CloudShapeTexId = Shader.PropertyToID("_CloudShapeTex"), CloudNoise3DId = Shader.PropertyToID("_CloudNoise3D"), CloudTimeId = Shader.PropertyToID("_CloudTime");
 
         // Klucze barw według wysokości słońca (sinus kąta nad horyzontem).
+        // [decyzja gracza 2026-12-13: styl wersji 3, światło jak w Foundation] Za dnia ciepłe, złotawe słońce, ciepłoszare
+        // światło otoczenia (cienie nie są sine), kremowy horyzont i przygaszony błękit nieba. [wartości: propozycja Claude]
+        // Noc, świt i zmierzch bez zmian.
         static readonly (float y, Color c)[] Zenith =
         {
             (-0.3f, new Color(0.06f, 0.10f, 0.23f)), (-0.08f, new Color(0.14f, 0.18f, 0.36f)), (0.02f, new Color(0.27f, 0.33f, 0.55f)),
-            (0.2f, new Color(0.30f, 0.47f, 0.80f)), (0.5f, new Color(0.30f, 0.50f, 0.86f))
+            (0.2f, new Color(0.34f, 0.50f, 0.78f)), (0.5f, new Color(0.35f, 0.52f, 0.82f))
         };
         static readonly (float y, Color c)[] Horizon =
         {
             (-0.3f, new Color(0.13f, 0.18f, 0.32f)), (-0.08f, new Color(0.34f, 0.30f, 0.42f)), (0.02f, new Color(0.96f, 0.62f, 0.46f)),
-            (0.12f, new Color(0.92f, 0.80f, 0.68f)), (0.3f, new Color(0.76f, 0.83f, 0.90f)), (0.6f, new Color(0.74f, 0.82f, 0.90f))
+            (0.12f, new Color(0.92f, 0.80f, 0.68f)), (0.3f, new Color(0.80f, 0.80f, 0.77f)), (0.6f, new Color(0.78f, 0.79f, 0.77f))
         };
         static readonly (float y, Color c)[] SunLight =
         {
-            (0.0f, new Color(1f, 0.50f, 0.25f)), (0.12f, new Color(1f, 0.72f, 0.48f)), (0.3f, new Color(1f, 0.90f, 0.78f)),
-            (0.55f, new Color(1f, 0.97f, 0.90f))
+            (0.0f, new Color(1f, 0.50f, 0.25f)), (0.12f, new Color(1f, 0.72f, 0.48f)), (0.3f, new Color(1f, 0.86f, 0.70f)),
+            (0.55f, new Color(1f, 0.88f, 0.72f))
         };
         static readonly (float y, Color c)[] AmbientSky =
         {
             (-0.3f, new Color(0.30f, 0.36f, 0.56f)), (-0.05f, new Color(0.42f, 0.40f, 0.56f)), (0.05f, new Color(0.58f, 0.50f, 0.52f)),
-            (0.25f, new Color(0.60f, 0.66f, 0.78f)), (0.6f, new Color(0.64f, 0.70f, 0.82f))
+            (0.25f, new Color(0.60f, 0.60f, 0.60f)), (0.6f, new Color(0.62f, 0.62f, 0.62f))
         };
         static readonly (float y, Color c)[] CloudLight =
         {
@@ -251,7 +254,7 @@ namespace Osada.View
             light.transform.rotation = Quaternion.LookRotation(-lightDir);
             light.color = day ? Evaluate(SunLight, y) : new Color(0.62f, 0.72f, 1f);
             light.intensity = day ? sunPower : moonPower;
-            light.shadowStrength = day ? 1f : 0.6f;
+            light.shadowStrength = day ? 0.75f : 0.6f;   // [decyzja gracza 2026-12-13] miękkie, łagodne cienie
 
             var horizon = Evaluate(Horizon, y);
             var ambient = Evaluate(AmbientSky, y);
@@ -261,7 +264,8 @@ namespace Osada.View
             // Daleka okolica rozpływa się w barwie nieba nad horyzontem. Za dnia mgiełka jest jaśniejsza i bardziej
             // niebieska niż sam horyzont (powietrze rozprasza błękit), rano i wieczorem bierze barwę zorzy.
             float hazeBlue = Mathf.Clamp01(y * 3f) * 0.4f;
-            RenderSettings.fogColor = Color.Lerp(horizon, new Color(0.66f, 0.78f, 0.95f) * Mathf.Max(horizon.maxColorComponent, 0.2f), hazeBlue);
+            // [decyzja gracza 2026-12-13] Za dnia mgiełka kremowo-szara, nie niebieska.
+            RenderSettings.fogColor = Color.Lerp(horizon, new Color(0.80f, 0.79f, 0.74f) * Mathf.Max(horizon.maxColorComponent, 0.2f), hazeBlue);
 
             sky.SetColor(ZenithId, Evaluate(Zenith, y));
             sky.SetColor(HorizonId, horizon);

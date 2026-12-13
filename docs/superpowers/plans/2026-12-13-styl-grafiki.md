@@ -45,7 +45,7 @@ Zmiany są wizualne, więc testem jest zrzut, a nie test jednostkowy.
 
 ---
 
-### Zadanie 1: ciepłe światło, kremowa mgiełka, łagodna obróbka obrazu
+### Task 1: ciepłe światło, kremowa mgiełka, łagodna obróbka obrazu
 
 **Pliki:**
 - Zmiana: `Assets/Scripts/View/SkyView.cs`: tablice `SunLight`, `AmbientSky`, `Horizon` (tylko klucze dzienne y ≥ 0,12), `Zenith` (klucze y ≥ 0,2), barwa mgiełki w dzień (dziś `new Color(0.66f, 0.78f, 0.95f)`), siła cienia w dzień.
@@ -68,7 +68,7 @@ Zmiany są wizualne, więc testem jest zrzut, a nie test jednostkowy.
 - [ ] **Krok 6:** dziennik, aktualizacja punktu o obróbce obrazu w specyfikacji ogólnej (5.2, linia „Obraz jest obrabiany jak w aparacie…”: teraz ciepła, miękka korekcja barw [decyzja gracza 2026-12-13]). Commit „Nowy styl, etap 1: ciepłe światło, kremowa mgiełka, łagodna obróbka obrazu”.
 - [ ] **Krok 7:** pokazać graczowi `etap0_A` i `etap1_A` obok wzorca. Czekać na jego ogląd przed zadaniem 2.
 
-### Zadanie 2: paleta terenu, trawy, kwiatów i wody
+### Task 2: paleta terenu, trawy, kwiatów i wody
 
 **Pliki:**
 - Zmiana: `Assets/Scripts/View/MapView.cs`: kolory łąk (linie z `grass = Color.Lerp(...)`, ok. 468–477), ściółka (74, 80, 50), `ScreeColor`, `AlpineColor`, śnieg (`snowColor`), skały (granit, wapień, piaskowiec, łupek, ok. 600–670), ziemia (112, 96, 72).
@@ -90,7 +90,7 @@ Zmiany są wizualne, więc testem jest zrzut, a nie test jednostkowy.
 - [ ] **Krok 5:** dziennik, specyfikacja ogólna (5.2: kolory gruntów i skał w nowej palecie), commit „Nowy styl, etap 2: oliwkowa paleta terenu, cieplejsza skała, kremowy śnieg”.
 - [ ] **Krok 6:** pokazać graczowi zrzuty i czekać na ogląd.
 
-### Zadanie 3: drzewa z dużych, kanciastych mas
+### Task 3: drzewa z dużych, kanciastych mas
 
 **Pliki:**
 - Zmiana: `Assets/Scripts/View/VegetationView.cs`: `BuildConifer`, `BuildDeciduous`, `BuildWillow`, `BuildAlder`, `BuildSolitary`, `BuildBirch`, kolory koron i pni.
@@ -118,7 +118,7 @@ Zmiany są wizualne, więc testem jest zrzut, a nie test jednostkowy.
 - [ ] **Krok 6:** dziennik, specyfikacja ogólna (punkt o drzewach: nowy styl) i aktualizacja `docs/superpowers/specs/2026-12-11-drzewa-design.md` (dopisek, że kształty zastąpił styl z 2026-12-13). Commit „Nowy styl, etap 3: drzewa z dużych, kanciastych mas”.
 - [ ] **Krok 7:** pokazać graczowi zrzuty i czekać na ogląd.
 
-### Zadanie 4: krzaki, uschnięte drzewa, kamienie i rośliny przy wodzie
+### Task 4: krzaki, uschnięte drzewa, kamienie i rośliny przy wodzie
 
 **Pliki:**
 - Zmiana: `Assets/Scripts/View/VegetationView.cs`:
