@@ -260,7 +260,9 @@ Dzięki temu:
   - **C.** Najwięcej ptaków rano (ok. 7) i wieczorem (ok. 19), w południe ok. 40% tego, w nocy nie latają. Kaczki, łabędzie i czaple są na wodzie też w nocy (śpią), w mniejszej liczbie.
   - **[propozycja Claude]** Ptaki to proste, kanciaste bryły jak drzewa, w kilku ułożeniach skrzydeł (machanie, szybowanie, spoczynek); drobne ptaki są ok. 1,3 raza większe niż w naturze, żeby były czymś więcej niż kropką. Ptaki i rośliny poruszają się w czasie rzeczywistym, a nie w czasie gry: przy x4 nie latają 4 razy szybciej, a przy pauzie dalej żyją (chmury stoją).
 
-#### Dźwięki otoczenia [decyzja gracza z 2026-12-11]
+#### Dźwięki otoczenia [decyzja gracza z 2026-12-11; usunięte decyzją gracza z 2026-12-13]
+
+- **[decyzja gracza z 2026-12-13]** Dźwięki zostały całkowicie usunięte z gry. Gra jest na razie cicha. Poniżej zostaje opis tego, jak działały, na wypadek gdyby wróciły (kod jest w historii gita, plik `AmbientSound.cs`).
 
 - Szum rzeki, który rośnie, gdy kamera się zbliża, huk wodospadu, wiatr w górach, ptaki w lesie, żaby nad bagnem, a nocą świerszcze i sowa.
 - **[propozycja Claude]** W projekcie nie ma nagrań, więc wszystkie dźwięki są składane w kodzie przy starcie gry (szumy filtrowane, ćwierknięcia, rechot, cykanie, pohukiwanie puszczyka). Można je później zamienić na nagrania.

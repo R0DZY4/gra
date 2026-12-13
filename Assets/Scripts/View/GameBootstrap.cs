@@ -33,7 +33,6 @@ namespace Osada.View
         MapView mapView;
         SkyView skyView;
         BirdView birdView;
-        AmbientSound ambientSound;
         float dayFraction;
         float cloudTime;
         GameSpeed speedBeforePause = GameSpeed.Normal;
@@ -116,8 +115,6 @@ namespace Osada.View
             mapView = new MapView(map, transform, treeMaterial, waterMaterial, groundMaterial, grassMaterial, flowerMaterial, mistMaterial);
             birdView?.Destroy();
             birdView = new BirdView(map, treeMaterial);
-            ambientSound?.Destroy();
-            ambientSound = new AmbientSound(map, transform);
 
             var start = map.StartPosition;
             cameraController.Setup(MapData.SizeMeters, map.HeightAt,
@@ -143,7 +140,6 @@ namespace Osada.View
             cloudTime += Time.unscaledDeltaTime * (int)simulation.Speed;
             dayFraction = day - Mathf.Floor(day);
             skyView?.Update(dayFraction, cloudTime, cameraController.transform.position);
-            ambientSound?.Update(Time.unscaledDeltaTime, dayFraction, cameraController.transform.position);
         }
 
         void LateUpdate()

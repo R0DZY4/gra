@@ -1563,3 +1563,10 @@ Gracz: lepsze modele krzaków, więcej rodzajów i rozmiarów, potem lepsze mode
 - Próbne krzaki ustawione zwykłym `MeshRenderer` są różowe: shader roślin działa tylko przy rysowaniu hurtowym. W grze to nie przeszkadza.
 
 Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `DwarfPineColor`, `HeathShrubColor`, `MossColor` …), udział rodzajów i rozmiary (`AddBushes`: `flowering`, `big`, progi `roll`), kształty (`BuildLeafyBush`, `BuildJuniper`, `BuildSnag`, `BuildLog` …).
+
+## 2026-12-13 — Dźwięki usunięte z gry
+
+- Gracz: całkowicie usunąć dźwięki z gry.
+- Usunięty `AmbientSound.cs` (rzeka, wodospad, wiatr, ptaki w lesie, żaby, świerszcze, sowa) i jego wywołania w `GameBootstrap.cs`. W grze nie ma już żadnego źródła dźwięku. Kod da się przywrócić z historii gita (commit e67e754).
+- W specyfikacji opis dźwięków zostaje, z dopiskiem, że są usunięte.
+- Sprawdzone w Unity: kompilacja bez błędów.
