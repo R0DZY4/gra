@@ -53,3 +53,6 @@ Thumbs.db
 
 # Narzędzia lokalne (Node.js, instalatory) - nie są częścią gry
 /node/
+
+# Oryginalne archiwa z Meshy (kopie zapasowe, modele są w Assets/Models)
+/Meshy_archiwa/

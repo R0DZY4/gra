@@ -1652,3 +1652,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty skraju lasu z bukiem, jesionem i klonem (mapa 106638). Ta sama mapa z tego samego ziarna (1, 777, 99999), łęg tylko na mokrej łące, mapy przechodzą sprawdzenie grywalności. Pełnego zestawu testów nie uruchomiłem: Test Runner nie ruszył przy edytorze w tle.
 - **Na później:** mniej krzaków pod bukami (krzaki nie wiedzą dziś, jakie drzewo nad nimi rośnie), jesienne kolory każdego gatunku.
 - **Co można zmienić:** progi w `ChooseBroadleaf`, kształty w `BuildBeech`, `BuildAsh`, `BuildMaple`, kolory `BeechLeafColor`, `AshLeafColor`, `MapleLeafColor`.
+
+## 2026-12-13 — Modele drzew z Meshy w projekcie
+
+- **Co się zmieniło:** gracz wygenerował w Meshy modele drzew w stylu ostrych brył. Leżą w `Assets/Models/Trees`, w folderach gatunków: Swierk, Lisciaste, Samotne, Wierzba, Olcha, Brzoza, Buk, Klon, Jesion. Nazwy plików mówią, który to model (np. `olcha_4_wielopniowa`), każdy ma teksturę `.png` o tej samej nazwie.
+- Pierwsze modele miały 4–16 tys. trójkątów (obecne drzewa ok. 140). Po Remesh w Meshy 20 modeli ma 478–1196 trójkątów, wszystkie z całym pniem.
+- **Odrzucone:** klon kopuła po Remesh (pognieciona korona; wzięta wersja wygenerowana od nowa) i dąb odmiana po Remesh (wzięta nowsza wersja); `buk_2_szeroka_kopula` i `klon_3_szeroki` mają płetwy w koronie po Remesh, których automatyczna naprawa nie usunęła, więc gracz zdecydował je usunąć. Oryginalne archiwa i odrzucone modele są w `Meshy_archiwa` (poza gitem).
+- **Jeszcze ciężkie (do Remesh):** `lisciaste_1_klasyczne`, `lisciaste_2_pochylone`, `samotne_1_dab`, `wierzba_1_klasyczna` (13–15 tys. trójkątów).
+- **Gra ich jeszcze nie używa.** Do zrobienia: wczytanie modeli w miejsce brył z kodu, ujednolicenie skali i obrotu (Meshy zapisuje je obrócone i w skali 100), kolory z palety gry, prostsze bryły z daleka.
