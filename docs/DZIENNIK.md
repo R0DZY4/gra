@@ -1660,3 +1660,16 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Odrzucone:** klon kopuła po Remesh (pognieciona korona; wzięta wersja wygenerowana od nowa) i dąb odmiana po Remesh (wzięta nowsza wersja); `buk_2_szeroka_kopula` i `klon_3_szeroki` mają płetwy w koronie po Remesh, których automatyczna naprawa nie usunęła, więc gracz zdecydował je usunąć. Oryginalne archiwa i odrzucone modele są w `Meshy_archiwa` (poza gitem).
 - **Jeszcze ciężkie (do Remesh):** `lisciaste_1_klasyczne`, `lisciaste_2_pochylone`, `samotne_1_dab`, `wierzba_1_klasyczna` (13–15 tys. trójkątów).
 - **Gra ich jeszcze nie używa.** Do zrobienia: wczytanie modeli w miejsce brył z kodu, ujednolicenie skali i obrotu (Meshy zapisuje je obrócone i w skali 100), kolory z palety gry, prostsze bryły z daleka.
+
+## 2026-12-13 — Drzewa z modeli Meshy w grze
+
+- **Co się zmieniło:** drzewa w grze to teraz modele z Meshy, a nie bryły budowane w kodzie. Modele przeniosłem do `Assets/Resources/Trees`, żeby gra mogła je wczytać.
+- **Losowanie wersji (decyzja gracza):** gdy gatunek ma kilka modeli, każde drzewo dostaje losowo jeden z nich, np. olcha jeden z 4, świerk jeden z 4, brzoza jeden z 3. Los zależy od położenia drzewa, więc ta sama mapa zawsze wygląda tak samo. Każdy model wypada równie często.
+- **Wielkość:** każde drzewo dalej ma swoją wielkość (wiek, skraj lasu, wysokość w górach). Model jest sprowadzany do wysokości 1 i skalowany tak jak dawne bryły. Proporcje są modelu, ale szerokość jest najwyżej o 1/4 większa od dawnej szerokości gatunku; szersze modele (np. świerki z Meshy) są ściskane w poziomie, żeby odstępy w lesie się zgadzały.
+- **Kolory:** pień i korona rozpoznawane po kolorze tekstury i malowane kolorami gry: odcienie gatunków, śnieg w górach, cętkowany las. Z tekstury zostaje tylko jasność (cienie i prześwity). U wierzby próg liści jest niższy, bo ma srebrzyste, prawie szare liście (inaczej korona miała brązowe łaty). Kępki trawy pod pniem z modeli są usuwane.
+- **Z daleka** (od 160 m) dalej proste bryły: korona w obrysie modelu, świerk jako ostrosłupy.
+- **Pominięte:** 4 ciężkie modele (`lisciaste_1`, `lisciaste_2`, `samotne_1_dab`, `wierzba_1`, 13–15 tys. trójkątów) gra pomija z ostrzeżeniem w konsoli. Liściaste mają więc 2 wersje, samotne drzewo i wierzba po 1. Po Remesh w Meshy wejdą same.
+- **Wydajność:** las z góry (mapa 475646, to samo miejsce, ten sam edytor): stare bryły 108 kl./s, modele 81 kl./s, czyli ok. 1/4 wolniej. Z bliska drzewo ma 500–1200 trójkątów zamiast ok. 140.
+- **Sprawdzone:** zrzuty lasu z góry i brzegu rzeki z łęgiem, wszystkie 20 modeli obejrzane z bliska i z daleka, testy symulacji 54/54, konsola bez błędów od drzew.
+- **Na później:** środkowy poziom szczegółów z samego modelu (dziś przejście na proste bryły jest od razu na 160 m), jeśli spadek fps będzie przeszkadzał.
+- **Co można zmienić:** `MaxModelWidth`, `MaxModelTriangles`, `ModelToneContrast` w `VegetationView.Models.cs`; proporcje gatunków w konstruktorze `VegetationView`.

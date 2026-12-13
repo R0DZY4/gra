@@ -100,15 +100,17 @@ namespace Osada.View
         {
             template = treeMaterial;
             owned = ownedAssets;
-            coniferLods = TreeMeshes(BuildConifer);
-            deciduousLods = TreeMeshes(BuildDeciduous);
-            willowLods = TreeMeshes(BuildWillow);
-            alderLods = TreeMeshes(BuildAlder);
-            solitaryLods = TreeMeshes(BuildSolitary);
-            birchLods = TreeMeshes(BuildBirch);
-            beechLods = TreeMeshes(BuildBeech);
-            ashLods = TreeMeshes(BuildAsh);
-            mapleLods = TreeMeshes(BuildMaple);
+            // [decyzja gracza 2026-12-13] Drzewa z modeli Meshy (VegetationView.Models.cs); bez modeli: bryły z kodu.
+            // Drugi argument: proporcje (szerokość / wysokość), w jakich AddTrees skaluje gatunek.
+            coniferLods = ModelTrees("Swierk", 4.5f / 12f, BuildConifer, conifer: true);
+            deciduousLods = ModelTrees("Lisciaste", 7f / 10f, BuildDeciduous);
+            willowLods = ModelTrees("Wierzba", 8f / 8f, BuildWillow, leafSaturation: 0.05f);
+            alderLods = ModelTrees("Olcha", 5f / 12f, BuildAlder);
+            solitaryLods = ModelTrees("Samotne", 12f / 11f, BuildSolitary);
+            birchLods = ModelTrees("Brzoza", 4.5f / 11f, BuildBirch, marks: true);
+            beechLods = ModelTrees("Buk", 7.5f / 12f, BuildBeech);
+            ashLods = ModelTrees("Jesion", 6.5f / 13f, BuildAsh);
+            mapleLods = ModelTrees("Klon", 8f / 9.5f, BuildMaple);
             leafyBushLods = TreeMeshes(BuildLeafyBush, 2);
             hawthornLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0, 2100), 2);
             roseLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0.3f, 2200), 2);
@@ -608,7 +610,9 @@ namespace Osada.View
 
             // Korona z wielu brył wystaje trochę ponad wysokość i szerokość drzewa: zapas, żeby kwadrat lasu
             // nie znikał z kadru za wcześnie.
-            public void Add(int variant, Vector3 position, Matrix4x4 m, float height) => Variants[variant].Add(position, m, height * 1.3f);
+            // variant: los z położenia (VariantAt), dzielony przez liczbę wersji gatunku (modeli może być 1–4).
+            public void Add(int variant, Vector3 position, Matrix4x4 m, float height) =>
+                Variants[variant % Variants.Length].Add(position, m, height * 1.3f);
         }
 
         // Wołane co klatkę.
@@ -766,7 +770,7 @@ namespace Osada.View
 
             public void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c) => Triangle(submesh, a, b, c, Tone, Tone, Tone);
 
-            void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc)
+            public void Triangle(int submesh, Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc)
             {
                 var t = submeshes[submesh];
                 a += Offset; b += Offset; c += Offset;
@@ -914,13 +918,15 @@ namespace Osada.View
         }
 
         // Wersja kształtu drzewa z jego położenia, bez ruszania losu widoku (reszta lasu zostaje taka sama).
+        // Liczba 0–11: Species.Add bierze z niej resztę z dzielenia przez liczbę wersji, a 12 dzieli się
+        // przez 1, 2, 3, 4 i 6, więc przy tylu modelach każdy wypada równie często.
         static int VariantAt(float x, float z)
         {
             uint h = unchecked((uint)Mathf.RoundToInt(x * 10) * 73856093u ^ (uint)Mathf.RoundToInt(z * 10) * 19349663u);
             h ^= h >> 13;
             h = unchecked(h * 0x5bd1e995u);
             h ^= h >> 15;
-            return (int)(h % TreeVariants);
+            return (int)(h % 12);
         }
 
         static float Rnd(System.Random r, float min, float max) => min + (float)r.NextDouble() * (max - min);
