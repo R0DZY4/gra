@@ -1695,3 +1695,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **[propozycja Claude] Import bez klikania:** reguła importu (`Assets/Editor/TreeModelImport.cs`) sama ustawia modelom i teksturom w `Assets/Resources/Trees` odczyt dla gry i wyłącza materiały z modelu. Wystarczy wrzucić parę `.fbx` + `.png` do folderu gatunku.
 - **[propozycja Claude] Równe losowanie:** wersja wybierana z liczby 0–2519, która dzieli się przez każdą liczbę od 1 do 10, więc przy 1–10 modelach gatunku każdy wypada równie często (wcześniej przy 10 modelach dwa wypadałyby dwa razy częściej).
 - **Sprawdzone w Unity:** wszystkie 10 świerków obejrzane z bliska i z daleka (pień brązowy, igły zielone, stoją pionowo), zrzut lasu świerkowego na mapie 475646, konsola bez błędów.
+
+## 2026-12-15 — 5 samotnych dębów z Meshy
+
+- **Co się zmieniło (decyzja gracza):** gracz dodał 5 nowych dębów na łąki: `samotne_01_kopula`, `02_parasol`, `03_prastary`, `04_wiatrem`, `05_dwa_konary` (923–1000 trójkątów). Razem ze starszym `samotne_2_dab_odmiana` samotne drzewo ma teraz 6 wersji, losowanych równo.
+- Ciężki `samotne_1_dab` (13 tys. trójkątów, gra i tak go pomijała) i archiwa zip przeniesione do `Meshy_archiwa`.
+- Reguła importu zadziałała sama: modele od razu czytelne dla gry, bez ręcznych ustawień.
+- **Plik z promptami** `docs/meshy-prompty-drzewa.md` ma teraz tabelę postępu i znacznik ✅ przy drzewach, które są już w grze (świerk 10/10, samotny dąb 5/10).
+- **Sprawdzone w Unity:** wszystkie wersje samotnego dębu obejrzane z bliska i z daleka (pień i konary brązowe, korona zielona), konsola bez błędów.
