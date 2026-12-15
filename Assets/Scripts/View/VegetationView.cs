@@ -918,15 +918,15 @@ namespace Osada.View
         }
 
         // Wersja kształtu drzewa z jego położenia, bez ruszania losu widoku (reszta lasu zostaje taka sama).
-        // Liczba 0–11: Species.Add bierze z niej resztę z dzielenia przez liczbę wersji, a 12 dzieli się
-        // przez 1, 2, 3, 4 i 6, więc przy tylu modelach każdy wypada równie często.
+        // Liczba 0–2519: Species.Add bierze z niej resztę z dzielenia przez liczbę wersji, a 2520 dzieli się
+        // przez każdą liczbę od 1 do 10, więc przy 1–10 modelach gatunku każdy wypada równie często.
         static int VariantAt(float x, float z)
         {
             uint h = unchecked((uint)Mathf.RoundToInt(x * 10) * 73856093u ^ (uint)Mathf.RoundToInt(z * 10) * 19349663u);
             h ^= h >> 13;
             h = unchecked(h * 0x5bd1e995u);
             h ^= h >> 15;
-            return (int)(h % 12);
+            return (int)(h % 2520);
         }
 
         static float Rnd(System.Random r, float min, float max) => min + (float)r.NextDouble() * (max - min);

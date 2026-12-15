@@ -1686,3 +1686,12 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Ile:** na mapie 814164 ok. 25 tys. żywych drzew zamiast ok. 50 tys. (świerki 21,7 tys. → 10,3 tys., dęby 12,6 tys. → 6,1 tys.).
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty lasu z boku i z góry (mapa 794008): korony stoją osobno, między nimi widać ziemię. Na mapach 1, 777, 99999 i trzech innych: ta sama mapa z tego samego ziarna, łęg tylko na mokrej łące, mapy przechodzą sprawdzenie grywalności. Pełnego zestawu testów nie uruchomiłem (Test Runner nie rusza przy edytorze w tle).
 - **Co można zmienić:** progi 0,5 i 0,2 oraz `MinTreeGap` w `PlaceTrees`.
+
+## 2026-12-15 — 10 nowych świerków z Meshy
+
+- **Co się zmieniło (decyzja gracza):** gracz wygenerował w Meshy 10 wersji świerka z teksturami. Zastąpiły one 4 dotychczasowe świerki, a każdy świerk w lesie dostaje losowo jedną z 10 wersji.
+- Pliki w `Assets/Resources/Trees/Swierk`, nazwy według wersji: `swierk_01_klasyczny`, `02_smukly`, `03_mlody`, `04_wygiety_wiatrem`, `05_stary`, `06_zlamany_czubek`, `07_nierowne_pietra`, `08_gorski`, `09_zwisajace_galezie`, `10_asymetryczny`. Mają 1016–1048 trójkątów, asymetryczny 2930 (w limicie 3000).
+- Stare świerki i archiwa zip z Meshy przeniesione do `Meshy_archiwa` (poza gitem). Dodatkowe mapy z Meshy (normal, roughness, metallic) gra pomija.
+- **[propozycja Claude] Import bez klikania:** reguła importu (`Assets/Editor/TreeModelImport.cs`) sama ustawia modelom i teksturom w `Assets/Resources/Trees` odczyt dla gry i wyłącza materiały z modelu. Wystarczy wrzucić parę `.fbx` + `.png` do folderu gatunku.
+- **[propozycja Claude] Równe losowanie:** wersja wybierana z liczby 0–2519, która dzieli się przez każdą liczbę od 1 do 10, więc przy 1–10 modelach gatunku każdy wypada równie często (wcześniej przy 10 modelach dwa wypadałyby dwa razy częściej).
+- **Sprawdzone w Unity:** wszystkie 10 świerków obejrzane z bliska i z daleka (pień brązowy, igły zielone, stoją pionowo), zrzut lasu świerkowego na mapie 475646, konsola bez błędów.
