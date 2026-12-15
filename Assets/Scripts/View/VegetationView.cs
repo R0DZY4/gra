@@ -195,6 +195,38 @@ namespace Osada.View
         // 1,6 ustawione na oko po zrzutach z gry: przy 1 różnice były prawie niewidoczne.
         const float CrownTint = 1.6f;
 
+        // [decyzja gracza 2026-12-15] Drzewo na zboczu nie wisi w powietrzu: stoi na najniższym punkcie terenu
+        // pod swoimi korzeniami (środek i 8 punktów na okręgu o promieniu reach), więc szeroko rozłożone korzenie
+        // modeli po stronie spadku dotykają ziemi, a po stronie wzniesienia chowają się w zboczu.
+        static float FootHeight(System.Func<float, float, float> heightAt, float x, float z, float reach)
+        {
+            float h = heightAt(x, z);
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI / 4f;
+                h = Mathf.Min(h, heightAt(x + Mathf.Cos(a) * reach, z + Mathf.Sin(a) * reach));
+            }
+            return h;
+        }
+
+        // [propozycja Claude] Jak daleko od osi pnia sięgają korzenie (m): ok. 1/5 szerokości drzewa
+        // (samotny dąb ok. 2,6 m, drzewo w lesie ok. 1–1,5 m). Leżące kłody układają się same.
+        static float RootReach(TreeData tree)
+        {
+            float width = tree.Kind switch
+            {
+                TreeKind.Solitary => 12f,
+                TreeKind.Riparian => 7f,
+                TreeKind.Maple => 8f,
+                TreeKind.Beech => 7.5f,
+                TreeKind.Deciduous => 7f,
+                TreeKind.Ash => 6.5f,
+                TreeKind.DeadBranched => 6f,
+                _ => 5f
+            };
+            return width * 0.2f * Mathf.Sqrt(Mathf.Max(tree.Size, 0.3f));
+        }
+
         // Skala drzewa z niższą wysokością (przysadziste drzewo w górach), szerokość bez zmian.
         static Vector3 Squat(Vector3 scale, float squat) => new Vector3(scale.x, scale.y * squat, scale.z);
 
@@ -241,7 +273,7 @@ namespace Osada.View
                 float squat = tree.Height > 0 ? tree.Height : 1f;
                 // Lekko różne proporcje, żeby las nie wyglądał jak z jednej foremki.
                 float stretch = 0.9f + (float)random.NextDouble() * 0.2f;
-                var position = new Vector3(tree.X, heightAt(tree.X, tree.Z) - 0.3f, tree.Z);
+                var position = new Vector3(tree.X, FootHeight(heightAt, tree.X, tree.Z, RootReach(tree)) - 0.3f, tree.Z);
                 // Uschnięte drzewa: rozmiary z losu widoku (las i tak się nie zmienia, bo są na końcu listy).
                 if (tree.Kind == TreeKind.DeadSnag)
                 {

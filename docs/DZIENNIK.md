@@ -1703,3 +1703,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - Reguła importu zadziałała sama: modele od razu czytelne dla gry, bez ręcznych ustawień.
 - **Plik z promptami** `docs/meshy-prompty-drzewa.md` ma teraz tabelę postępu i znacznik ✅ przy drzewach, które są już w grze (świerk 10/10, samotny dąb 5/10).
 - **Sprawdzone w Unity:** wszystkie wersje samotnego dębu obejrzane z bliska i z daleka (pień i konary brązowe, korona zielona), konsola bez błędów.
+
+## 2026-12-15 — Drzewa nie wiszą na zboczach
+
+- **Skąd zmiana:** gracz pokazał zrzut samotnego dębu na zboczu, któremu korzenie po stronie spadku wisiały w powietrzu.
+- **Przyczyna:** drzewo stawało na wysokości terenu w osi pnia. Nowe modele z Meshy mają szeroko rozłożone korzenie, więc na zboczu ich dolna strona odstawała od ziemi.
+- **Co się zmieniło (`FootHeight` i `RootReach` w `VegetationView`):** drzewo stoi na najniższym punkcie terenu pod korzeniami (środek i 8 punktów na okręgu o promieniu ok. 1/5 szerokości gatunku, skalowanym z wielkością drzewa). Po stronie wzniesienia korzenie chowają się w zboczu, pień rośnie dalej pionowo. Dotyczy wszystkich stojących drzew, także uschniętych pni i pniaków; leżące kłody i powalone drzewa układały się po terenie już wcześniej.
+- **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty samotnego dębu na zboczu i drzew na stromym skraju lasu (mapa 37839).
+- **Co można zmienić:** promień korzeni w `RootReach` (szerokości gatunków i mnożnik 0,2).
