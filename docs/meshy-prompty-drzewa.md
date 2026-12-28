@@ -1,4 +1,4 @@
-# Prompty do Meshy: drzewa do gry (9 gatunków × 10 wersji)
+# Prompty do Meshy: drzewa do gry (9 gatunków, razem 88 wersji)
 
 Przed generowaniem ustaw w Meshy **Target polycount: 1000** (albo Remesh na 1000) — to ustawienie naprawdę pilnuje limitu, sam prompt tylko podpowiada.
 Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Resources\Trees\<Gatunek>`. Gra sama wczyta nowe modele i wylosuje każde drzewo spośród wszystkich wersji.
@@ -8,7 +8,7 @@ Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Reso
 | Gatunek | W grze | Brakuje |
 |---|---|---|
 | Świerk | 10 z 10 ✅ | — |
-| Samotny dąb | 8 z 10 | 8, 9 |
+| Samotny dąb | 8 z 8 ✅ | — |
 | Dąb (las liściasty) | 10 z 10 ✅ | — |
 | Wierzba | 10 z 10 ✅ (i 1 dodatkowa) | — |
 | Olcha | 10 z 10 ✅ | — |
@@ -123,7 +123,7 @@ Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled bro
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: dense egg-shaped crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Samotne — gotowe 8 z 10 (brakuje 8 i 9)
+## Samotne — gotowe 8 z 8 ✅ (wersji 8 i 9 nie robimy)
 
 **1. `samotne_01_kopula`** — ✅ w grze
 ```
@@ -158,16 +158,6 @@ Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. V
 **7. `samotne_07_ulamany_konar`** — ✅ w grze
 ```
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: one big branch broken off, leaving a gap in the crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
-```
-
-**8. `samotne_08_nisko`**
-```
-Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: low branches almost touching the ground. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
-```
-
-**9. `samotne_09_wiele_kep`**
-```
-Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: crown made of many separate leaf clumps. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
 **10. `samotne_10_wysoki_pien`** — ✅ w grze

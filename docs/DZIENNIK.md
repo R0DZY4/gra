@@ -1804,3 +1804,5 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Brunatne kępy na buku są liśćmi.** Meshy pomalowało część korony `buk_04` na brązowooliwkowo i gra brała ją za korę. Buki i brzozy mają korę bez koloru, więc o liściach decyduje u nich samo nasycenie (`GreyBark` w `VegetationView.Models.cs`).
 - `docs/meshy-prompty-drzewa.md`: 76 z 90 drzew. Brakuje samotnych dębów 8 i 9, jesionów 4–10 i klonów 5, 7–10.
 - **Sprawdzone w Unity:** 11 buków z dwóch stron, zrzut buczyny (mapa 490952), konsola bez błędów. Bez pomiaru fps.
+
+- **Później tego samego dnia (decyzja gracza):** samotny dąb zostaje przy 8 wersjach z promptów, bez `samotne_08_nisko` i `samotne_09_wiele_kep`. Ich prompty usunięte z `docs/meshy-prompty-drzewa.md`; plan to teraz 88 drzew, z czego 76 jest w grze. Brakuje jesionów 4–10 i klonów 5, 7–10.
