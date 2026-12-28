@@ -1887,3 +1887,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Wydajność:** mapa 827086, te same ujęcia, mediana klatki przed i po: rumianki 16,7 i 17,8 ms, łąka z góry 10,4 i 10,9 ms, wrzosowisko 22,2 i 21,1 ms, łąka nisko nad ziemią 17,2 i 17,7 ms.
 - **Sprawdzone w Unity:** cztery ujęcia w południe, świt i noc, konsola bez błędów. Silnego powiewu nie sprawdzano.
 - **Co można zmienić:** progi i wysokości rodzajów (`kind`, `kindHeight`, `kindWidth`), wielkość placków (`Patches`, 6 m) i odcienie w `Grass.shader`.
+
+## 2026-12-28 — Kwiaty różnej wysokości i wielkości
+
+- **Decyzja gracza:** kwiaty mają się różnić wysokością i wielkością, ale bez przesady.
+- **Co się zmieniło (`Flowers.shader`):** wysokość kwiatu od 0,7 do 1,3 dotychczasowej, główka od 0,75 do 1,35 (wcześniej 0,85–1,15). Większe kwiaty są zwykle też wyższe. Kształt, kolory, liczba i miejsca bez zmian.
+- **Wydajność:** bez różnicy. Pierwszy pomiar pokazał 3–4 ms więcej w trzech ujęciach, ale powtórka naprzemienna (nowa, stara, nowa, stara, nowa) dała te same czasy, więc to był szum pomiaru.
+- **Sprawdzone w Unity:** wszystkie sześć rodzajów kwiatów z bliska w południe (mapa 606955), konsola bez błędów. Świtu, nocy i silnego powiewu nie sprawdzano.

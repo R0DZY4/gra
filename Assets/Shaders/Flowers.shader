@@ -144,7 +144,11 @@ Shader "Osada/Flowers"
                 else if (kind == 4) head = 0.9;
                 else if (kind == 5) { height = 0.3 + Hash(cell, 16) * 0.1; head = 0.8; }
                 else if (kind == 6) { height = 0.3 + Hash(cell, 16) * 0.12; head = 1.1; }
-                head *= _FlowerScale.y * (0.85 + Hash(cell, 17) * 0.3);
+                // [decyzja gracza z 2026-12-28: kwiaty różnej wysokości i wielkości, ale bez przesady; liczby: propozycja Claude]
+                // Większe kwiaty są zwykle też wyższe, ale nie zawsze.
+                float big = Hash(cell, 17);
+                height *= lerp(0.7, 1.3, big * 0.6 + Hash(cell, 24) * 0.4);
+                head *= _FlowerScale.y * lerp(0.75, 1.35, big);
 
                 float3 p = input.positionOS;
                 bool stem = input.uv.x < 0.5;
