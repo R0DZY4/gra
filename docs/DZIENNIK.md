@@ -1711,3 +1711,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Co się zmieniło (`FootHeight` i `RootReach` w `VegetationView`):** drzewo stoi na najniższym punkcie terenu pod korzeniami (środek i 8 punktów na okręgu o promieniu ok. 1/5 szerokości gatunku, skalowanym z wielkością drzewa). Po stronie wzniesienia korzenie chowają się w zboczu, pień rośnie dalej pionowo. Dotyczy wszystkich stojących drzew, także uschniętych pni i pniaków; leżące kłody i powalone drzewa układały się po terenie już wcześniej.
 - **Sprawdzone w Unity:** kompilacja bez błędów, zrzuty samotnego dębu na zboczu i drzew na stromym skraju lasu (mapa 37839).
 - **Co można zmienić:** promień korzeni w `RootReach` (szerokości gatunków i mnożnik 0,2).
+
+## 2026-12-28 — Usunięte ciężkie modele drzew
+
+- **Co się zmieniło (decyzja gracza):** modele powyżej 3000 trójkątów usunięte z projektu: `lisciaste_1_klasyczne` (13 571), `lisciaste_2_pochylone` (14 719), `wierzba_1_klasyczna` (15 240) i odłożony wcześniej do archiwum `samotne_1_dab` (13 231).
+- Las wygląda tak samo, bo gra i tak te modele pomijała. Znikają za to ostrzeżenia w konsoli przy starcie.
+- W grze zostało 31 modeli, najcięższy to `swierk_10_asymetryczny` (2930). Drzewa liściaste mają 2 wersje, wierzba 1.
+- **Sprawdzone w Unity:** każdy gatunek ma co najmniej jeden model, żaden nie przekracza 3000 trójkątów. Modele da się odzyskać z historii gita.
