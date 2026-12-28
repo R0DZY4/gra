@@ -37,8 +37,8 @@ namespace Osada.View
             ownedAssets.Add(clump);
             rings = new[]
             {
-                NewRing(0.45f, 50f, new Vector4(-2f, -1f, 38f, 48f), new Vector2(1f, 1f)),
-                NewRing(1.1f, 140f, new Vector4(36f, 46f, 105f, 138f), new Vector2(2.4f, 1.15f)),
+                NewRing(0.6f, 50f, new Vector4(-2f, -1f, 38f, 48f), new Vector2(1f, 1f)),
+                NewRing(1.3f, 140f, new Vector4(36f, 46f, 105f, 138f), new Vector2(1.8f, 1.1f)),
             };
         }
 
@@ -77,55 +77,46 @@ namespace Osada.View
             }
         }
 
-        // Kępka: kilka wygiętych, zwężających się źdźbeł wokół środka. Wysokość 1 (shader skaluje), szerokość w metrach.
+        // Kępka low-poly [decyzja gracza z 2026-12-28: wersja delikatna, węższe listki; liczby: propozycja Claude]: sześć
+        // listków zgiętych w połowie, każdy z trzech płaskich trójkątów. Wysokość 1 (shader skaluje), szerokość w metrach.
         static Mesh BuildClump()
         {
-            const int blades = 9;
-            float[] heights = { 0f, 0.35f, 0.7f, 1f };
+            const int blades = 6;
+            const float halfWidth = 0.024f, splay = 0.1f;
             var verts = new List<Vector3>();
             var normals = new List<Vector3>();
             var uvs = new List<Vector2>();
             var tris = new List<int>();
             var rnd = new System.Random(7);
             float R() => (float)rnd.NextDouble();
+            // Ściana z jedną normalną (osobne wierzchołki), jak w drzewach.
+            void Face(params Vector3[] corners)
+            {
+                var n = Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]).normalized;
+                if (n.y < 0)
+                    n = -n;
+                int first = verts.Count;
+                foreach (var corner in corners)
+                {
+                    verts.Add(corner);
+                    normals.Add(n);
+                    uvs.Add(new Vector2(0.5f, Mathf.Clamp01(corner.y)));
+                }
+                for (int k = 2; k < corners.Length; k++)
+                    tris.AddRange(new[] { first, first + k - 1, first + k });
+            }
+
             for (int b = 0; b < blades; b++)
             {
-                float a = b * 2.39996f + R() * 0.5f;                      // złoty kąt: źdźbła równo dookoła
-                float r = 0.04f + 0.16f * Mathf.Sqrt((b + 0.5f) / blades);
-                var root = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
-                float facing = R() * Mathf.PI;
-                var side = new Vector3(Mathf.Cos(facing), 0, Mathf.Sin(facing));
-                var normal = Vector3.Cross(side, Vector3.up).normalized;
-                var lean = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (0.12f + R() * 0.18f);
-                float height = 0.7f + R() * 0.3f;
-                float width = 0.03f + R() * 0.015f;
-                int first = verts.Count;
-                for (int s = 0; s < heights.Length; s++)
-                {
-                    float t = heights[s];
-                    var center = root + lean * (t * t) + Vector3.up * (t * height);
-                    if (s == heights.Length - 1)
-                    {
-                        verts.Add(center);
-                        normals.Add(normal);
-                        uvs.Add(new Vector2(0.5f, t));
-                        break;
-                    }
-                    float w = width * (1 - t * 0.85f);
-                    verts.Add(center - side * w);
-                    verts.Add(center + side * w);
-                    normals.Add(normal);
-                    normals.Add(normal);
-                    uvs.Add(new Vector2(0, t));
-                    uvs.Add(new Vector2(1, t));
-                }
-                for (int s = 0; s < heights.Length - 2; s++)
-                {
-                    int i = first + s * 2;
-                    tris.AddRange(new[] { i, i + 2, i + 1, i + 1, i + 2, i + 3 });
-                }
-                int last = first + (heights.Length - 2) * 2;
-                tris.AddRange(new[] { last, last + 2, last + 1 });
+                float a = b * Mathf.PI * 2 / blades + R() * 0.5f;
+                var outward = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                var side = new Vector3(-outward.z, 0, outward.x);
+                float height = 0.7f + R() * 0.3f, width = halfWidth * (0.85f + R() * 0.3f);
+                var root = outward * 0.04f;
+                var bend = outward * (splay * 0.55f) + Vector3.up * (height * 0.5f);
+                var tip = outward * (splay * (1.1f + R() * 0.5f)) + Vector3.up * height;
+                Face(root - side * (width * 0.6f), root + side * (width * 0.6f), bend + side * width, bend - side * width);
+                Face(bend - side * width, bend + side * width, tip);
             }
             var mesh = new Mesh { name = "GrassClump" };
             mesh.SetVertices(verts);

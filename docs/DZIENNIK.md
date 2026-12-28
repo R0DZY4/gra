@@ -1853,3 +1853,14 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Uwaga do zrzutów:** `ScreenCapture` z powiększeniem 2 gubi trawę i kwiaty. Plansze z trzema wersjami były więc bez nich.
 - **Zauważone, nie ruszane:** na mapie 777 przy samej granicy jest mała wysepka w rzece i widoczna zmiana odcienia łąki. Jest tak również bez ścian.
 - **Co można zmienić:** `FacetShape` i `FacetTone` w `MapView.cs` (wielkość ścian, ostrość, różnice jasności).
+
+## 2026-12-28 — Trawa i kwiaty low-poly: wersja delikatna
+
+- **Decyzja gracza:** z trzech wersji na zrzutach wybrana delikatna: pojedyncze kwiaty, węższe listki, mniejszy wrzos.
+- **Co się zmieniło:** kępka trawy to 6 zgiętych listków z płaskich ścianek zamiast 9 cienkich źdźbeł, a kępki rosną rzadziej (0,6 m zamiast 0,45 m). Kwiat ma pięć szerokich płatków po dwa trójkąty i graniasty środek, główka ok. 19 cm zamiast 15 cm, kwiaty trochę rzadziej. Wrzos dostał mniejszy mnożnik wielkości, bo nowe płatki są szersze. Końcówki trawy trochę jaśniejsze, nasady mniej ciemne (`Grass.mat`), żeby kępki odcinały się od ziemi.
+- **Bez zmian:** gdzie rośnie trawa i jakie kwiaty, zasięg od kamery, wiatr.
+- **Skutek:** łąka z bliska jest spokojniejsza, ale też bardziej pusta niż dawniej.
+- **Wydajność:** bez wyraźnej różnicy. Mediana klatki przed i po w tych samych ujęciach (mapa 827086, małe okno gry): 16,7 i 17,9 ms, 10,3 i 10,8 ms, wrzosowisko 21,2 i 21,0 ms.
+- **Sprawdzone w Unity:** rumianki, mniszki i wrzos w południe, świt, noc, trawa na wietrze, konsola bez błędów. Kod symulacji bez zmian.
+- **Nie sprawdzone:** kaczeńce, dzwonki i kwiaty na halach z bliska, silny powiew.
+- **Co można zmienić:** gęstość w `NewRing` i kształt w `BuildClump` (`GrassView.cs`) oraz `BuildFlower` (`FlowerView.cs`), wielkość rodzajów w `Flowers.shader`.

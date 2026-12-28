@@ -143,7 +143,7 @@ Shader "Osada/Flowers"
                 else if (kind == 3) { height = 0.38 + Hash(cell, 16) * 0.1; head = 1.3; }
                 else if (kind == 4) head = 0.9;
                 else if (kind == 5) { height = 0.3 + Hash(cell, 16) * 0.1; head = 0.8; }
-                else if (kind == 6) { height = 0.3 + Hash(cell, 16) * 0.12; head = 2.2; }
+                else if (kind == 6) { height = 0.3 + Hash(cell, 16) * 0.12; head = 1.1; }
                 head *= _FlowerScale.y * (0.85 + Hash(cell, 17) * 0.3);
 
                 float3 p = input.positionOS;
