@@ -104,7 +104,7 @@ namespace Osada.View
                 var tone = material.Contains("LightWood") || material.Contains("Mushroom_Bottom") ? new Vector2(0.35f, -0.3f)
                     : material.Contains("Mushroom_Top") ? new Vector2(0.15f, -0.2f)
                     : material.Contains("DarkGreen") ? new Vector2(-0.25f, 0f) : Vector2.zero;
-                b.Triangle(IsMoss(material) || material.StartsWith("Snow") ? 2 : 0, p, q, r, tone, tone, tone);
+                b.Triangle(IsMoss(material) ? 2 : 0, p, q, r, tone, tone, tone);
             }
             return b.Build(name);
         }

@@ -3,9 +3,9 @@
 //
 // [decyzja gracza 2026-12-28] Które modele: z Quaterniusa drzewa, kłody, kamienie i rośliny (bez pomarańczowych),
 // z Ultimate Crops krzaki i drzewa (bez palm), z Nature Group i Simple Trees tylko drzewa, z Avramanii i KayKit tylko
-// modele zaznaczone na podglądzie. Kamienie, krzaki, kłoda i pniak ze śniegiem stoją tylko w okolicy
-// śniegu (MapView.SnowLevel). [decyzja gracza 2026-12-29] Drzew ze śniegiem z paczek nie ma w grze.
-// [propozycja Claude] Pliki .obj są przerobione z paczek: każda ściana ma materiał z nazwą części (Wood, Leaf, LeafDark, Snow,
+// modele zaznaczone na podglądzie. [decyzja gracza 2026-12-29] Ze śniegiem są tylko kamienie,
+// w okolicy śniegu (MapView.SnowLevel); drzewa, krzaki i rośliny tam nie rosną (MapView.BareSnowyMountain).
+// [propozycja Claude] Pliki .obj są przerobione z paczek: każda ściana ma materiał z nazwą części (Wood, Leaf, LeafDark,
 // Fruit, Black, C_RRGGBB), najwyżej 2000 trójkątów. Kolory daje gra, więc paczki pasują do siebie i do drzew z Meshy.
 
 using System.Collections.Generic;
@@ -25,14 +25,12 @@ namespace Osada.View
         static readonly Color PlantColor = new Color32(80, 116, 50, 255);
         static readonly Color PlantDarkColor = new Color32(60, 92, 46, 255);
 
-        // [propozycja Claude] Jak często w okolicy śniegu kłoda albo pniak jest modelem ze śniegiem.
-        const float SnowModelShare = 0.75f;
         const float FruitAmongSolitary = 0.3f; // drzewa owocowe zamiast samotnych drzew na łąkach
         const float FruitInForest = 0.02f;     // i dzikie, pojedyncze w lesie
 
         Mesh[][] appleLods, pearLods;
-        Mesh[][] deadLods, deadBirchLods, snowLogLods, snowStumpLods;
-        Mesh[][] berryBushLods, snowBushLods;
+        Mesh[][] deadLods, deadBirchLods;
+        Mesh[][] berryBushLods;
 
         void LoadPackTrees()
         {
@@ -40,15 +38,12 @@ namespace Osada.View
             pearLods = PackTrees("PaczkaGrusza", 1f);
             deadLods = PackTrees("Uschniete", 0.7f);
             deadBirchLods = PackTrees("UschnieteBrzoza", 0.7f);
-            snowLogLods = PropModels("KlodaSnieg", ConvertLog);
-            snowStumpLods = PropModels("PniakSnieg", ConvertStump);
             berryBushLods = PackBushes("Jagody", 2.2f / 1.6f);
-            snowBushLods = PackBushes("Snieg", 2.2f / 1.6f);
         }
 
-        // Część bryły z nazwy materiału: 0 drewno, 1 liście, 2 śnieg, owoce albo czarne kreski brzozy.
+        // Część bryły z nazwy materiału: 0 drewno, 1 liście, 2 owoce albo czarne kreski brzozy.
         static int PartOf(string material) =>
-            material.StartsWith("Leaf") ? 1 : material.StartsWith("Snow") || material.StartsWith("Fruit") || material.StartsWith("Black") ? 2 : 0;
+            material.StartsWith("Leaf") ? 1 : material.StartsWith("Fruit") || material.StartsWith("Black") ? 2 : 0;
 
         // Drzewa z jednego folderu Resources/Trees. widthToHeight, conifer: jak w ModelTrees.
         Mesh[][] PackTrees(string folder, float widthToHeight, bool conifer = false)
@@ -231,7 +226,7 @@ namespace Osada.View
                 }
                 else
                     continue;
-                if (chance > probability || Slope(map, cx, cz) > 0.7f)
+                if (chance > probability || Slope(map, cx, cz) > 0.7f || MapView.BareSnowyMountain(map, x, z))
                     continue;
                 string name = names[Mathf.Min((int)(pick * names.Length), names.Length - 1)];
                 if (!kinds.TryGetValue(name, out var layer))

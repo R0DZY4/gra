@@ -1958,3 +1958,13 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** mapy 475646, 777 i 252717 w południe, konsola bez błędów.
 - **Nie sprawdzone:** noc, gotowa gra poza edytorem, testy symulacji (jej kod bez zmian).
 - Licencje CC0: `docs/licencje`. Simple Low Poly Trees i paczki Quaterniusa z Dysku Google nie mają pliku licencji, CC0 jest podane na ich stronach.
+
+## 2026-12-29 — Kanciaste skałki, w ośnieżonych górach same kamienie
+
+- **Decyzja gracza:** 8 wieżowatych skałek z KayKit ma być kanciastych, podobnych do skałki z Meshy. Gracz obejrzał podgląd przed dodaniem.
+- **Skałki:** równe schodki i obłe walce zastąpiły nieregularne, popękane słupy ze skośnymi wierzchołkami, o podobnym układzie i wysokości (90–225 trójkątów). Pliki te same: `Rocks/SkalkaGranit/kk_rock_1_j` do `q`.
+- **Decyzja gracza:** w górach, gdzie jest śnieg, nie ma drzew ani krzaków, są tylko kamienie, ośnieżone albo nie.
+- **Jak to działa:** `MapView.BareSnowyMountain`: do 80 m od widocznego śniegu, w górach i na halach, nie są rysowane drzewa, krzaki, kłody, pniaki i rośliny **[propozycja Claude: 80 m, kłody, pniaki i rośliny]**. Las w dolinie pod górą zostaje. Trawa i kwiaty na halach bez zmian. Usunięte niepotrzebne już modele: krzaki, kłoda i pniak ze śniegiem oraz przyprószone drzewa.
+- **Uwaga na przyszłość:** drzewa w tym pasie są nadal zapisane w symulacji, tylko ich nie widać. Zanim drzewa dostaną mechanikę (wyrąb), trzeba je usunąć także w generatorze mapy.
+- **Sprawdzone w Unity:** mapy 252717 i 475646 w południe, z bliska i z daleka, konsola bez błędów.
+- **Nie sprawdzone:** noc, góry za granicą mapy, płynność (rysowanych roślin jest mniej).

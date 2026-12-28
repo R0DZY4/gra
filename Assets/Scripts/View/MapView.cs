@@ -77,7 +77,7 @@ namespace Osada.View
             {
                 int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
                 return map.StillWater[i] > 0 ? map.Heights[i] + map.StillWater[i] : map.HeightAt(x, z);
-            }, (x, z) => SnowLevel(map, x, z));
+            }, (x, z) => BareSnowyMountain(map, x, z));
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
             vegetation.AddBushes(map);
             vegetation.AddPlants(map);
@@ -91,20 +91,37 @@ namespace Osada.View
             SetWind(map);
         }
 
-        // [decyzja gracza 2026-12-28] Modele ze śniegiem stoją tylko w okolicy śniegu, który naprawdę widać na ziemi.
+        // [decyzja gracza 2026-12-28] Kamienie ze śniegiem leżą tylko w okolicy śniegu, który naprawdę widać na ziemi.
         // Wynik: 1 na śniegu i tuż przy nim, dalej łagodnie do 0 w odległości SnowReach metrów. [propozycja Claude: odległości]
-        internal static float SnowLevel(MapData map, float x, float z)
+        internal static float SnowLevel(MapData map, float x, float z) => Mathf.Clamp01(1.2f - SnowDistance(x, z) / SnowReach);
+
+        // [decyzja gracza 2026-12-29] Góry ze śniegiem: bez drzew, krzaków i roślin, same kamienie. [propozycja Claude]
+        // Do BareReach metrów od śniegu, ale tylko w górach i na halach: las w dolinie pod ośnieżonym zboczem zostaje.
+        internal static bool BareSnowyMountain(MapData map, float x, float z)
+        {
+            if (SnowDistance(x, z) > BareReach)
+                return false;
+            int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
+            var type = map.Types[i];
+            var ground = map.Ground[i];
+            return type == TerrainType.Mountain || type == TerrainType.Peak || ground == GroundKind.Snow || ground == GroundKind.Rock
+                || ground == GroundKind.Scree || ground == GroundKind.AlpineMeadow;
+        }
+
+        const float BareReach = 80f;
+
+        static float SnowDistance(float x, float z)
         {
             int size = MapData.Resolution / SnowBlock;
             int cx = Mathf.Clamp((int)x / SnowBlock, 0, size - 1), cz = Mathf.Clamp((int)z / SnowBlock, 0, size - 1);
-            return snowNear != null ? snowNear[cz * size + cx] : 0f;
+            return snowDistance != null ? snowDistance[cz * size + cx] : 1e6f;
         }
 
         const int SnowBlock = 8;         // m, bok kwadratu, w którym liczy się śnieg
-        const float SnowReach = 40f;     // m od śniegu, do ilu trafiają się ośnieżone modele
-        static float[] snowNear;         // liczone razem z kolorami ziemi (BuildGroundMaps)
+        const float SnowReach = 40f;     // m od śniegu, do ilu trafiają się ośnieżone kamienie
+        static float[] snowDistance;     // m do najbliższego śniegu, liczone razem z kolorami ziemi (BuildGroundMaps)
 
-        static float[] SnowNearby(Color32[] materials, int n)
+        static float[] DistanceToSnow(Color32[] materials, int n)
         {
             int size = n / SnowBlock;
             var distance = new float[size * size];
@@ -143,8 +160,6 @@ namespace Osada.View
                 Near(i, x + 1, z + 1, slanted);
                 Near(i, x - 1, z + 1, slanted);
             }
-            for (int i = 0; i < distance.Length; i++)
-                distance[i] = Mathf.Clamp01(1.2f - distance[i] / SnowReach);
             return distance;
         }
 
@@ -377,7 +392,7 @@ namespace Osada.View
             Soften(colors, n);
             color.SetPixels32(colors);
             color.Apply(true, true);
-            snowNear = SnowNearby(materials, n);
+            snowDistance = DistanceToSnow(materials, n);
             material.SetPixels32(materials);
             material.Apply(true, true);
             grass.SetPixels32(grasses);
