@@ -81,6 +81,22 @@ namespace Osada.View
             return bright > 0 ? sum / bright : -1f;
         }
 
+        const float LeafHueSpread = 0.1f;   // o ile barwa liści może być bliższa brązu niż typowa barwa liści modelu
+
+        // Żółtobrązowa kora trafia czasem w zakres barw liści. Próg stały by nie pomógł (klony mają i żółte, i zielone
+        // liście), więc liczy się typowa barwa liści tego modelu: ściana dużo bliższa brązu to kora. Nie dla brzozy:
+        // jej kora jest biała, a w koronie bywają żółte liście.
+        static void BarkByHue(float[] hues, ModelPart[] part)
+        {
+            var leaves = Enumerable.Range(0, part.Length).Where(f => part[f] == ModelPart.Crown).Select(f => hues[f]).OrderBy(h => h).ToList();
+            if (leaves.Count == 0)
+                return;
+            float lowest = leaves[leaves.Count / 2] - LeafHueSpread;
+            for (int f = 0; f < part.Length; f++)
+                if (part[f] == ModelPart.Crown && hues[f] < lowest)
+                    part[f] = ModelPart.Trunk;
+        }
+
         const float StrandShare = 0.15f;   // największy kawałek uznawany za gałązkę (część ścian modelu); pień jest większy
         const float StrandLeaves = 0.6f;   // od jakiej części zielonych ścian cały kawałek jest listowiem
 
@@ -194,6 +210,7 @@ namespace Osada.View
             var part = new ModelPart[count];
             var light = new float[count];
             var grass = new bool[count];
+            var hues = new float[count];
             for (int f = 0; f < count; f++)
             {
                 var uv = (uvs[triangles[f * 3]] + uvs[triangles[f * 3 + 1]] + uvs[triangles[f * 3 + 2]]) / 3f;
@@ -206,9 +223,12 @@ namespace Osada.View
                 grass[f] = leaf || saturation > 0.2f && hue > 0.11f && hue < 0.5f;
                 part[f] = leaf ? ModelPart.Crown : ModelPart.Trunk;
                 light[f] = Brightness(color);
+                hues[f] = hue;
                 if (marks && !leaf && texture != null && texture.isReadable)
                     light[f] = BarkLight(texture, uvs[triangles[f * 3]], uvs[triangles[f * 3 + 1]], uvs[triangles[f * 3 + 2]]);
             }
+            if (!marks)
+                BarkByHue(hues, part);
             if (strands)
                 WholeStrands(points, triangles, part, light);
             var mean = new float[2];

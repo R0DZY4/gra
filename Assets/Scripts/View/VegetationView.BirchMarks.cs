@@ -56,67 +56,125 @@ namespace Osada.View
                 seed = unchecked(seed * 31 + letter);
             var random = new System.Random(seed);
 
-            var center = Vector2.zero;
-            float radius = 0.15f;
+            // Drugi pień i grube konary: osobny los, więc kreski na głównym pniu nie zależą od rozwidleń.
+            var sideRandom = new System.Random(seed + 1);
+            var trunk = new StemRing { Center = Vector2.zero, Radius = 0.15f };
             // Idziemy w górę małymi krokami i śledzimy środek pnia, więc przy wygiętym pniu i konarach nie gubimy drogi.
             const float step = 0.01f;
             float next = MarkFirst + Rnd(random, 0f, MarkStepMin);
             float angle = Rnd(random, 0f, Mathf.PI * 2);
             for (float y = 0.02f; y < Mathf.Min(top, MarkLast); y += step)
             {
-                if (!StemSection(stem, y, ref center, ref radius))
+                var rings = StemRings(stem, y);
+                if (!FollowTrunk(rings, ref trunk))
                     break;
                 if (y < next)
                     continue;
                 next = y + Rnd(random, MarkStepMin, MarkStepMax);
                 // Kolejna kreska z innej strony: z każdej strony drzewa widać ich kilka.
                 angle += Rnd(random, 1.6f, 2.9f);
-                Dash(y, angle, radius * Rnd(random, 0.65f, 1f));
+                Dash(random, trunk, y, angle, Rnd(random, 0.65f, 1f));
                 if (random.NextDouble() < 0.4)
-                    Dash(y + Rnd(random, 0.008f, 0.02f), angle + Mathf.PI, radius * Rnd(random, 0.45f, 0.8f));
+                    Dash(random, trunk, y + Rnd(random, 0.008f, 0.02f), angle + Mathf.PI, Rnd(random, 0.45f, 0.8f));
+                foreach (var ring in rings)
+                    if (ring.Center != trunk.Center && ring.Radius > trunk.Radius * 0.5f && ring.Radius < trunk.Radius * 1.5f)
+                        Dash(sideRandom, ring, y + Rnd(sideRandom, -0.012f, 0.012f), Rnd(sideRandom, 0f, Mathf.PI * 2), Rnd(sideRandom, 0.65f, 1f));
             }
 
-            void Dash(float y, float direction, float halfWidth)
+            void Dash(System.Random r, StemRing ring, float y, float direction, float width)
             {
+                float halfWidth = ring.Radius * width;
                 // Zawsze wyraźnie dłuższa niż wyższa, także na chudym pniu.
-                float halfHeight = Mathf.Min(Rnd(random, MarkHalfHeightMin, MarkHalfHeightMax), halfWidth * widthToHeight * 0.3f);
-                BirchMark(builder, stem, y, center, radius, direction, halfWidth, halfHeight);
+                float halfHeight = Mathf.Min(Rnd(r, MarkHalfHeightMin, MarkHalfHeightMax), halfWidth * widthToHeight * 0.3f);
+                BirchMark(builder, stem, y, ring.Center, ring.Radius, direction, halfWidth, halfHeight);
             }
         }
 
-        // Przekrój pnia na wysokości y: środek i średni promień, liczone blisko poprzedniego środka.
-        static bool StemSection(List<StemFace> stem, float y, ref Vector2 center, ref float radius)
+        // Przekrój jednego pnia albo konara na pewnej wysokości: środek i średni promień.
+        struct StemRing
         {
-            Vector2 lastCenter = center;   // funkcja lokalna nie widzi parametrów ref
-            float lastRadius = radius;
-            var points = new List<Vector2>();
+            public Vector2 Center;
+            public float Radius;
+        }
+
+        // Pień w następnym przekroju: pierścień najbliżej poprzedniego, pomijając dużo cieńsze (gałązki), jeśli jest grubszy.
+        static bool FollowTrunk(List<StemRing> rings, ref StemRing trunk)
+        {
+            int best = -1;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < rings.Count; i++)
+            {
+                float distance = (rings[i].Center - trunk.Center).magnitude;
+                if (distance > trunk.Radius * 2.2f)
+                    continue;
+                float score = distance + (rings[i].Radius < trunk.Radius * 0.5f ? trunk.Radius * 3f : 0f);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = i;
+                }
+            }
+            if (best < 0)
+                return false;
+            trunk = rings[best];
+            return true;
+        }
+
+        // Wszystkie przekroje na wysokości y: odcinki przecięcia ścian połączone końcami w osobne pierścienie.
+        static List<StemRing> StemRings(List<StemFace> stem, float y)
+        {
+            var points = new List<Vector2>();   // po dwa końce odcinka z każdej ściany
             foreach (var face in stem)
             {
                 Cross(face.A, face.B);
                 Cross(face.B, face.C);
                 Cross(face.C, face.A);
             }
-            if (points.Count < 4)
-                return false;
-            var middle = Vector2.zero;
-            foreach (var p in points)
-                middle += p;
-            middle /= points.Count;
-            float mean = 0f;
-            foreach (var p in points)
-                mean += (p - middle).magnitude;
-            center = middle;
-            radius = mean / points.Count;
-            return radius > 0.004f;
+            int count = points.Count / 2;
+            var ring = new int[count];
+            for (int i = 0; i < count; i++)
+                ring[i] = i;
+            const float same = 1e-4f;
+            for (int i = 0; i < count; i++)
+            for (int j = 0; j < i; j++)
+                if (ring[i] != ring[j] && (Near(i * 2, j * 2) || Near(i * 2, j * 2 + 1) || Near(i * 2 + 1, j * 2) || Near(i * 2 + 1, j * 2 + 1)))
+                {
+                    int from = ring[i], to = ring[j];
+                    for (int k = 0; k < count; k++)
+                        if (ring[k] == from)
+                            ring[k] = to;
+                }
+            var rings = new List<StemRing>();
+            for (int id = 0; id < count; id++)
+            {
+                var middle = Vector2.zero;
+                int n = 0;
+                for (int i = 0; i < count; i++)
+                    if (ring[i] == id)
+                    {
+                        middle += points[i * 2] + points[i * 2 + 1];
+                        n += 2;
+                    }
+                if (n < 6)
+                    continue;   // mniej niż trójkąt: pojedyncze ściany, nie pień
+                middle /= n;
+                float mean = 0f;
+                for (int i = 0; i < count; i++)
+                    if (ring[i] == id)
+                        mean += (points[i * 2] - middle).magnitude + (points[i * 2 + 1] - middle).magnitude;
+                if (mean / n > 0.004f)
+                    rings.Add(new StemRing { Center = middle, Radius = mean / n });
+            }
+            return rings;
+
+            bool Near(int a, int b) => (points[a] - points[b]).sqrMagnitude < same * same;
 
             void Cross(Vector3 a, Vector3 b)
             {
                 if (a.y < y == b.y < y)
                     return;
                 var p = Vector3.Lerp(a, b, (y - a.y) / (b.y - a.y));
-                var flat = new Vector2(p.x, p.z);
-                if ((flat - lastCenter).magnitude < lastRadius * 2.2f)
-                    points.Add(flat);
+                points.Add(new Vector2(p.x, p.z));
             }
         }
 

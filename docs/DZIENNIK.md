@@ -1787,3 +1787,12 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Brązowe końcówki gałązek wierzb są zielone.** Meshy pomalowało część końcówek na brązowo i szaro. Gałązki wierzb to osobne kawałki modelu, więc mały kawałek w co najmniej 60% zielony jest teraz cały listowiem (`WholeStrands` w `VegetationView.Models.cs`). Poprawiło to też starsze `08_wysoka` i `09_jednostronna`; na `09` zostało kilka drobnych plamek.
 - `docs/meshy-prompty-drzewa.md`: 61 z 90 drzew, komplet mają świerk, dąb leśny i wierzba.
 - **Sprawdzone w Unity:** 12 wierzb z dwóch stron, nowy dąb z bliska i z daleka, zrzut łęgu nad rzeką (mapa 966770), konsola bez błędów. Bez pomiaru fps.
+
+## 2026-12-28 — Komplet brzóz i olch, dwa klony
+
+- **Co się zmieniło (decyzja gracza):** 7 nowych modeli z `G:\drzewa` (47 paczek było już w grze): `olcha_07_pochylona`, `brzoza_03_szeroka`, `brzoza_04_dwa_pnie`, `brzoza_05_wygieta`, `brzoza_08_stara`, `klon_04_trzy_pnie`, `klon_06_stary`. Mają 756–948 trójkątów. Brzoza ma 13 wersji, olcha 14, klon 7.
+- **Numery dobrane po wyglądzie (propozycja Claude):** obie brzozy bez opisu (szeroka korona, dwa pnie) i oba klony. `klon_04` ma jeden pień z rozchodzącymi się konarami, to najbliższy z brakujących opisów.
+- **Pnie bez zielonych plamek także przy żółtobrązowej korze.** Stały próg barwy nie wystarcza, bo starsze klony mają żółte liście w kolorze kory nowego. Ściana jest korą, gdy jej barwa jest dużo bliższa brązu niż typowa barwa liści tego samego modelu (`BarkByHue`). Poprawiło to po kilka ścian też na starszych dębach, klonach i olchach. Nie dotyczy brzozy.
+- **Kreski na każdym pniu brzozy.** Kod rozpoznaje teraz osobne pnie i grube konary na tej samej wysokości (`StemRings`), więc brzoza z dwoma pniami ma kreski na obu.
+- `docs/meshy-prompty-drzewa.md`: 68 z 90 drzew. Komplet: świerk, dąb leśny, wierzba, olcha, brzoza.
+- **Sprawdzone w Unity:** 13 brzóz z dwóch stron i 50 innych drzew liściastych (bez wierzb) z jednej, konsola bez błędów. Bez zrzutu z lasu i bez pomiaru fps.
