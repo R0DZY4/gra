@@ -93,7 +93,7 @@ namespace Osada.View
         readonly Mesh[][] leafyBushLods, hawthornLods, roseLods, juniperLods, dwarfPineLods, heathLods, spruceSaplingLods, beechSaplingLods;
         readonly Mesh[] rockLods, outcropLods;
         readonly Mesh[][] snagLods, branchedLods;   // [wersja][poziom]
-        Mesh[][] logLods, stumpLods;
+        Mesh[][] logLods, packLogLods, stumpLods;   // kłody z kodu i z paczki (null: brak modeli)
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
 
@@ -259,8 +259,15 @@ namespace Osada.View
             var deadMaterials = new[] { deadWood, wetWood, moss };
             var snags = new Species(snagLods, deadMaterials, TreeLods);
             var branched = new Species(branchedLods, deadMaterials, TreeLods);
-            var logWood = new[] { NewMaterial("LogWood", LogWoodColor, brightness, DeadSway, 0, true, 0.8f), wetWood, moss };
-            var logs = new Species(logLods, logModels ? logWood : deadMaterials, LogLods);
+            var logWood = new[] { BrownWood(brightness), wetWood, moss };
+            var logs = new Species(logLods, deadMaterials, LogLods);
+            var packLogs = packLogLods != null ? new Species(packLogLods, logWood, LogLods) : null;
+            // [decyzja gracza 2026-12-28] Kłody z kodu (szare drewno) i z paczki (brązowe) razem, po równo, z położenia.
+            void AddLog(int variant, Vector3 at, Quaternion turn, float length, float thick)
+            {
+                bool pack = packLogs != null && PackLogAt(at.x, at.z);
+                (pack ? packLogs : logs).Add(pack ? variant : variant / 2, at, Matrix4x4.TRS(at, turn, new Vector3(length, thick, thick)), thick);
+            }
             var stumps = new Species(stumpLods, stumpModels ? logWood : deadMaterials, LogLods);
             var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway, toned: true);
             var conifers = new Species(coniferLods, new[] { trunk, CrownMaterial("Conifer", ConiferColor, brightness, conifer: true) }, TreeLods);
@@ -314,9 +321,9 @@ namespace Osada.View
                     var at = new Vector3(tree.X, Mathf.Max(ground + 0.15f, surface - 0.1f), tree.Z);
                     float length = (5f + (float)random.NextDouble() * 5f) * tree.Size;
                     float thick = (0.5f + (float)random.NextDouble() * 0.25f) * Mathf.Sqrt(tree.Size);
-                    FitLog(ref length, ref thick);
+                    FitLog(tree.X, tree.Z, ref length, ref thick);
                     var lying = Quaternion.Euler(0, (float)random.NextDouble() * 360f, ((float)random.NextDouble() - 0.5f) * 6f);
-                    logs.Add(variant, at, Matrix4x4.TRS(at, lying, new Vector3(length, thick, thick)), thick);
+                    AddLog(variant, at, lying, length, thick);
                     continue;
                 }
                 if (tree.Kind == TreeKind.DeadStump)
@@ -336,13 +343,13 @@ namespace Osada.View
                     {
                         float length = (6f + (float)random.NextDouble() * 6f) * tree.Size;
                         float thick = (0.45f + (float)random.NextDouble() * 0.2f) * Mathf.Sqrt(tree.Size);
-                        FitLog(ref length, ref thick);
+                        FitLog(tree.X, tree.Z, ref length, ref thick);
                         var side = Quaternion.Euler(0, yaw, 0) * Vector3.right;   // kłoda leży wzdłuż swojej osi X
                         float h0 = heightAt(tree.X - side.x * length * 0.5f, tree.Z - side.z * length * 0.5f);
                         float h1 = heightAt(tree.X + side.x * length * 0.5f, tree.Z + side.z * length * 0.5f);
                         float tilt = Mathf.Atan2(h1 - h0, length) * Mathf.Rad2Deg;
                         var at = new Vector3(tree.X, Mathf.Min((h0 + h1) * 0.5f, heightAt(tree.X, tree.Z)) + thick * 0.35f, tree.Z);
-                        logs.Add(variant, at, Matrix4x4.TRS(at, Quaternion.Euler(0, yaw, tilt), new Vector3(length, thick, thick)), thick);
+                        AddLog(variant, at, Quaternion.Euler(0, yaw, tilt), length, thick);
                     }
                     else
                     {
@@ -397,6 +404,8 @@ namespace Osada.View
             Finish(snags);
             Finish(branched);
             Finish(logs);
+            if (packLogs != null)
+                Finish(packLogs);
             Finish(stumps);
             Finish(snowyConifers);
             Finish(snowyDeciduous);
@@ -623,14 +632,6 @@ namespace Osada.View
             Finish(boulders);
             Finish(outcrops);
             Finish(erratics);
-        }
-
-        void FitLog(ref float length, ref float thick)
-        {
-            if (!logModels)
-                return;
-            length *= LogModelLength;
-            thick *= LogModelThickness;
         }
 
         static float Slope(MapData map, int x, int z)

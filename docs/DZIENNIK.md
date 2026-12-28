@@ -1935,3 +1935,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Wydajność:** więcej wersji kamieni to więcej kwadratów do sprawdzania; pierwszy pomiar był o ok. 3 ms wolniejszy. Teraz za dalekie kwadraty są odrzucane tanim testem (`Layer.Draw`). Mediana klatki przed i po, średnio z 7 ujęć: mapa 475646 11,0 i 10,8 ms, mapa 252717 10,7 i 12,8 ms. Na drugiej mapie zostaje więc ok. 2 ms, przyczyna nieustalona.
 - **Sprawdzone w Unity:** obie mapy w południe, konsola bez błędów z gry.
 - **Nie sprawdzone:** noc, wodospad i przełom z nowymi kamieniami, testy symulacji (jej kod bez zmian).
+
+## 2026-12-28 — Stare kłody wróciły, nowe w różnych rozmiarach i brązach
+
+- **Decyzja gracza:** poprzednie kłody (szare, wyblakłe drewno) wracają obok tych z paczki Quaternius, bo pnie drzew też nie są w jednym kolorze. Nowe mają różne długości, grubości i odcienie brązu.
+- **Co się zmieniło:** połowa kłód to stare (3 wersje), połowa nowe (2 wersje); wybór z położenia. Nowe mają zwykle ok. 0,35–1,3 m grubości i długość od 3 do 9 grubości, cienkie trafiają się częściej (`FitLog`). Brąz od jasnego po ciemny (`BrownWood` w `VegetationView.PackModels.cs`); ten sam zakres odcieni dostały pniaki z paczki.
+- **Bez zmian:** liczba i miejsca kłód, rozmiary i kolor starych, pniaki tylko z paczki.
+- **Sprawdzone w Unity:** mapy 252717 i 475646 w południe, na bagnie i w lesie, konsola bez błędów.
+- **Nie sprawdzone:** noc, płynność po tej zmianie.

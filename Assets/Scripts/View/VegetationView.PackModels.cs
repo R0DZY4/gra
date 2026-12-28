@@ -3,7 +3,7 @@
 // [decyzja gracza 2026-12-28] Z paczki są w grze: 14 kamieni (Rocks/Skala i Rocks/SkalaMech, VegetationView.RockModels.cs),
 // 2 kłody, 2 pniaki i lilia z różowym kwiatem (Assets/Resources/Props/<Rodzaj>).
 // [propozycja Claude] Modele nie mają tekstur, tylko nazwane materiały: z nazwy wynika część bryły, a kolor daje gra.
-// Rozmieszczenie bez zmian. Bez modeli w folderze zostają bryły z kodu.
+// Rozmieszczenie bez zmian. Kłody z kodu zostają obok tych z paczki; bez modeli w folderze są same bryły z kodu.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -13,20 +13,45 @@ namespace Osada.View
 {
     public sealed partial class VegetationView
     {
-        // Kłody z paczki są grubsze i krótsze niż z kodu: bez tego huby i sęki rozciągałyby się wzdłuż pnia.
-        const float LogModelLength = 0.6f, LogModelThickness = 1.35f;
+        // [decyzja gracza 2026-12-28] Kłody z paczki mają różne długości i grubości. [propozycja Claude] Grubość od cienkiego pniaczka
+        // po gruby pień (cienkie częściej), długość liczona z grubości: w tych granicach huby i sęki się nie rozciągają.
+        const float ThinLog = 0.75f, ThickLog = 2f;         // razy zwykła grubość kłody (0,45–0,75 m)
+        const float ShortLog = 3.2f, LongLog = 9f;          // długość / grubość
         static readonly Color LogWoodColor = new Color32(112, 88, 68, 255);   // drewno z korą, cieplejsze niż uschnięte drzewa
         static readonly Color LilyPinkColor = new Color32(206, 120, 156, 255);
 
-        bool logModels, stumpModels;   // czy kłody i pniaki są z modeli
+        bool stumpModels;   // czy pniaki są z modeli
+        Texture2D woodPalette;
+
+        static bool PackLogAt(float x, float z) => Hash01(x, z, 61) < 0.5f;
+
+        // Rozmiar kłody z paczki, z położenia (kłody z kodu bez zmian).
+        void FitLog(float x, float z, ref float length, ref float thick)
+        {
+            if (packLogLods == null || !PackLogAt(x, z))
+                return;
+            thick *= Mathf.Lerp(ThinLog, ThickLog, Mathf.Pow(Hash01(x, z, 62), 1.6f));
+            length = thick * Mathf.Lerp(ShortLog, LongLog, Hash01(x, z, 63));
+        }
+
+        // [decyzja gracza 2026-12-28] Brąz kłód i pniaków z paczki różni się między sztukami. [kolory: propozycja Claude]
+        // Od jasnego, piaskowego brązu po ciemny, prawie czekoladowy.
+        Material BrownWood(float brightness)
+        {
+            var m = NewMaterial("LogWood", LogWoodColor, brightness, DeadSway, 0, true, 0.3f);
+            if (woodPalette == null)
+                woodPalette = Own(BuildTonePalette("WoodTonePalette", new Color(1.7f, 1.6f, 1.4f), new Color(0.45f, 0.4f, 0.36f)));
+            m.SetTexture("_BaseMap", woodPalette);
+            m.SetFloat("_TreeTint", 1f);
+            return m;
+        }
 
         void LoadPackModels()
         {
-            var logs = PropModels("Kloda", ConvertLog);
             var stumps = PropModels("Pniak", ConvertStump);
-            logModels = logs != null;
             stumpModels = stumps != null;
-            logLods = logs ?? TreeMeshes(BuildLog, 2);
+            packLogLods = PropModels("Kloda", ConvertLog);
+            logLods = TreeMeshes(BuildLog, 2);
             stumpLods = stumps ?? TreeMeshes(BuildStump, 2);
         }
 
