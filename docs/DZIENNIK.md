@@ -1718,3 +1718,14 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - Las wygląda tak samo, bo gra i tak te modele pomijała. Znikają za to ostrzeżenia w konsoli przy starcie.
 - W grze zostało 31 modeli, najcięższy to `swierk_10_asymetryczny` (2930). Drzewa liściaste mają 2 wersje, wierzba 1.
 - **Sprawdzone w Unity:** każdy gatunek ma co najmniej jeden model, żaden nie przekracza 3000 trójkątów. Modele da się odzyskać z historii gita.
+
+## 2026-12-28 — 13 nowych drzew z Meshy
+
+- **Co się zmieniło (decyzja gracza):** gracz dodał 13 modeli, gra losuje je razem z dotychczasowymi:
+  - 9 dębów do lasu liściastego: `lisciaste_01`–`08` i `lisciaste_10_jajowaty`. Las liściasty ma teraz 11 wersji dębu (z 2 starszymi) zamiast 2.
+  - 3 samotne dęby: `samotne_06_zwarty`, `07_ulamany_konar`, `10_wysoki_pien`. Samotne drzewo ma 9 wersji.
+  - 1 wierzba płacząca: `wierzba_01_placzaca`. Wierzba ma 2 wersje.
+- Modele mają 847–1028 trójkątów, tylko `lisciaste_10_jajowaty` 2630 (w limicie 3000).
+- `docs/meshy-prompty-drzewa.md`: postęp świerk 10/10, dąb 9/10 (brakuje 9), samotny dąb 8/10 (brakuje 8 i 9), wierzba 1/10. Numer `samotne_06` dobrany po kolejności generowania, bo paczka miała ogólną nazwę „meadow oak".
+- Paczki zip przeniesione z folderu `drzewa` do `Meshy_archiwa/drzewa_2026-12-28` (poza gitem).
+- **Sprawdzone w Unity:** wszystkie modele przerobione kodem gry i obejrzane z bliska i z daleka (pień brązowy, korona zielona, stoją pionowo). Bez zrzutu z samego lasu i bez pomiaru fps, bo gra była włączona i jej nie zatrzymywano.

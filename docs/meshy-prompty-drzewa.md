@@ -8,9 +8,9 @@ Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Reso
 | Gatunek | W grze | Brakuje |
 |---|---|---|
 | Świerk | 10 z 10 ✅ | — |
-| Samotny dąb | 5 z 10 | 6–10 |
-| Dąb (las liściasty) | 0 z 10 | wszystkie |
-| Wierzba | 0 z 10 | wszystkie |
+| Samotny dąb | 8 z 10 | 8, 9 |
+| Dąb (las liściasty) | 9 z 10 | 9 |
+| Wierzba | 1 z 10 | 2–10 |
 | Olcha | 0 z 10 | wszystkie |
 | Brzoza | 0 z 10 | wszystkie |
 | Buk | 0 z 10 | wszystkie |
@@ -71,44 +71,44 @@ Low-poly Norway spruce tree for a strategy game, maximum 1000 triangles. Natural
 Low-poly Norway spruce tree for a strategy game, maximum 1000 triangles. Natural conical evergreen with stacked tiers of drooping branches, dark green needles, short brown trunk visible at the base, slightly irregular, not perfectly symmetrical. This version: asymmetric crown, much fuller on one side. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Lisciaste — gotowe 0 z 10
+## Lisciaste — gotowe 9 z 10 (brakuje 9)
 
-**1. `lisciaste_01_klasyczny`**
+**1. `lisciaste_01_klasyczny`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: classic round crown, medium height. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**2. `lisciaste_02_wysoki_waski`**
+**2. `lisciaste_02_wysoki_waski`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: tall oak with a narrow upright crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**3. `lisciaste_03_pochylony`**
+**3. `lisciaste_03_pochylony`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: whole crown leaning to one side. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**4. `lisciaste_04_plaski_szczyt`**
+**4. `lisciaste_04_plaski_szczyt`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: wide crown with a flat top. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**5. `lisciaste_05_rozwidlony`**
+**5. `lisciaste_05_rozwidlony`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: trunk forks low into two main stems. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**6. `lisciaste_06_mlody`**
+**6. `lisciaste_06_mlody`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: young oak with a thin trunk and a small crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**7. `lisciaste_07_stary`**
+**7. `lisciaste_07_stary`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: old oak with a very thick trunk and a sparse broken crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**8. `lisciaste_08_trzy_kepy`**
+**8. `lisciaste_08_trzy_kepy`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: crown made of three separate clumps with visible gaps between them. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -118,12 +118,12 @@ Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled bro
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: twisted trunk, crown offset from the base. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**10. `lisciaste_10_jajowaty`**
+**10. `lisciaste_10_jajowaty`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: dense egg-shaped crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Samotne — gotowe 5 z 10 (brakuje 6–10)
+## Samotne — gotowe 8 z 10 (brakuje 8 i 9)
 
 **1. `samotne_01_kopula`** — ✅ w grze
 ```
@@ -150,12 +150,12 @@ Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. V
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: two huge limbs spreading left and right. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**6. `samotne_06_zwarty`**
+**6. `samotne_06_zwarty`** — ✅ w grze
 ```
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: rounder, more compact crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**7. `samotne_07_ulamany_konar`**
+**7. `samotne_07_ulamany_konar`** — ✅ w grze
 ```
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: one big branch broken off, leaving a gap in the crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -170,14 +170,14 @@ Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. V
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: crown made of many separate leaf clumps. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**10. `samotne_10_wysoki_pien`**
+**10. `samotne_10_wysoki_pien`** — ✅ w grze
 ```
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: tall trunk, the crown starts high. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Wierzba — gotowe 0 z 10
+## Wierzba — gotowe 1 z 10 (brakuje 2–10)
 
-**1. `wierzba_01_placzaca`**
+**1. `wierzba_01_placzaca`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: classic weeping willow with long curtains of branches. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
