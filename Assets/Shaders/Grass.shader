@@ -151,7 +151,7 @@ Shader "Osada/Grass"
 
                 half3 baseColor = SAMPLE_TEXTURE2D_LOD(_GrassColorMap, sampler_GrassColorMap, uv, 0).rgb;
                 if (_OsadaFacet.x > 0)
-                    baseColor = OsadaShadeFacet(OsadaFindFacet(xz).id).color;   // ten sam kolor co ściana ziemi pod kępką
+                    baseColor = OsadaFaceColor(OsadaFindFacet(xz).id);   // ten sam kolor co ściana ziemi pod kępką
                 half shade = lerp(1 - _BaseDarkness, _TipLight, input.uv.y);
                 half tint = 0.88 + Hash(cell, 8) * 0.24;
                 half3 col = baseColor * shade * tint;

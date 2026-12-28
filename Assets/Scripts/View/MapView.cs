@@ -1,8 +1,8 @@
 // Wyświetla mapę z symulacji: teren Unity (Terrain), okolicę za brzegiem, wodę (WaterView), drzewa i znacznik startu.
 // To tylko obraz. Mapa „naprawdę” istnieje w MapData (symulacja), a ten kod ją odrysowuje.
 //
-// Teren rysuje shader Osada/Ground: kolor dużych płatów (łąka, las, skała, śnieg…) z mapy kolorów,
-// a z bliska drobne tekstury trawy, ziemi, skały, śniegu i żwiru (GroundTextures). Do tego trawa (GrassView),
+// Teren rysuje shader Osada/Ground: płaskie, trójkątne ściany (Facets.hlsl) w kolorach z mapy kolorów
+// (łąka, las, skała, śnieg…). Do tego trawa (GrassView),
 // drzewa i krzaki (VegetationView).
 // Klawisz M przełącza na podgląd kosztów ruchu: zielony to szybko, czerwony wolno, czarny nie da się przejść.
 //
@@ -51,7 +51,9 @@ namespace Osada.View
             SetGrassMaps(map, grassMap);
             costTexture = Own(BuildCostTexture(map));
             float top = map.MaxHeight + 1f;
-            mapGround = BuildTerrain("Terrain", Vector3.zero, MapData.SizeMeters, MapData.Resolution + 1, top,
+            Shader.SetGlobalVector(FacetId, FacetShape);
+            Shader.SetGlobalVector("_OsadaFacetTone", FacetTone);
+            mapGround = BuildTerrain(0, "Terrain", Vector3.zero, MapData.SizeMeters, MapData.Resolution + 1, top,
                 groundTexture, materialMap, (x, z) => map.HeightAt(x, z), 3f);
 
             // Okolica: najpierw bliższa, potem dalsza, która chowa się pod bliższą.
@@ -59,8 +61,9 @@ namespace Osada.View
             var near = MapBackdrop.Build(world, NearBackdropSize, BackdropSamples);
             var far = MapBackdrop.Build(world, FarBackdropSize, BackdropSamples, near);
             near.PlaceTrees(map, BackdropTreeBand);
-            BuildBackdropTerrain("BackdropNear", near, 6f);
-            BuildBackdropTerrain("BackdropFar", far, 12f);
+            BuildBackdropTerrain(1, "BackdropNear", near, 6f);
+            BuildBackdropTerrain(2, "BackdropFar", far, 12f);
+            BakeFacets(near);
 
             var water = new WaterView(root.transform, waterMaterial, ownedAssets);
             water.AddMap(map, world);
@@ -116,9 +119,9 @@ namespace Osada.View
         public void SetCostOverlay(bool show)
         {
             ShowingCostOverlay = show;
-            // Podgląd kosztów: sam kolor, bez drobnych tekstur.
+            // Podgląd kosztów: sam kolor z mapy kosztów, bez ścianek.
             mapGround.SetTexture(ColorMapId, show ? costTexture : groundTexture);
-            mapGround.SetFloat(DetailStrengthId, show ? 0f : 1f);
+            Shader.SetGlobalVector(FacetId, show ? Vector4.zero : FacetShape);
         }
 
         // Wołane co klatkę: rośliny rysujemy hurtowo, bez osobnego obiektu na każdą roślinę.
@@ -164,12 +167,55 @@ namespace Osada.View
 
         static readonly int ColorMapId = Shader.PropertyToID("_ColorMap");
         static readonly int MaterialMapId = Shader.PropertyToID("_MaterialMap");
-        static readonly int DetailAlbedoId = Shader.PropertyToID("_DetailAlbedo");
-        static readonly int DetailNormalsId = Shader.PropertyToID("_DetailNormals");
-        static readonly int DetailStrengthId = Shader.PropertyToID("_DetailStrength");
 
-        // Teren rysowany shaderem ziemi (Osada/Ground): mapa kolorów, mapa „z czego jest ziemia” i drobne tekstury.
-        Material BuildTerrain(string name, Vector3 position, float size, int resolution, float top, Texture2D colorMap,
+        // Ziemia low-poly (Shaders/Facets.hlsl) [decyzja gracza z 2026-12-28: wersja delikatna, małe ściany].
+        // [wartości: propozycja Claude]
+        //   FacetShape: x bok trójkąta (m), y wyrazistość nachyleń na łące, z na stromym, w dodatkowe cieniowanie boków skał,
+        //   FacetTone: różnice jasności ścian, x na łące, y na stromym.
+        static readonly int FacetId = Shader.PropertyToID("_OsadaFacet");
+        static readonly Vector4 FacetShape = new Vector4(5f, 1f, 1.15f, 0.12f);
+        static readonly Vector4 FacetTone = new Vector4(0.02f, 0.06f, 0, 0);
+        static Vector4 heightResolutions;
+
+        // Ściana ziemi może leżeć na granicy mapy, więc przy liczeniu ścian shader widzi dane mapy (0) i bliskiej okolicy (1).
+        static void ShareForBaking(int layer, TerrainData data, Vector3 position, Texture2D colorMap, Texture2D materialMap)
+        {
+            // Unity trzyma wysokość w teksturze jako 0..32766 z 65535.
+            float heightScale = data.size.y * 65535f / 32766f;
+            Shader.SetGlobalVector("_OsadaGround" + layer, new Vector4(position.x, position.z, data.size.x, heightScale));
+            Shader.SetGlobalTexture("_OsadaColor" + layer, colorMap);
+            Shader.SetGlobalTexture("_OsadaMaterial" + layer, materialMap);
+            Shader.SetGlobalTexture("_OsadaHeight" + layer, data.heightmapTexture);
+            heightResolutions[layer] = data.heightmapResolution;
+            Shader.SetGlobalVector("_OsadaHeightRes", heightResolutions);
+        }
+
+        // Kolor i nachylenie każdej ściany liczone raz, na karcie graficznej: piksel tekstury to jedna ściana (Facets.hlsl).
+        // Tekstury obejmują mapę i bliską okolicę.
+        void BakeFacets(MapBackdrop near)
+        {
+            // Siatka jest ukośna: oczko (a, b) leży w x = (a + b/2) * bok, z = b * 0,866 * bok.
+            float s = FacetShape.x, min = near.Origin / s, max = (near.Origin + near.Extent) / s;
+            int b0 = Mathf.FloorToInt(min / 0.8660254f) - 1, b1 = Mathf.CeilToInt(max / 0.8660254f) + 1;
+            int a0 = Mathf.FloorToInt(min - 0.5f * b1) - 1, a1 = Mathf.CeilToInt(max - 0.5f * b0) + 1;
+            int width = a1 - a0, height = b1 - b0;
+            Shader.SetGlobalVector("_OsadaFaceGrid", new Vector4(a0, b0, width, height));
+            Bake("_OsadaFaceColor", "BakeFaceColor", RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Bake("_OsadaFaceShape", "BakeFaceShape", RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+
+            void Bake(string name, string pass, RenderTextureFormat format, RenderTextureReadWrite space)
+            {
+                var target = Own(new RenderTexture(width * 2, height, 0, format, space)
+                {
+                    name = name, filterMode = FilterMode.Point, useMipMap = false
+                });
+                Graphics.Blit(null, target, mapGround, mapGround.FindPass(pass));
+                Shader.SetGlobalTexture(name, target);
+            }
+        }
+
+        // Teren rysowany shaderem ziemi (Osada/Ground): mapa kolorów i mapa „z czego jest ziemia”.
+        Material BuildTerrain(int layer, string name, Vector3 position, float size, int resolution, float top, Texture2D colorMap,
                               Texture2D materialMap, System.Func<float, float, float> heightAt, float pixelError)
         {
             var data = Own(new TerrainData { heightmapResolution = resolution });
@@ -180,15 +226,12 @@ namespace Osada.View
             for (int x = 0; x < resolution; x++)
                 heights[z, x] = Mathf.Max(0, heightAt(position.x + x * step, position.z + z * step)) / top;
             data.SetHeights(0, 0, heights);
+            if (layer < 2)
+                ShareForBaking(layer, data, position, colorMap, materialMap);
 
             var material = Own(new Material(groundTemplate) { name = name + "Ground" });
             material.SetTexture(ColorMapId, colorMap);
             material.SetTexture(MaterialMapId, materialMap);
-            material.SetTexture(DetailAlbedoId, GroundTextures.Albedo);
-            material.SetTexture(DetailNormalsId, GroundTextures.Normals);
-            var tile = GroundTextures.TileMeters;
-            material.SetVector("_TileA", new Vector4(tile[0], tile[1], tile[2], tile[3]));
-            material.SetVector("_TileB", new Vector4(tile[4], 0, 0, 0));
 
             var go = Terrain.CreateTerrainGameObject(data);
             go.name = name;
@@ -204,10 +247,10 @@ namespace Osada.View
             return material;
         }
 
-        void BuildBackdropTerrain(string name, MapBackdrop backdrop, float pixelError)
+        void BuildBackdropTerrain(int layer, string name, MapBackdrop backdrop, float pixelError)
         {
             BuildBackdropMaps(backdrop, map.Recipe.RoundedMountains, out var color, out var material);
-            BuildTerrain(name, new Vector3(backdrop.Origin, 0, backdrop.Origin), backdrop.Extent, backdrop.Samples,
+            BuildTerrain(layer, name, new Vector3(backdrop.Origin, 0, backdrop.Origin), backdrop.Extent, backdrop.Samples,
                 backdrop.MaxHeight + 1f, Own(color), Own(material), backdrop.HeightAt, pixelError);
         }
 

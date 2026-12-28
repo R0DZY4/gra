@@ -1840,3 +1840,16 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **W zwykłej grze nic się jeszcze nie zmieniło:** ścianki są wyłączone (`_OsadaFacet` = 0), włączał je tylko skrypt do zrzutów.
 - **Sprawdzone w Unity:** 6 ujęć na mapie 475646 w południe, wersja średnia także o świcie i w nocy, konsola bez błędów.
 - **Nie sprawdzone:** płynność, migotanie w ruchu, inne mapy, bagna, jeziora i brody z bliska. Trawa i kwiaty mają jeszcze stary kształt.
+
+## 2026-12-28 — Teren low-poly w grze: wersja delikatna
+
+- **Decyzja gracza:** wersja 1 (delikatna) w całym terenie. Trawa i kwiaty na razie zostają, jakie były.
+- **Co się zmieniło:** ziemia ma płaskie, trójkątne ściany po ok. 5 m, każda w jednym kolorze. Na łąkach ledwo widoczne, na zboczach i w górach wyraźne. Brzegi piasku, lasu, skał i śniegu biegną po krawędziach ścian. Drobna faktura usunięta (`GroundTextures.cs` już nie ma). Trawa bierze kolor ze ściany, na której rośnie.
+- **Boki skał (propozycja Claude):** różnią się jasnością zależnie od strony świata, żeby góra była czytelna także w cieniu.
+- **Wydajność:** pierwsza wersja liczyła ściany dla każdego piksela i wyraźnie zwalniała grę (z góry 24 ms zamiast 18 ms). Teraz kolor i nachylenie wszystkich ścian liczą się raz, przy tworzeniu mapy (`MapView.BakeFacets`, `FacetBake.hlsl`). Obraz 1440p, stary i nowy teren w tej samej sesji edytora, w ms: łąka z góry 17,6 i 10,8, łąka z bliska 28,9 i 21,9, las 32,2 i 28,6, góry 24,3 i 22,4, góry z bliska 29,6 i 31,3. Pomiar 1440p jest bez trawy i kwiatów; zwykłe klatki w małym oknie gry, już z trawą, wyszły podobnie (góry z bliska 14,3 i 16,3 ms, pozostałe ujęcia szybciej).
+- **Migotanie:** przy powolnym ruchu kamery zmiany jasności między klatkami są na poziomie starego terenu, a na łące z bliska ok. 3 razy mniejsze.
+- **Sprawdzone w Unity:** mapy 475646, 777, 252717 (bagno) i 234225 (góry zaokrąglone): góry, rzeka, granica mapy; na 777 także świt i noc. Konsola bez błędów, testy symulacji 54/54.
+- **Nie sprawdzone:** podgląd kosztów ruchu (klawisz M) na nowym terenie, duże jezioro, wodospad, bród z bliska po ostatniej zmianie, gotowa gra poza edytorem.
+- **Uwaga do zrzutów:** `ScreenCapture` z powiększeniem 2 gubi trawę i kwiaty. Plansze z trzema wersjami były więc bez nich.
+- **Zauważone, nie ruszane:** na mapie 777 przy samej granicy jest mała wysepka w rzece i widoczna zmiana odcienia łąki. Jest tak również bez ścian.
+- **Co można zmienić:** `FacetShape` i `FacetTone` w `MapView.cs` (wielkość ścian, ostrość, różnice jasności).
