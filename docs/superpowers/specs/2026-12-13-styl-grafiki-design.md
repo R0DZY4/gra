@@ -34,7 +34,9 @@ Po co, w mojej ocenie [propozycja Claude]: żeby gra wyglądała ładniej i bard
 - Gra wyraźnie zwalnia.
 - Znikają rzeczy, które już działają: wersje kształtu, odcienie każdego drzewa, wiatr, kolory w wierzchołkach.
 
-## Teren zostaje realistyczny w kształcie i fakturze
+## Teren: kształt zostaje, faktura już nie
+
+**[decyzja gracza z 2026-12-28] Ten rozdział jest częściowo nieaktualny:** teren ma być low-poly, z płaskich ścian w jednym kolorze, jak drzewa. Drobna faktura znika. Bez zmian zostają kształt terenu i paleta. Poniżej wcześniejsze ustalenia, dla historii.
 
 Wcześniejsza decyzja gracza mówi: **„teren wygląda jak z prawdziwego świata”**. Teren ma drobne tekstury trawy, ziemi i skały oraz obróbkę obrazu „jak w aparacie”. Wersja 3 to obraz stylizowany. [decyzja gracza z 2026-12-13: „Faktura zostaje”] Dlatego:
 - kształt terenu i jego drobna faktura zostają,

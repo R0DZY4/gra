@@ -16,7 +16,7 @@
 ## Ograniczenia ogólne
 
 - Zmienia się tylko wygląd. Symulacja, kształt terenu, rozmieszczenie roślin i kolejność losowań (`Random` widoku) bez zmian. Nowe losowe cechy brył idą przez `Hash01(x, z, salt)` albo ziarno budowania bryły.
-- Teren zachowuje drobną fakturę [decyzja gracza]. Zmienia się tylko paleta i kontrast faktury.
+- ~~Teren zachowuje drobną fakturę.~~ Nieaktualne od 2026-12-28 [decyzja gracza]: teren ma być low-poly, z płaskich ścian w jednym kolorze, bez drobnej faktury.
 - Noc, księżyc, zorza rano i wieczorem, gęstość mgły: bez zmian.
 - Zostają: 3 wersje kształtu na gatunek, poziomy szczegółu (`TreeLods`, `BushLods` itd.), wiatr, `OsadaTreeTone` z dzisiejszą siłą, kolory w UV. Liczba trójkątów na pierwszym poziomie nie większa niż dziś.
 - Spadek liczby klatek w gęstym lesie najwyżej ok. 5%.

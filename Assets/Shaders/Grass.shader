@@ -46,6 +46,7 @@ Shader "Osada/Grass"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CloudShade.hlsl"
             #include "Wind.hlsl"
+            #include "Facets.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _WindStrength;
@@ -149,6 +150,8 @@ Shader "Osada/Grass"
                 o.normalWS = normalize(lerp(bladeN, float3(0, 1, 0), 0.6));
 
                 half3 baseColor = SAMPLE_TEXTURE2D_LOD(_GrassColorMap, sampler_GrassColorMap, uv, 0).rgb;
+                if (_OsadaFacet.x > 0)
+                    baseColor = OsadaShadeFacet(OsadaFindFacet(xz).id).color;   // ten sam kolor co ściana ziemi pod kępką
                 half shade = lerp(1 - _BaseDarkness, _TipLight, input.uv.y);
                 half tint = 0.88 + Hash(cell, 8) * 0.24;
                 half3 col = baseColor * shade * tint;

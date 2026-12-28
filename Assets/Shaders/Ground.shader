@@ -67,6 +67,7 @@ Shader "Osada/Ground"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CloudShade.hlsl"
             #include "Wind.hlsl"
+            #include "Facets.hlsl"
 
             struct Attributes
             {
@@ -115,9 +116,32 @@ Shader "Osada/Ground"
                 float dist = distance(pos, _WorldSpaceCameraPos);
                 half fade = saturate(1 - (dist - _DetailFar * 0.4) / (_DetailFar * 0.6)) * _DetailStrength;
 
+                float pixel = max(length(ddx(pos.xz)), length(ddy(pos.xz)));   // m terenu na piksel
+                float2 gustAt = pos.xz;
                 half3 albedo = macro;
                 float3 normalWS = n;
-                if (fade > 0.001)
+                if (_OsadaFacet.x > 0)
+                {
+                    // Ziemia low-poly (Facets.hlsl). Z daleka, gdy trójkąt ma kilka pikseli, zostaje gładka ziemia: nic nie migocze.
+                    OsadaFacet facet = OsadaFindFacet(pos.xz);
+                    OsadaFace face = OsadaShadeFacet(facet.id);
+                    float across = saturate(0.5 - facet.edge / max(pixel, 1e-4));   // wygładzona krawędź: domieszka sąsiada
+                    if (across > 0)
+                    {
+                        OsadaFace other = OsadaShadeFacet(facet.neighbour);
+                        face.color = lerp(face.color, other.color, across);
+                        face.material = lerp(face.material, other.material, across);
+                        face.normal = lerp(face.normal, other.normal, across);
+                        face.center = lerp(face.center, other.center, across);
+                    }
+                    half near = saturate(_OsadaFacet.x / max(pixel, 1e-4) * 0.25 - 0.5);
+                    albedo = lerp(macro, face.color, near);
+                    m = lerp(m, face.material, near);
+                    normalWS = normalize(lerp(n, face.normal, near));
+                    gustAt = lerp(pos.xz, face.center, near);
+                    fade = 1;
+                }
+                else if (fade > 0.001)
                 {
                     // Wektory styczne terenu: oś X świata i oś Z świata, położone na zboczu.
                     float3 t = normalize(float3(n.y, -n.x, 0));
@@ -187,7 +211,7 @@ Shader "Osada/Ground"
 
                 // Powiew przechodzący przez łąkę (Wind.hlsl): pas trawy pochylonej z wiatrem jest jaśniejszy,
                 // srebrzysty, i widać go też z daleka, gdzie źdźbeł już nie rysujemy.
-                half gust = OsadaGust(pos.xz, _Time.y) * w[0];
+                half gust = OsadaGust(gustAt, _Time.y) * saturate(1 - m.r - m.g - m.b - m.a);
                 albedo *= 1 + gust * half3(0.28, 0.3, 0.26);
 
                 // Światło liczymy sami (rozproszone + odbicie nieba + lekki połysk śniegu): dane o świetle,
@@ -204,7 +228,7 @@ Shader "Osada/Ground"
                 half3 color = albedo * (light.color * ndl * light.shadowAttenuation * aoDirect + ambient * aoIndirect);
                 // Śnieg lekko błyszczy w słońcu.
                 float3 view = GetWorldSpaceNormalizeViewDir(pos);
-                half spec = pow(saturate(dot(normalWS, normalize(light.direction + view))), 40) * 0.25 * w[3] * fade;
+                half spec = pow(saturate(dot(normalWS, normalize(light.direction + view))), 40) * 0.25 * m.b * fade;
                 color += light.color * spec * light.shadowAttenuation;
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1);

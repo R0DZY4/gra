@@ -1831,3 +1831,12 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Odbicie z góry trochę słabsze (propozycja Claude):** `River reflection seen from above` 0,15 zamiast 0,2, bo rzeka z góry robiła się bledsza i bardziej niebieska, a kolory mają na razie zostać.
 - **Uwaga do porównań:** po podmianie shadera w działającej grze niebo przez chwilę nie odbija się w wodzie (jest czarne). Zrzuty z poprzedniego wpisu powstały w takim stanie, dlatego odbicie dobrano tam za mocne. W zwykłej grze odbicie jest stabilne (pomiar co 0,1 s przez 8 s).
 - **Sprawdzone w Unity:** bród, brzegi, wodospad i starorzecze na innej mapie, w dzień i w nocy.
+
+## 2026-12-28 — Teren low-poly: trzy próbne wersje
+
+- **Skąd zmiana (decyzja gracza):** drzewa są kanciaste, a teren gładki i z drobną fakturą, jak z innej gry. Teren ma być low-poly. To zastępuje wcześniejsze „faktura zostaje”; zapisy w dokumentach poprawione. Praca na gałęzi `teren-low-poly`.
+- **Sposób (propozycja Claude):** zmienia się tylko cieniowanie i kolor, wysokość ziemi zostaje. Shader ziemi dzieli świat na nieregularne trójkąty (`Assets/Shaders/Facets.hlsl`), a każdy ma jedno nachylenie i jeden kolor. Drzewa, krzaki i woda nie ruszają się z miejsc. Mapa i okolica używają tej samej siatki trójkątów, więc na granicy mapy nie ma linii.
+- **Trzy wersje:** delikatna (ściany ok. 5 m), średnia (ok. 9 m), mocno kanciasta (ok. 16 m, mocniejsze różnice odcieni i nachyleń). Gracz wybiera.
+- **W zwykłej grze nic się jeszcze nie zmieniło:** ścianki są wyłączone (`_OsadaFacet` = 0), włączał je tylko skrypt do zrzutów.
+- **Sprawdzone w Unity:** 6 ujęć na mapie 475646 w południe, wersja średnia także o świcie i w nocy, konsola bez błędów.
+- **Nie sprawdzone:** płynność, migotanie w ruchu, inne mapy, bagna, jeziora i brody z bliska. Trawa i kwiaty mają jeszcze stary kształt.
