@@ -56,6 +56,34 @@ namespace Osada.View
             return variants.Count > 0 ? variants.ToArray() : TreeMeshes(fallback);
         }
 
+        static float Brightness(Color c) => 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
+
+        // Czy ściana kory brzozy to ciemna plama: gdy ciemna jest większość ściany, a nie tylko jej środek
+        // (pień z kilku wysokich ścian, z cienkimi kreskami na teksturze, byłby inaczej w połowie czarny).
+        // light: jasność samej kory, bez kresek.
+        static bool BarkMark(Texture2D texture, Vector2 a, Vector2 b, Vector2 c, ref float light)
+        {
+            const int steps = 8;
+            int dark = 0, all = 0;
+            float sum = 0f;
+            for (int i = 0; i < steps; i++)
+            for (int j = 0; j < steps - i; j++)
+            {
+                float u = (i + 1f / 3f) / steps, v = (j + 1f / 3f) / steps;
+                var uv = a + (b - a) * u + (c - a) * v;
+                var color = texture.GetPixelBilinear(uv.x, uv.y);
+                all++;
+                if (Mathf.Max(color.r, Mathf.Max(color.g, color.b)) < 0.35f)
+                    dark++;
+                else
+                    sum += Brightness(color);
+            }
+            if (dark * 2 > all)
+                return true;
+            light = sum / (all - dark);
+            return false;
+        }
+
         static Mesh[] ConvertModel(GameObject model, Texture2D texture, float widthToHeight, bool conifer, bool marks,
                                    float leafSaturation, float leafHue)
         {
@@ -121,13 +149,16 @@ namespace Osada.View
             {
                 var uv = (uvs[triangles[f * 3]] + uvs[triangles[f * 3 + 1]] + uvs[triangles[f * 3 + 2]]) / 3f;
                 var color = texture != null && texture.isReadable ? texture.GetPixelBilinear(uv.x, uv.y) : Color.green;
-                Color.RGBToHSV(color, out float hue, out float saturation, out float value);
+                Color.RGBToHSV(color, out float hue, out float saturation, out _);
                 // Liście: od żółtej przez zieloną do sinozielonej, wyraźnie nasycone. Pień: brąz, szarość, biel.
                 bool leaf = saturation > leafSaturation && hue > leafHue && hue < 0.5f;
                 // Trawa pod pniem (tylko tuż przy gruncie, niżej w pętli): zielonkawa także wtedy, gdy próg liści jest wyższy.
                 grass[f] = leaf || saturation > 0.2f && hue > 0.11f && hue < 0.5f;
-                part[f] = leaf ? ModelPart.Crown : marks && value < 0.35f ? ModelPart.Mark : ModelPart.Trunk;
-                light[f] = 0.3f * color.r + 0.59f * color.g + 0.11f * color.b;
+                part[f] = leaf ? ModelPart.Crown : ModelPart.Trunk;
+                light[f] = Brightness(color);
+                if (marks && !leaf && texture != null && texture.isReadable
+                    && BarkMark(texture, uvs[triangles[f * 3]], uvs[triangles[f * 3 + 1]], uvs[triangles[f * 3 + 2]], ref light[f]))
+                    part[f] = ModelPart.Mark;
             }
             var mean = new float[3];
             var weight = new int[3];

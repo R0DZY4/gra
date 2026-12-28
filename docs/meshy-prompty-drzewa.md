@@ -10,9 +10,9 @@ Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Reso
 | Świerk | 10 z 10 ✅ | — |
 | Samotny dąb | 8 z 10 | 8, 9 |
 | Dąb (las liściasty) | 9 z 10 | 9 |
-| Wierzba | 1 z 10 | 2–10 |
-| Olcha | 0 z 10 | wszystkie |
-| Brzoza | 0 z 10 | wszystkie |
+| Wierzba | 4 z 10 | 2, 6–10 |
+| Olcha | 6 z 10 | 7–10 |
+| Brzoza | 4 z 10 | 3, 4, 5, 8, 9, 10 |
 | Buk | 0 z 10 | wszystkie |
 | Jesion | 0 z 10 | wszystkie |
 | Klon | 0 z 10 | wszystkie |
@@ -175,7 +175,7 @@ Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. V
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: tall trunk, the crown starts high. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Wierzba — gotowe 1 z 10 (brakuje 2–10)
+## Wierzba — gotowe 4 z 10 (brakuje 2, 6–10)
 
 **1. `wierzba_01_placzaca`** — ✅ w grze
 ```
@@ -187,17 +187,17 @@ Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Shor
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: pollarded willow, thick short trunk with a dense ball of thin branches on top. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**3. `wierzba_03_nad_woda`**
+**3. `wierzba_03_nad_woda`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: strongly leaning to one side as if over water. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**4. `wierzba_04_szeroka_niska`**
+**4. `wierzba_04_szeroka_niska`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: wide low crown with short drooping branches. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**5. `wierzba_05_wielopniowa`**
+**5. `wierzba_05_wielopniowa`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: several trunks growing from one base. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -227,34 +227,34 @@ Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Shor
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: irregular crown with gaps. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Olcha — gotowe 0 z 10
+## Olcha — gotowe 6 z 10 (brakuje 7–10)
 
-**1. `olcha_01_klasyczna`**
+**1. `olcha_01_klasyczna`** — ✅ w grze
 ```
 Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight dark brown trunk, narrow oval crown made of large chunky clumps of dark green leaves stacked one above another. This version: classic narrow oval crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**2. `olcha_02_wygieta`**
+**2. `olcha_02_wygieta`** — ✅ w grze
 ```
 Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight dark brown trunk, narrow oval crown made of large chunky clumps of dark green leaves stacked one above another. This version: curved trunk. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**3. `olcha_03_dojrzala`**
+**3. `olcha_03_dojrzala`** — ✅ w grze
 ```
 Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight dark brown trunk, narrow oval crown made of large chunky clumps of dark green leaves stacked one above another. This version: mature alder with a broader crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**4. `olcha_04_wielopniowa`**
+**4. `olcha_04_wielopniowa`** — ✅ w grze
 ```
 Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight dark brown trunk, narrow oval crown made of large chunky clumps of dark green leaves stacked one above another. This version: three trunks growing from one base. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**5. `olcha_05_wysoka`**
+**5. `olcha_05_wysoka`** — ✅ w grze
 ```
 Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight dark brown trunk, narrow oval crown made of large chunky clumps of dark green leaves stacked one above another. This version: tall and thin with a small crown at the top. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**6. `olcha_06_mloda`**
+**6. `olcha_06_mloda`** — ✅ w grze
 ```
 Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight dark brown trunk, narrow oval crown made of large chunky clumps of dark green leaves stacked one above another. This version: young alder, short and dense. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -279,14 +279,14 @@ Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight 
 Low-poly black alder tree for a strategy game, maximum 1000 triangles. Straight dark brown trunk, narrow oval crown made of large chunky clumps of dark green leaves stacked one above another. This version: sparse crown with visible branches. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Brzoza — gotowe 0 z 10
+## Brzoza — gotowe 4 z 10 (brakuje 3, 4, 5, 8, 9, 10)
 
-**1. `brzoza_01_klasyczna`**
+**1. `brzoza_01_klasyczna`** — ✅ w grze
 ```
 Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trunk with black horizontal marks, light airy crown made of large chunky clumps of bright green leaves. This version: classic slim birch with an oval crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**2. `brzoza_02_pietrowa`**
+**2. `brzoza_02_pietrowa`** — ✅ w grze
 ```
 Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trunk with black horizontal marks, light airy crown made of large chunky clumps of bright green leaves. This version: crown in several stacked layers. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -306,12 +306,12 @@ Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trun
 Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trunk with black horizontal marks, light airy crown made of large chunky clumps of bright green leaves. This version: curved trunk leaning to one side. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**6. `brzoza_06_wysoka_waska`**
+**6. `brzoza_06_wysoka_waska`** — ✅ w grze
 ```
 Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trunk with black horizontal marks, light airy crown made of large chunky clumps of bright green leaves. This version: tall and very narrow. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**7. `brzoza_07_mloda`**
+**7. `brzoza_07_mloda`** — ✅ w grze
 ```
 Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trunk with black horizontal marks, light airy crown made of large chunky clumps of bright green leaves. This version: young birch, small and thin. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```

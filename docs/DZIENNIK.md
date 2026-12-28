@@ -1736,3 +1736,15 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Naprawa:** jesion ma własny próg barwy liści (`leafHue: 0.25`). Kora ma barwę 0,10–0,20, liście od 0,35, więc podział jest pewny. Kępka trawy pod pniem dalej jest usuwana, osobnym warunkiem.
 - Przy okazji korona tego jesionu z daleka ma właściwy kształt (wcześniej sięgała prawie do ziemi, bo gra liczyła do niej łaty na pniu).
 - **Sprawdzone w Unity:** oba jesiony z czterech stron i z daleka, pozostałe drzewa liściaste z bliska (pnie bez zielonych łat), konsola bez błędów.
+
+## 2026-12-28 — Kolejne 13 drzew: olchy, brzozy i wierzby
+
+- **Co się zmieniło (decyzja gracza):** gracz dodał folder, w którym były też drzewa dodane wcześniej. 13 paczek było identycznych z tymi w grze i zostało pominiętych, 13 nowych weszło do gry:
+  - olcha: `01_klasyczna`, `02_wygieta`, `03_dojrzala`, `04_wielopniowa`, `05_wysoka`, `06_mloda` (razem ze starszymi 10 wersji),
+  - brzoza: `01_klasyczna`, `02_pietrowa`, `06_wysoka_waska`, `07_mloda` (razem 7 wersji),
+  - wierzba: `03_nad_woda`, `04_szeroka_niska`, `05_wielopniowa` (razem 5 wersji).
+- Modele mają 726–1234 trójkąty. Paczka `willow_tree_1200_tris` miała ogólną nazwę; to `wierzba_03_nad_woda`, bo wyraźnie się pochyla.
+- **Naprawione: czarny pas na pniu brzozy.** Pnie nowych brzóz mają kilka wysokich ścian, a czarne kreski kory są tylko na teksturze. Gra patrzyła na kolor w środku ściany i malowała na czarno całą. Teraz ściana jest czarną plamą dopiero, gdy ciemna jest jej większa część (`BarkMark` w `VegetationView.Models.cs`).
+- **Skutek uboczny:** nowe brzozy mają gładki biały pień bez czarnych kresek, bo gra nie używa tekstur drzew. Starsze `brzoza_1` i `brzoza_2` mają kreski, bo są u nich osobnymi ścianami.
+- `docs/meshy-prompty-drzewa.md`: olcha 6/10, brzoza 4/10, wierzba 4/10.
+- **Sprawdzone w Unity:** nowe drzewa z bliska w kolorach gry, zrzut lasu nad rzeką z brzozami, olchami i wierzbami (mapa 75826), konsola bez błędów. Bez pomiaru fps.
