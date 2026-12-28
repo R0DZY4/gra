@@ -1864,3 +1864,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** rumianki, mniszki i wrzos w południe, świt, noc, trawa na wietrze, konsola bez błędów. Kod symulacji bez zmian.
 - **Nie sprawdzone:** kaczeńce, dzwonki i kwiaty na halach z bliska, silny powiew.
 - **Co można zmienić:** gęstość w `NewRing` i kształt w `BuildClump` (`GrassView.cs`) oraz `BuildFlower` (`FlowerView.cs`), wielkość rodzajów w `Flowers.shader`.
+
+## 2026-12-28 — Gęstsza trawa
+
+- **Decyzja gracza:** łąka po zmianie na low-poly była za pusta, więc trawa ma być gęstsza; kwiaty bez zmian.
+- **Co się zmieniło:** kępek jest ok. 2 razy więcej: co 0,42 m blisko kamery (było 0,6 m) i co 0,95 m dalej (było 1,3 m). Ustawienie: `NewRing` w `GrassView.cs`.
+- **Wydajność:** bez zauważalnej różnicy (mapa 827086, te same ujęcia, mediana klatki przed i po): 17,9 i 16,7 ms, 10,8 i 9,5 ms, wrzosowisko 21,0 i 21,7 ms.
+- **Sprawdzone w Unity:** cztery ujęcia w południe, konsola bez błędów. Świtu i nocy nie powtarzano.

@@ -37,8 +37,8 @@ namespace Osada.View
             ownedAssets.Add(clump);
             rings = new[]
             {
-                NewRing(0.6f, 50f, new Vector4(-2f, -1f, 38f, 48f), new Vector2(1f, 1f)),
-                NewRing(1.3f, 140f, new Vector4(36f, 46f, 105f, 138f), new Vector2(1.8f, 1.1f)),
+                NewRing(0.42f, 50f, new Vector4(-2f, -1f, 38f, 48f), new Vector2(1f, 1f)),
+                NewRing(0.95f, 140f, new Vector4(36f, 46f, 105f, 138f), new Vector2(1.8f, 1.1f)),
             };
         }
 
