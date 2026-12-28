@@ -9,8 +9,8 @@ Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Reso
 |---|---|---|
 | Świerk | 10 z 10 ✅ | — |
 | Samotny dąb | 8 z 10 | 8, 9 |
-| Dąb (las liściasty) | 9 z 10 | 9 |
-| Wierzba | 7 z 10 | 2, 7, 10 |
+| Dąb (las liściasty) | 10 z 10 ✅ | — |
+| Wierzba | 10 z 10 ✅ (i 1 dodatkowa) | — |
 | Olcha | 9 z 10 | 7 |
 | Brzoza | 6 z 10 | 3, 4, 5, 8 |
 | Buk | 2 z 10 | 3–10 |
@@ -71,7 +71,7 @@ Low-poly Norway spruce tree for a strategy game, maximum 1000 triangles. Natural
 Low-poly Norway spruce tree for a strategy game, maximum 1000 triangles. Natural conical evergreen with stacked tiers of drooping branches, dark green needles, short brown trunk visible at the base, slightly irregular, not perfectly symmetrical. This version: asymmetric crown, much fuller on one side. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Lisciaste — gotowe 9 z 10 (brakuje 9)
+## Lisciaste — gotowe 10 z 10 ✅
 
 **1. `lisciaste_01_klasyczny`** — ✅ w grze
 ```
@@ -113,7 +113,7 @@ Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled bro
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: crown made of three separate clumps with visible gaps between them. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**9. `lisciaste_09_skrecony`**
+**9. `lisciaste_09_skrecony`** — ✅ w grze
 ```
 Low-poly oak tree for a strategy game, maximum 1000 triangles. Thick gnarled brown trunk, a few strong visible branches, natural irregular crown made of 3 to 5 large chunky clumps of green leaves. This version: twisted trunk, crown offset from the base. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -175,14 +175,14 @@ Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. V
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: tall trunk, the crown starts high. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Wierzba — gotowe 7 z 10 (brakuje 2, 7, 10)
+## Wierzba — gotowe 10 z 10 ✅ (i dodatkowa `wierzba_11_gesta`)
 
 **1. `wierzba_01_placzaca`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: classic weeping willow with long curtains of branches. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**2. `wierzba_02_oglowiona`**
+**2. `wierzba_02_oglowiona`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: pollarded willow, thick short trunk with a dense ball of thin branches on top. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -207,7 +207,7 @@ Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Shor
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: young willow, slim and small. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**7. `wierzba_07_stara`**
+**7. `wierzba_07_stara`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: old willow with a split trunk. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
@@ -222,7 +222,7 @@ Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Shor
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: crown much fuller on one side. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**10. `wierzba_10_nieregularna`**
+**10. `wierzba_10_nieregularna`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: irregular crown with gaps. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```

@@ -104,7 +104,7 @@ namespace Osada.View
             // Drugi argument: proporcje (szerokość / wysokość), w jakich AddTrees skaluje gatunek.
             coniferLods = ModelTrees("Swierk", 4.5f / 12f, BuildConifer, conifer: true);
             deciduousLods = ModelTrees("Lisciaste", 7f / 10f, BuildDeciduous);
-            willowLods = ModelTrees("Wierzba", 8f / 8f, BuildWillow, leafSaturation: 0.05f);
+            willowLods = ModelTrees("Wierzba", 8f / 8f, BuildWillow, leafSaturation: 0.05f, strands: true);
             alderLods = ModelTrees("Olcha", 5f / 12f, BuildAlder);
             solitaryLods = ModelTrees("Samotne", 12f / 11f, BuildSolitary);
             birchLods = ModelTrees("Brzoza", 4.5f / 11f, BuildBirch, marks: true, leafSaturation: 0.3f);

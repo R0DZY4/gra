@@ -1779,3 +1779,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - Na losowej mapie z 8512 dębami: było 798 (9,4%), jest 214 (2,5%). Policzone tym samym wzorem co w grze. Zwolnione miejsca dostają po równo pozostałe dęby; żadne drzewo nie znika i pozostałe wyglądają jak przedtem.
 - **Co można zmienić:** lista `RareModels` w `VegetationView.cs`: nazwa modelu i ile razy rzadziej ma się trafiać. Można dopisać kolejne modele.
 - **Sprawdzone w Unity:** kompilacja i start gry, konsola bez błędów.
+
+## 2026-12-28 — Komplet dębów leśnych i wierzb
+
+- **Co się zmieniło (decyzja gracza):** 5 nowych modeli z `G:\drzewa` (pozostałe 42 paczki były już w grze): `lisciaste_09_skrecony`, `wierzba_02_oglowiona`, `wierzba_07_stara`, `wierzba_10_nieregularna` i dodatkowa `wierzba_11_gesta`. Las liściasty ma 12 wersji dębu, wierzba 12 wersji. Modele mają 752–1084 trójkąty.
+- **Numery dobrane po wyglądzie (propozycja Claude):** trzy paczki wierzb miały ogólne nazwy. Pień rozdzielony na dwa to `07_stara`, nierówna korona z dziurą to `10_nieregularna`, a ostatnia nie pasowała do brakujących promptów, więc weszła jako 11. wersja.
+- **Brązowe końcówki gałązek wierzb są zielone.** Meshy pomalowało część końcówek na brązowo i szaro. Gałązki wierzb to osobne kawałki modelu, więc mały kawałek w co najmniej 60% zielony jest teraz cały listowiem (`WholeStrands` w `VegetationView.Models.cs`). Poprawiło to też starsze `08_wysoka` i `09_jednostronna`; na `09` zostało kilka drobnych plamek.
+- `docs/meshy-prompty-drzewa.md`: 61 z 90 drzew, komplet mają świerk, dąb leśny i wierzba.
+- **Sprawdzone w Unity:** 12 wierzb z dwóch stron, nowy dąb z bliska i z daleka, zrzut łęgu nad rzeką (mapa 966770), konsola bez błędów. Bez pomiaru fps.

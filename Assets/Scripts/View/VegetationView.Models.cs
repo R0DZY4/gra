@@ -35,9 +35,11 @@ namespace Osada.View
         //   conifer: z daleka ostrosłupy zamiast brył, marks: czarne kreski na korze, dorabiane w kodzie (brzoza),
         //   leafSaturation: od jakiego nasycenia zielonkawy kolor to liście (wierzba: srebrzyste, prawie szare liście;
         //                   niżej się nie da, bo kora brzozy i jesionu ma ten sam szarozielony odcień),
-        //   leafHue: od jakiej barwy (0-1, HSV) kolor to liście (jesion: kora ma żółtawy odcień 0,10-0,20, liście od 0,35).
+        //   leafHue: od jakiej barwy (0-1, HSV) kolor to liście (jesion: kora ma żółtawy odcień 0,10-0,20, liście od 0,35),
+        //   strands: zwisające gałązki to osobne kawałki modelu; brązowe końcówki na nich też są liśćmi (wierzba).
         Mesh[][] ModelTrees(string folder, float widthToHeight, System.Func<int, int, Mesh> fallback,
-                            bool conifer = false, bool marks = false, float leafSaturation = 0.12f, float leafHue = 0.11f)
+                            bool conifer = false, bool marks = false, float leafSaturation = 0.12f, float leafHue = 0.11f,
+                            bool strands = false)
         {
             var variants = new List<Mesh[]>();
             var models = Resources.LoadAll<GameObject>("Trees/" + folder)
@@ -46,7 +48,7 @@ namespace Osada.View
             foreach (var model in models)
             {
                 var texture = Resources.Load<Texture2D>("Trees/" + folder + "/" + model.name);
-                var lods = ConvertModel(model, texture, widthToHeight, conifer, marks, leafSaturation, leafHue);
+                var lods = ConvertModel(model, texture, widthToHeight, conifer, marks, leafSaturation, leafHue, strands);
                 if (lods == null)
                     continue;
                 foreach (var mesh in lods)
@@ -79,8 +81,60 @@ namespace Osada.View
             return bright > 0 ? sum / bright : -1f;
         }
 
+        const float StrandShare = 0.15f;   // największy kawałek uznawany za gałązkę (część ścian modelu); pień jest większy
+        const float StrandLeaves = 0.6f;   // od jakiej części zielonych ścian cały kawałek jest listowiem
+
+        // Mały, osobny kawałek modelu w większości zielony staje się cały koroną: Meshy zostawia na końcach gałązek
+        // brązowe i szare plamy.
+        static void WholeStrands(List<Vector3> points, List<int> triangles, ModelPart[] part, float[] light)
+        {
+            // Kawałki: ściany połączone wspólnymi punktami (te same położenia).
+            var ids = new Dictionary<Vector3Int, int>();
+            var parent = new List<int>();
+            var corner = new int[triangles.Count];
+            for (int i = 0; i < corner.Length; i++)
+            {
+                var key = Vector3Int.RoundToInt(points[triangles[i]] * 5000f);
+                if (!ids.TryGetValue(key, out corner[i]))
+                {
+                    corner[i] = parent.Count;
+                    ids.Add(key, corner[i]);
+                    parent.Add(corner[i]);
+                }
+            }
+            for (int f = 0; f < part.Length; f++)
+            {
+                parent[Root(corner[f * 3])] = Root(corner[f * 3 + 1]);
+                parent[Root(corner[f * 3 + 1])] = Root(corner[f * 3 + 2]);
+            }
+            var all = new int[parent.Count];
+            var leaves = new int[parent.Count];
+            for (int f = 0; f < part.Length; f++)
+            {
+                int root = Root(corner[f * 3]);
+                all[root]++;
+                if (part[f] == ModelPart.Crown)
+                    leaves[root]++;
+            }
+            for (int f = 0; f < part.Length; f++)
+            {
+                int root = Root(corner[f * 3]);
+                if (part[f] == ModelPart.Crown || all[root] > part.Length * StrandShare || leaves[root] < all[root] * StrandLeaves)
+                    continue;
+                part[f] = ModelPart.Crown;
+                light[f] = -1f;   // bez odcienia z tekstury: plama miała inną jasność niż liście
+            }
+
+            int Root(int i)
+            {
+                while (parent[i] != i)
+                    i = parent[i] = parent[parent[i]];
+                return i;
+            }
+        }
+
         static Mesh[] ConvertModel(GameObject model, Texture2D texture, float widthToHeight, bool conifer, bool marks,
-                                   float leafSaturation, float leafHue)
+                                   float leafSaturation, float leafHue, bool strands)
         {
             // Wszystkie siatki modelu razem z obrotem jego korzenia (Meshy zapisuje obrót -90° i skalę 100
             // na samym korzeniu); położenie i skala nie mają znaczenia, bo bryłę i tak sprowadzamy do wysokości 1.
@@ -155,6 +209,8 @@ namespace Osada.View
                 if (marks && !leaf && texture != null && texture.isReadable)
                     light[f] = BarkLight(texture, uvs[triangles[f * 3]], uvs[triangles[f * 3 + 1]], uvs[triangles[f * 3 + 2]]);
             }
+            if (strands)
+                WholeStrands(points, triangles, part, light);
             var mean = new float[2];
             var weight = new int[2];
             for (int f = 0; f < count; f++)
