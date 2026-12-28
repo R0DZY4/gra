@@ -1757,3 +1757,18 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - Kreski widać do 160 m, dalej brzozy mają gładkie pnie (jak dawne plamy). Brzoza z bliska ma 1095–1351 trójkątów, czyli o ok. 180–340 więcej niż przedtem.
 - **Sprawdzone w Unity:** wszystkie 7 brzóz z dwóch stron z bliska i zrzuty lasu na dwóch mapach (744706, 197763), konsola bez błędów. Bez pomiaru fps; zachowanie kresek w silnym wietrze wynika z obliczeń, nie z obserwacji.
 - **Co można zmienić:** stałe `Mark...` na górze pliku: odstępy, grubość i najwyższa kreska.
+
+## 2026-12-28 — 16 nowych drzew: wierzby, olchy, brzozy, buki, jesiony i klony
+
+- **Co się zmieniło (decyzja gracza):** z folderu `G:\drzewa` (42 paczki) 26 było już w grze, 16 nowych weszło:
+  - wierzba: `06_mloda`, `08_wysoka`, `09_jednostronna` (razem ze starszymi 8 wersji),
+  - olcha: `08_dwa_pietra`, `09_stozkowa`, `10_rzadka` (13 wersji),
+  - brzoza: `09_zwisajaca`, `10_przesunieta` (9 wersji),
+  - buk: `01_jajowaty`, `02_kopula` (3 wersje),
+  - jesion: `01_klasyczny`, `02_pochylony`, `03_smukly` (5 wersji),
+  - klon: `01_kopula`, `02_asymetryczny`, `03_szeroki` (5 wersji).
+- Modele mają 698–1679 trójkątów.
+- **Kreski na brzozach tylko z kodu.** `brzoza_10` miała też własne czarne ściany i razem było ich za gęsto. Teraz czarne ściany z modeli są białą korą, a wszystkie brzozy mają kreski w tym samym stylu.
+- **Naprawione zielone plamki na pniu:** prawie czarne ściany `brzoza_10` miały przypadkową zieloną barwę i gra brała je za liście. U brzozy ciemne ściany to zawsze kora; próg nasycenia liści brzozy i buka podniesiony do 0,3 (kilka ścian kory na starszych modelach też było zielonych).
+- `docs/meshy-prompty-drzewa.md`: razem 57 z 90 drzew. Paczki skopiowane do `Meshy_archiwa/drzewa_2026-12-28`, folder `G:\drzewa` nieruszony.
+- **Sprawdzone w Unity:** każde nowe drzewo z dwóch stron, brzozy i buki dodatkowo z czterech, zrzut lasu z bukami, jesionami i klonami (mapa 831256), konsola bez błędów. Bez pomiaru fps.

@@ -107,8 +107,8 @@ namespace Osada.View
             willowLods = ModelTrees("Wierzba", 8f / 8f, BuildWillow, leafSaturation: 0.05f);
             alderLods = ModelTrees("Olcha", 5f / 12f, BuildAlder);
             solitaryLods = ModelTrees("Samotne", 12f / 11f, BuildSolitary);
-            birchLods = ModelTrees("Brzoza", 4.5f / 11f, BuildBirch, marks: true);
-            beechLods = ModelTrees("Buk", 7.5f / 12f, BuildBeech);
+            birchLods = ModelTrees("Brzoza", 4.5f / 11f, BuildBirch, marks: true, leafSaturation: 0.3f);
+            beechLods = ModelTrees("Buk", 7.5f / 12f, BuildBeech, leafSaturation: 0.3f);
             ashLods = ModelTrees("Jesion", 6.5f / 13f, BuildAsh, leafHue: 0.25f);
             mapleLods = ModelTrees("Klon", 8f / 9.5f, BuildMaple);
             leafyBushLods = TreeMeshes(BuildLeafyBush, 2);

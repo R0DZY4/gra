@@ -5,7 +5,7 @@
 // jeden z nich losowo (los z położenia drzewa, więc ten sam las przy każdym uruchomieniu).
 // [propozycja Claude] Model jest przerabiany przy starcie na bryłę taką jak drzewa z kodu:
 //   - stoi pionowo, podstawa pnia w (0, 0, 0), wysokość 1; szerokość z jego własnych proporcji,
-//   - trójkąty dzielone po kolorze tekstury na pień (część 0) i koronę (część 1), na brzozie ciemne plamy kory (część 2),
+//   - trójkąty dzielone po kolorze tekstury na pień (część 0) i koronę (część 1), na brzozie czarne kreski (część 2),
 //   - kolory z materiałów gatunku (paleta gry, śnieg, cętkowanie lasu), a jasność tekstury zostaje jako odcień w UV,
 //   - ściany płaskie (każdy trójkąt ma własne wierzchołki), jak w reszcie gry,
 //   - z daleka prosty pień i bryły korony w obrysie modelu (CrownFar), świerk: ostrosłupy.
@@ -26,13 +26,13 @@ namespace Osada.View
         const float GroundPatch = 0.05f;      // zielone kępki trawy pod pniem (do tej wysokości) usuwamy
 
         // Kształt modelu w kodzie: która część bryły.
-        enum ModelPart { Trunk = 0, Crown = 1, Mark = 2 }
+        enum ModelPart { Trunk = 0, Crown = 1 }   // część 2: kreski brzozy (VegetationView.BirchMarks.cs)
 
         // Wersje drzewa z modeli w Resources/Trees/<folder>: [wersja][poziom szczegółów].
         //   widthToHeight: proporcje, w jakich gra skaluje ten gatunek (szerokość / wysokość w AddTrees);
         //                  bryła jest o to zwężana, żeby po skalowaniu model miał swoje własne proporcje,
         //   fallback: bryły z kodu, gdy w folderze nie ma żadnego modelu,
-        //   conifer: z daleka ostrosłupy zamiast brył, marks: ciemne plamy i kreski kory w osobnej części (brzoza),
+        //   conifer: z daleka ostrosłupy zamiast brył, marks: czarne kreski na korze, dorabiane w kodzie (brzoza),
         //   leafSaturation: od jakiego nasycenia zielonkawy kolor to liście (wierzba: srebrzyste, prawie szare liście;
         //                   niżej się nie da, bo kora brzozy i jesionu ma ten sam szarozielony odcień),
         //   leafHue: od jakiej barwy (0-1, HSV) kolor to liście (jesion: kora ma żółtawy odcień 0,10-0,20, liście od 0,35).
@@ -58,13 +58,12 @@ namespace Osada.View
 
         static float Brightness(Color c) => 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
 
-        // Czy ściana kory brzozy to ciemna plama: gdy ciemna jest większość ściany, a nie tylko jej środek
-        // (pień z kilku wysokich ścian, z cienkimi kreskami na teksturze, byłby inaczej w połowie czarny).
-        // light: jasność samej kory, bez kresek.
-        static bool BarkMark(Texture2D texture, Vector2 a, Vector2 b, Vector2 c, ref float light)
+        // Jasność białej kory brzozy na ścianie, bez czarnych kresek z tekstury (kreski dorabia AddBirchMarks, tak samo
+        // na każdym modelu). -1: ściana cała czarna, czyli sama kreska; dostaje zwykły kolor kory.
+        static float BarkLight(Texture2D texture, Vector2 a, Vector2 b, Vector2 c)
         {
             const int steps = 8;
-            int dark = 0, all = 0;
+            int bright = 0;
             float sum = 0f;
             for (int i = 0; i < steps; i++)
             for (int j = 0; j < steps - i; j++)
@@ -72,16 +71,12 @@ namespace Osada.View
                 float u = (i + 1f / 3f) / steps, v = (j + 1f / 3f) / steps;
                 var uv = a + (b - a) * u + (c - a) * v;
                 var color = texture.GetPixelBilinear(uv.x, uv.y);
-                all++;
                 if (Mathf.Max(color.r, Mathf.Max(color.g, color.b)) < 0.35f)
-                    dark++;
-                else
-                    sum += Brightness(color);
+                    continue;
+                bright++;
+                sum += Brightness(color);
             }
-            if (dark * 2 > all)
-                return true;
-            light = sum / (all - dark);
-            return false;
+            return bright > 0 ? sum / bright : -1f;
         }
 
         static Mesh[] ConvertModel(GameObject model, Texture2D texture, float widthToHeight, bool conifer, bool marks,
@@ -149,25 +144,27 @@ namespace Osada.View
             {
                 var uv = (uvs[triangles[f * 3]] + uvs[triangles[f * 3 + 1]] + uvs[triangles[f * 3 + 2]]) / 3f;
                 var color = texture != null && texture.isReadable ? texture.GetPixelBilinear(uv.x, uv.y) : Color.green;
-                Color.RGBToHSV(color, out float hue, out float saturation, out _);
+                Color.RGBToHSV(color, out float hue, out float saturation, out float value);
                 // Liście: od żółtej przez zieloną do sinozielonej, wyraźnie nasycone. Pień: brąz, szarość, biel.
-                bool leaf = saturation > leafSaturation && hue > leafHue && hue < 0.5f;
+                // Czarne kreski brzozy mają przypadkową barwę (bywa zielona), więc ciemne ściany brzozy to zawsze kora.
+                bool leaf = saturation > leafSaturation && hue > leafHue && hue < 0.5f && !(marks && value < 0.35f);
                 // Trawa pod pniem (tylko tuż przy gruncie, niżej w pętli): zielonkawa także wtedy, gdy próg liści jest wyższy.
                 grass[f] = leaf || saturation > 0.2f && hue > 0.11f && hue < 0.5f;
                 part[f] = leaf ? ModelPart.Crown : ModelPart.Trunk;
                 light[f] = Brightness(color);
-                if (marks && !leaf && texture != null && texture.isReadable
-                    && BarkMark(texture, uvs[triangles[f * 3]], uvs[triangles[f * 3 + 1]], uvs[triangles[f * 3 + 2]], ref light[f]))
-                    part[f] = ModelPart.Mark;
+                if (marks && !leaf && texture != null && texture.isReadable)
+                    light[f] = BarkLight(texture, uvs[triangles[f * 3]], uvs[triangles[f * 3 + 1]], uvs[triangles[f * 3 + 2]]);
             }
-            var mean = new float[3];
-            var weight = new int[3];
+            var mean = new float[2];
+            var weight = new int[2];
             for (int f = 0; f < count; f++)
             {
+                if (light[f] < 0)
+                    continue;
                 mean[(int)part[f]] += light[f];
                 weight[(int)part[f]]++;
             }
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < 2; k++)
                 mean[k] = weight[k] > 0 ? mean[k] / weight[k] : 1f;
 
             var near = new MeshBuilder();
@@ -182,7 +179,7 @@ namespace Osada.View
                 // Kępka trawy pod drzewem: grunt w grze ma własną trawę.
                 if (grass[f] && Mathf.Max(a.y, Mathf.Max(b.y, c.y)) < GroundPatch)
                     continue;
-                float tone = Mathf.Clamp((light[f] / Mathf.Max(mean[k], 0.01f) - 1f) * ModelToneContrast, -ModelToneLimit, ModelToneLimit);
+                float tone = light[f] < 0 ? 0f : Mathf.Clamp((light[f] / Mathf.Max(mean[k], 0.01f) - 1f) * ModelToneContrast, -ModelToneLimit, ModelToneLimit);
                 if (part[f] == ModelPart.Crown)
                 {
                     crownLow = Vector3.Min(crownLow, Vector3.Min(a, Vector3.Min(b, c)));
