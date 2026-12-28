@@ -1824,3 +1824,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Skutek uboczny:** te same błyski mają jeziora i bagna. Ciemna woda bagna mniej błyszczy pod słońce.
 - **Co można zmienić (materiał `Water`):** `Current streaks strength` (0,7: siła smug), `Current streaks: noise tile` (22 m: ich wielkość), `River reflection seen from above` (0,2), `Sun highlight strength` (1,4).
 - **Sprawdzone w Unity:** stara i nowa woda w tych samych ujęciach rano, w południe i po południu, bród, konsola bez błędów shadera. Przełom i bagno tylko na próbnej kopii siatki, bo ta mapa ich nie ma. Kadr prawie z samej wody 1920×1080: 22,8 ms przed, 23,0 ms po. Bez sprawdzenia odbić drzew z bliska, wodospadu i ruchu na filmie.
+
+## 2026-12-28 — Rzeka: więcej piany, bez ciągłej obwódki
+
+- **Co się zmieniło (decyzja gracza: więcej piany przy brzegach i na brodach):** pas piany przy brzegu jest szerszy i układa się w gęste płaty z przerwami. Na brodach jest więcej drobnych strzępów, gęstszych w smugach nurtu. Wszystko w `Assets/Shaders/Water.shader` (`shoreAmount`, `patches`, `fordFoam`).
+- **Odbicie z góry trochę słabsze (propozycja Claude):** `River reflection seen from above` 0,15 zamiast 0,2, bo rzeka z góry robiła się bledsza i bardziej niebieska, a kolory mają na razie zostać.
+- **Uwaga do porównań:** po podmianie shadera w działającej grze niebo przez chwilę nie odbija się w wodzie (jest czarne). Zrzuty z poprzedniego wpisu powstały w takim stanie, dlatego odbicie dobrano tam za mocne. W zwykłej grze odbicie jest stabilne (pomiar co 0,1 s przez 8 s).
+- **Sprawdzone w Unity:** bród, brzegi, wodospad i starorzecze na innej mapie, w dzień i w nocy.

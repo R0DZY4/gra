@@ -38,7 +38,7 @@ Shader "Osada/Water"
         _SunGloss ("Sun highlight sharpness", Float) = 180
         _SunStrength ("Sun highlight strength", Float) = 1.4
         _SkyReflection ("Sky reflection", Range(0, 1)) = 0.5
-        _TopReflection ("River reflection seen from above", Range(0, 0.5)) = 0.2
+        _TopReflection ("River reflection seen from above", Range(0, 0.5)) = 0.15
 
         _StreakScale ("Current streaks: noise tile (m)", Float) = 22
         _StreakStrength ("Current streaks strength", Range(0, 1)) = 0.7
@@ -311,9 +311,9 @@ Shader "Osada/Water"
                 // nurtem (zewnętrzna strona zakola, przełom, bród). Przy spokojnym brzegu cienka krawędź,
                 // którą wolny szum (plamy co kilkanaście metrów) przerywa, więc nie ma równej białej obwódki.
                 half force = saturate(smoothstep(0.3, 0.8, speed) + ford * 0.6);
-                half patches = smoothstep(0.3, 0.7, SampleWave(xz / 90 + float2(0.41, 0.17)).z);
-                half shore = 1 - saturate(shoreDepth / (_FoamDepth * lerp(0.35, 1.2, force)));
-                half shoreAmount = lerp(0.35 + 0.35 * patches, 0.75 + 0.45 * patches, force);
+                half patches = smoothstep(0.35, 0.75, SampleWave(xz / 90 + float2(0.41, 0.17)).z);
+                half shore = 1 - saturate(shoreDepth / (_FoamDepth * lerp(0.8, 1.8, force)));
+                half shoreAmount = lerp(0.35 + 0.75 * patches, 0.65 + 0.75 * patches, force);
                 // Siła piany (0..1) mówi, jaką część powierzchni piana zakrywa: piana pojawia się najpierw
                 // tam, gdzie szum jest najwyższy, więc przy małej sile to pojedyncze strzępy, a nie biała plama.
                 half shoreFoam = saturate((shore * shore * shoreAmount * input.color.g - (1 - foamNoise)) * 6);
@@ -321,7 +321,7 @@ Shader "Osada/Water"
                 half white = saturate((speed - 2.5) / 2.0);
                 half whiteFoam = saturate((white * 1.4 - (1 - foamNoise) * 0.8) * 3);
                 // Bród: piana na kamieniach, w drobnych płatach i smugach płynących z nurtem.
-                half fordFoam = saturate((ford * 0.12 - (1 - foamNoise)) * 5) * 0.7;
+                half fordFoam = saturate((ford * (0.1 + 0.15 * streak) - (1 - foamNoise)) * 4) * 0.75;
                 // Bystrza: zanim woda zrobi się cała biała, piana układa się w pasma wzdłuż prądu.
                 half rapid = smoothstep(1.2, 2.6, speed) * (1 - still);
                 half rapidFoam = saturate((rapid * 0.75 - (1 - streak * foamNoise)) * 4) * 0.8;
