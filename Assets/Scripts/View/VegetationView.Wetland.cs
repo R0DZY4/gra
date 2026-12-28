@@ -93,8 +93,11 @@ namespace Osada.View
         public void AddWetlandPlants(MapData map)
         {
 
-            var cluster = LilyCluster(false);
-            var flowering = LilyCluster(true);
+            var cluster = LilyCluster(false, "q_");
+            var flowering = LilyCluster(true, "q_");
+            // Białe grzybienie z paczki Avramania (kępka trzech liści, więc większa).
+            var whiteCluster = LilyCluster(true, "av_", 1.7f);
+            var whiteLods = whiteCluster != null ? new[] { Own(whiteCluster), Own(BuildLilyPads(1, true)) } : null;
             lilyLods ??= new[] { Own(cluster != null ? cluster : BuildLilyPads(0, false)), Own(BuildLilyPads(1, false)) };
             lilyFlowerLods ??= new[] { Own(flowering != null ? flowering : BuildLilyPads(0, true)), Own(BuildLilyPads(1, true)) };
             duckweedLods ??= new[] { Own(BuildDuckweed(0, 0)), Own(BuildDuckweed(1, 0)) };
@@ -106,7 +109,7 @@ namespace Osada.View
 
             var pad = NewMaterial("LilyPad", PadColor, 1f, toned: true);
             var lilies = new Layer(lilyLods, new[] { pad }, LowPlantLods);
-            var whiteLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyWhite", LilyWhiteColor, 1f) }, LowPlantLods);
+            var whiteLilies = new Layer(whiteLods ?? lilyFlowerLods, new[] { pad, NewMaterial("LilyWhite", LilyWhiteColor, 1f) }, LowPlantLods);
             // [decyzja gracza 2026-12-28] Różowe kwiaty jak na modelu; [propozycja Claude] co druga kępa zamiast białej.
             var pinkLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyPink", LilyPinkColor, 1f) }, LowPlantLods);
             var yellowLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyYellow", LilyYellowColor, 1f) }, LowPlantLods);

@@ -103,16 +103,17 @@ namespace Osada.View
             owned = ownedAssets;
             // [decyzja gracza 2026-12-13] Drzewa z modeli Meshy (VegetationView.Models.cs); bez modeli: bryły z kodu.
             // Drugi argument: proporcje (szerokość / wysokość), w jakich AddTrees skaluje gatunek.
-            coniferLods = ModelTrees("Swierk", 4.5f / 12f, BuildConifer, conifer: true);
-            deciduousLods = ModelTrees("Lisciaste", 7f / 10f, BuildDeciduous);
-            willowLods = ModelTrees("Wierzba", 8f / 8f, BuildWillow, leafSaturation: 0.05f, strands: true);
+            // [decyzja gracza 2026-12-28] Do każdego gatunku dochodzą drzewa z paczek (VegetationView.PackTrees.cs).
+            coniferLods = Together(ModelTrees("Swierk", 4.5f / 12f, BuildConifer, conifer: true), PackTrees("PaczkaSwierk", 4.5f / 12f, conifer: true));
+            deciduousLods = Together(ModelTrees("Lisciaste", 7f / 10f, BuildDeciduous), PackTrees("PaczkaLisciaste", 7f / 10f));
+            willowLods = Together(ModelTrees("Wierzba", 8f / 8f, BuildWillow, leafSaturation: 0.05f, strands: true), PackTrees("PaczkaWierzba", 8f / 8f));
             alderLods = ModelTrees("Olcha", 5f / 12f, BuildAlder);
-            solitaryLods = ModelTrees("Samotne", 12f / 11f, BuildSolitary);
-            birchLods = ModelTrees("Brzoza", 4.5f / 11f, BuildBirch, marks: true, leafSaturation: 0.3f);
+            solitaryLods = Together(ModelTrees("Samotne", 12f / 11f, BuildSolitary), PackTrees("PaczkaSamotne", 12f / 11f));
+            birchLods = Together(ModelTrees("Brzoza", 4.5f / 11f, BuildBirch, marks: true, leafSaturation: 0.3f), PackTrees("PaczkaBrzoza", 4.5f / 11f));
             beechLods = ModelTrees("Buk", 7.5f / 12f, BuildBeech, leafSaturation: 0.3f);
-            ashLods = ModelTrees("Jesion", 6.5f / 13f, BuildAsh, leafHue: 0.25f);
+            ashLods = Together(ModelTrees("Jesion", 6.5f / 13f, BuildAsh, leafHue: 0.25f), PackTrees("PaczkaJesion", 6.5f / 13f));
             mapleLods = ModelTrees("Klon", 8f / 9.5f, BuildMaple);
-            leafyBushLods = TreeMeshes(BuildLeafyBush, 2);
+            leafyBushLods = Together(TreeMeshes(BuildLeafyBush, 2), PackBushes("Lisciasty", 2.2f / 1.6f));
             hawthornLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0, 2100), 2);
             roseLods = TreeMeshes((lod, v) => BuildFloweringBush(lod, v, 0.3f, 2200), 2);
             juniperLods = TreeMeshes(BuildJuniper, 2);
@@ -126,6 +127,7 @@ namespace Osada.View
             snagLods = TreeMeshes(BuildSnag);
             branchedLods = TreeMeshes(BuildBranched);
             LoadPackModels();
+            LoadPackTrees();
         }
 
         T Own<T>(T asset) where T : Object
@@ -250,7 +252,7 @@ namespace Osada.View
         // Dodaje drzewa. brightness < 1 przyciemnia je (okolica za granicą mapy).
         // surfaceAt: lustro wody stojącej albo grunt (dla kłód leżących w wodzie); null = grunt.
         public void AddTrees(List<TreeData> trees, System.Func<float, float, float> heightAt, int seed, float brightness,
-                             System.Func<float, float, float> surfaceAt = null, System.Func<float, float, bool> snowyAt = null)
+                             System.Func<float, float, float> surfaceAt = null, System.Func<float, float, float> snowAt = null)
         {
             // (decyzja gracza 2026-12-11) Uschnięte drzewa w 3 wersjach, drewno w różnych odcieniach, na kłodach i pniakach mech.
             var deadWood = NewMaterial("DeadWood", DeadWoodColor, brightness, DeadSway, 0, true, 0.8f);
@@ -263,8 +265,14 @@ namespace Osada.View
             var logs = new Species(logLods, deadMaterials, LogLods);
             var packLogs = packLogLods != null ? new Species(packLogLods, logWood, LogLods) : null;
             // [decyzja gracza 2026-12-28] Kłody z kodu (szare drewno) i z paczki (brązowe) razem, po równo, z położenia.
+            Species snowLogs = null;
             void AddLog(int variant, Vector3 at, Quaternion turn, float length, float thick)
             {
+                if (snowLogs != null && snowAt != null && Hash01(at.x, at.z, 72) < snowAt(at.x, at.z) * SnowModelShare)
+                {
+                    snowLogs.Add(variant, at, Matrix4x4.TRS(at, turn, new Vector3(length, thick, thick)), thick);
+                    return;
+                }
                 bool pack = packLogs != null && PackLogAt(at.x, at.z);
                 (pack ? packLogs : logs).Add(pack ? variant : variant / 2, at, Matrix4x4.TRS(at, turn, new Vector3(length, thick, thick)), thick);
             }
@@ -288,9 +296,34 @@ namespace Osada.View
             var ashes = new Species(ashLods, new[] { NewMaterial("AshBark", AshBarkColor, brightness, TreeSway, toned: true), CrownMaterial("AshLeaf", AshLeafColor, brightness, LeafFlutter * 1.4f) }, TreeLods);
             var maples = new Species(mapleLods, new[] { trunk, CrownMaterial("MapleLeaf", MapleLeafColor, brightness) }, TreeLods);
 
+            // [decyzja gracza 2026-12-28] Drzewa z paczek: owocowe i uschnięte. Ze śniegiem tylko kłoda i pniak, w okolicy śniegu
+            // [decyzja gracza 2026-12-29: bez drzew ze śniegiem].
+            var deadSnowCap = NewMaterial("DeadSnow", SnowColor, brightness, DeadSway, 0, true);
+            var packSpecies = new List<Species>();
+            Species Pack(Mesh[][] lods, float[] distances, params Material[] materials)
+            {
+                if (lods == null)
+                    return null;
+                var species = new Species(lods, materials, distances);
+                packSpecies.Add(species);
+                return species;
+            }
+            var birchBark = NewMaterial("PackBirchBark", BirchBarkColor, brightness, TreeSway, toned: true);
+            var birchBlack = NewMaterial("PackBirchMark", BirchMarkColor, brightness, TreeSway, toned: true);
+            var fruitLeaf = CrownMaterial("FruitLeaf", AppleLeafColor, brightness);
+            var apples = Pack(appleLods, TreeLods, trunk, fruitLeaf, NewMaterial("Apple", AppleColor, brightness, TreeSway, LeafFlutter, true));
+            var pears = Pack(pearLods, TreeLods, trunk, fruitLeaf, NewMaterial("Pear", PearColor, brightness, TreeSway, LeafFlutter, true));
+            var deadBrown = BrownWood(brightness);
+            var deadPack = Pack(deadLods, TreeLods, deadBrown);
+            var deadBirch = Pack(deadBirchLods, TreeLods, birchBark, null, birchBlack);
+            snowLogs = Pack(snowLogLods, LogLods, logWood[0], null, deadSnowCap);
+            var snowStumps = Pack(snowStumpLods, LogLods, logWood[0], null, deadSnowCap);
+
             var random = new System.Random(seed);
             foreach (var tree in trees)
             {
+                float snowLevel = snowAt != null ? snowAt(tree.X, tree.Z) : 0f;
+                bool snowModel = snowLevel > 0f && Hash01(tree.X, tree.Z, 72) < snowLevel * SnowModelShare;
                 int variant = VariantAt(tree.X, tree.Z);
                 // Obrót wokół pionu losowy, do tego lekkie pochylenie pnia (z mapy: skraj lasu, wiatr w górach).
                 var rotation = Quaternion.Euler(tree.LeanZ, 0, -tree.LeanX) * Quaternion.Euler(0, (float)random.NextDouble() * 360f, 0);
@@ -310,7 +343,10 @@ namespace Osada.View
                 if (tree.Kind == TreeKind.DeadBranched)
                 {
                     float h = (8f + (float)random.NextDouble() * 4f) * tree.Size;
-                    branched.Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(h * 0.7f, h, h * 0.7f)), h);
+                    // Stare z kodu, brzozy i pozostałe z paczek.
+                    float which = Hash01(tree.X, tree.Z, 74);
+                    var dead = which < 0.2f ? branched : which < 0.4f ? deadBirch : deadPack;
+                    (dead ?? branched).Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(h * 0.7f, h, h * 0.7f)), h);
                     continue;
                 }
                 if (tree.Kind == TreeKind.DeadLog)
@@ -330,7 +366,7 @@ namespace Osada.View
                 {
                     float w = (0.6f + (float)random.NextDouble() * 0.35f) * Mathf.Sqrt(tree.Size);
                     float h = 0.4f + (float)random.NextDouble() * 0.6f;
-                    stumps.Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(w, h + 0.3f, w)), h);
+                    (snowModel && snowStumps != null ? snowStumps : stumps).Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(w, h + 0.3f, w)), h);
                     continue;
                 }
                 if (tree.Kind == TreeKind.FallenLog || tree.Kind == TreeKind.FallenConifer || tree.Kind == TreeKind.FallenDeciduous)
@@ -366,7 +402,15 @@ namespace Osada.View
                     }
                     continue;
                 }
-                bool snowy = snowyAt != null && snowyAt(tree.X, tree.Z);
+                bool snowy = snowLevel >= 1f;
+                // [propozycja Claude] Drzewa owocowe: część samotnych drzew na łąkach i pojedyncze, dzikie w lesie.
+                if (apples != null && pears != null && (tree.Kind == TreeKind.Solitary && Hash01(tree.X, tree.Z, 75) < FruitAmongSolitary
+                                                        || tree.Kind == TreeKind.Deciduous && !snowy && Hash01(tree.X, tree.Z, 75) < FruitInForest))
+                {
+                    float h = 6.5f * stretch * tree.Size;
+                    (Hash01(tree.X, tree.Z, 76) < 0.6f ? apples : pears).Add(variant, position, Matrix4x4.TRS(position, rotation, new Vector3(h, h, h)), h);
+                    continue;
+                }
                 if (snowy && (tree.Kind == TreeKind.Conifer || tree.Kind == TreeKind.Deciduous
                               || tree.Kind == TreeKind.Beech || tree.Kind == TreeKind.Ash || tree.Kind == TreeKind.Maple))
                 {
@@ -401,6 +445,8 @@ namespace Osada.View
                 else
                     deciduous.Add(variant, position, Matrix4x4.TRS(position, rotation, Squat(new Vector3(7f * stretch, 10f, 7f) * tree.Size, squat)), 10f * tree.Size);
             }
+            foreach (var species in packSpecies)
+                Finish(species);
             Finish(snags);
             Finish(branched);
             Finish(logs);
@@ -439,6 +485,9 @@ namespace Osada.View
             var heath = Kind(heathLods, "HeathShrub", HeathShrubColor);
             var spruceSapling = Kind(spruceSaplingLods, "SpruceSapling", ConiferColor);
             var beechSapling = Kind(beechSaplingLods, "BeechSapling", SaplingLeafColor);
+            // [decyzja gracza 2026-12-28] Krzaki z paczek: z czerwonymi jagodami i ze śniegiem (tylko w okolicy śniegu).
+            var berry = berryBushLods != null ? Kind(berryBushLods, "BerryBush", BushColor, BerryColor) : null;
+            var snowBush = snowBushLods != null ? Kind(snowBushLods, "SnowBush", BushColor, SnowColor) : null;
             var random = new System.Random(map.Seed + 99);
             const float block = 3f;
             int n = MapData.Resolution;
@@ -473,7 +522,7 @@ namespace Osada.View
                 }
                 else if (t == TerrainType.Mountain)
                 {
-                    probability = map.Heights[i] < 70f ? 0.03f : 0f;
+                    probability = map.Heights[i] < 70f || snowBush != null && MapView.SnowLevel(map, x, z) > 0.3f ? 0.03f : 0f;
                     zone = BushZone.Mountain;
                 }
                 else if (map.Forest[i] == 1)
@@ -502,7 +551,18 @@ namespace Osada.View
                 float big = grow < 0.07f ? 1.6f : 1f;
                 Species kind;
                 Vector3 scale;
-                if (zone == BushZone.Alpine)
+                float snowLevel = snowBush != null && (zone == BushZone.Alpine || zone == BushZone.Mountain) ? MapView.SnowLevel(map, x, z) : 0f;
+                if (snowLevel > 0f && (snowLevel >= 1f || Hash01(x, z, 14) < snowLevel))
+                {
+                    kind = snowBush;
+                    scale = new Vector3(1.8f, 1.3f, 1.8f) * size;
+                }
+                else if (berry != null && (zone == BushZone.Edge || zone == BushZone.Meadow || zone == BushZone.Undergrowth) && Hash01(x, z, 13) < 0.15f)
+                {
+                    kind = berry;
+                    scale = new Vector3(2f, 1.45f, 2f) * size;
+                }
+                else if (zone == BushZone.Alpine)
                 {
                     // Kosodrzewina płatami, między nimi krzewinki.
                     bool pine = Noise.Fbm(x / 20f, z / 20f, 80, 2) > 0.52f;
@@ -550,8 +610,9 @@ namespace Osada.View
                 var m = OnGround(map, x, z, Quaternion.Euler(0, angle, 0), scale, out var position);
                 kind.Add(VariantAt(x, z), position, m, Mathf.Max(scale.x, scale.y));
             }
-            foreach (var kind in new[] { leafy, hawthorn, rose, juniper, dwarfPine, heath, spruceSapling, beechSapling })
-                Finish(kind);
+            foreach (var kind in new[] { leafy, hawthorn, rose, juniper, dwarfPine, heath, spruceSapling, beechSapling, berry, snowBush })
+                if (kind != null)
+                    Finish(kind);
         }
 
         enum BushZone { Meadow, Edge, Undergrowth, Alpine, Scree, Mountain }
@@ -600,6 +661,9 @@ namespace Osada.View
             var boulders = RockSpecies(forestModels, rockLods, "Boulder", forestModels != null ? ForestRockColor : MossyColor, MossColor, BoulderLods);
             var outcrops = RockSpecies(OutcropModels(map.Recipe.Bedrock), outcropLods, "Outcrop", OutcropColorOf(map.Recipe.Bedrock), MossColor, OutcropLods);
             var erratics = RockSpecies(erraticModels, rockLods, "Erratic", ErraticColor, LichenColor, ErraticLods);
+            // [decyzja gracza 2026-12-28] Kamienie ze śniegiem tylko w okolicy śniegu.
+            var snowRocks = snowRockModels == null ? null
+                : RockSpecies(snowRockModels, rockLods, "SnowRock", OutcropColorOf(map.Recipe.Bedrock), SnowColor, ErraticLods);
             var random = new System.Random(map.Seed + 123);
             foreach (var rock in map.Rocks)
             {
@@ -626,12 +690,20 @@ namespace Osada.View
                 var m = Matrix4x4.TRS(position, rotation, scale);
                 var layer = rock.Kind == RockKind.Outcrop ? outcrops : rock.Kind == RockKind.Boulder ? boulders
                     : rock.Kind == RockKind.Erratic ? erratics : stones;
+                if (snowRocks != null)
+                {
+                    float snow = MapView.SnowLevel(map, rock.X, rock.Z);
+                    if (snow > 0f && Hash01(rock.X, rock.Z, 72) < snow * 0.9f)
+                        layer = snowRocks;
+                }
                 layer.Add(VariantAt(rock.X, rock.Z), position, m, Mathf.Max(scale.x, scale.y));
             }
             Finish(stones);
             Finish(boulders);
             Finish(outcrops);
             Finish(erratics);
+            if (snowRocks != null)
+                Finish(snowRocks);
         }
 
         static float Slope(MapData map, int x, int z)
@@ -644,7 +716,7 @@ namespace Osada.View
 
         void Finish(Layer layer)
         {
-            layer.Finish();
+            layer.Finish(squares);
             if (layer.Count > 0)
                 layers.Add(layer);
         }
@@ -708,6 +780,9 @@ namespace Osada.View
             var pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             float shadowDistance = pipeline != null ? pipeline.shadowDistance : QualitySettings.shadowDistance;
             var eye = camera.transform.position;
+            // Każdy kwadrat mapy sprawdzany raz na klatkę, wspólnie dla wszystkich rodzajów i wersji modeli.
+            foreach (var square in squares.Values)
+                square.Visible = GeometryUtility.TestPlanesAABB(planes, square.Bounds);
             foreach (var layer in layers)
                 layer.Draw(planes, eye, shadowDistance);
         }
@@ -766,12 +841,17 @@ namespace Osada.View
                 Count++;
             }
 
-            public void Finish()
+            public void Finish(Dictionary<long, Square> squares)
             {
                 cells = new Cell[building.Count];
                 int k = 0;
-                foreach (var cell in building.Values)
+                foreach (var pair in building)
                 {
+                    var cell = pair.Value;
+                    if (squares.TryGetValue(pair.Key, out cell.Square))
+                        cell.Square.Bounds.Encapsulate(cell.Bounds);
+                    else
+                        squares.Add(pair.Key, cell.Square = new Square { Bounds = cell.Bounds });
                     cell.Items = cell.List.ToArray();
                     cell.List = null;
                     cell.Center = cell.Bounds.center;
@@ -789,6 +869,8 @@ namespace Osada.View
                 float reach = lodDistance[lods.Length - 1];
                 foreach (var cell in cells)
                 {
+                    if (!cell.Square.Visible)
+                        continue;
                     // Za daleko, żeby cokolwiek narysować: tani test przed kadrem (rodzaj z wieloma wersjami ma dużo kwadratów).
                     float dx = cell.Center.x - eye.x, dy = cell.Center.y - eye.y, dz = cell.Center.z - eye.z, far = reach + cell.Radius;
                     if (dx * dx + dy * dy + dz * dz > far * far)
@@ -836,8 +918,18 @@ namespace Osada.View
             }
         }
 
+        // Kwadrat mapy wspólny dla wszystkich warstw (Bounds: wszystko, co w nim rośnie).
+        sealed class Square
+        {
+            public Bounds Bounds;
+            public bool Visible;
+        }
+
+        readonly Dictionary<long, Square> squares = new Dictionary<long, Square>();
+
         sealed class Cell
         {
+            public Square Square;
             public List<Matrix4x4> List = new List<Matrix4x4>();
             public Matrix4x4[] Items;
             public Bounds Bounds;
@@ -853,7 +945,8 @@ namespace Osada.View
         {
             readonly List<Vector3> vertices = new List<Vector3>();
             readonly List<Vector2> uvs = new List<Vector2>();
-            readonly List<int>[] submeshes = { new List<int>(), new List<int>(), new List<int>() };
+            public const int Parts = 4;   // czwarta część: tylko rośliny z kilkoma kolorami kwiatów
+            readonly List<int>[] submeshes = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
             // Odcień kolejnych wierzchołków, zapisany w UV (paleta: BuildTonePalette). x: jasność, y: barwa; 0 = bez zmian.
             public Vector2 Tone;

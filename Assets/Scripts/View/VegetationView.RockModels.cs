@@ -20,6 +20,9 @@ namespace Osada.View
     public sealed partial class VegetationView
     {
         const float MinRockHeight = 0.8f, MaxRockHeight = 1.4f;   // niższe bryły ginęłyby w trawie
+        // Płaska płyta i grupki kamyków: pogrubione jak zwykły kamień wyglądałyby jak słupki.
+        const float MinFlatHeight = 0.4f;
+        static readonly HashSet<string> FlatRocks = new HashSet<string> { "av_slab", "av_pebbles", "av_steppingstones" };
         const float StoneFlatness = 0.7f;     // średnia wysokość / szerokość kamienia w AddRocks
         const float OutcropFlatness = 1.4f;   // to samo dla skałek
         const float MossSaturation = 0.35f;   // od jakiego nasycenia żółtozielona ściana to mech
@@ -28,19 +31,21 @@ namespace Osada.View
         static readonly Color LichenColor = new Color32(122, 126, 78, 255);      // porosty na dużych głazach
 
         // [rodzaj][wersja][poziom szczegółów 0–2]
-        Mesh[][] stoneModels, forestModels, erraticModels, pebbleModels, wetModels, wetMossyModels;
+        Mesh[][] stoneModels, forestModels, erraticModels, pebbleModels, wetModels, wetMossyModels, snowRockModels;
 
         void LoadRockModels()
         {
             // [decyzja gracza 2026-12-28] Kamienie z paczki Quaternius (Skala: szare, SkalaMech: z mchem) razem z tymi z Meshy.
             var grey = RockModels("Skala", StoneFlatness);
             var mossy = RockModels("SkalaMech", StoneFlatness);
-            stoneModels = Together(RockModels("Kamien", StoneFlatness), grey);
+            var small = Together(RockModels("Kamien", StoneFlatness), grey);
+            stoneModels = Together(small, RockModels("KamienPaczki", StoneFlatness));
+            snowRockModels = RockModels("SkalaSnieg", StoneFlatness);
             forestModels = Together(RockModels("GlazLesny", StoneFlatness), mossy) ?? stoneModels;
             erraticModels = Together(RockModels("GlazDuzy", StoneFlatness), grey) ?? stoneModels;
-            pebbleModels = RockModels("Kamyk", StoneFlatness) ?? stoneModels;
+            pebbleModels = Together(small, RockModels("Kamyk", StoneFlatness)) ?? stoneModels;
             // W wodzie pełna wysokość: od niej zależy, czy kamień wystaje nad lustro (AddWaterside).
-            wetModels = RockModels("KamienWodny", 0) ?? Together(RockModels("Kamien", 0), RockModels("Skala", 0));
+            wetModels = Together(Together(RockModels("Kamien", 0), RockModels("Skala", 0)), RockModels("KamienWodny", 0));
             wetMossyModels = RockModels("SkalaMech", 0) ?? wetModels;
         }
 
@@ -113,7 +118,7 @@ namespace Osada.View
             }
             var size = high - low;
             float width = Mathf.Max(size.x, size.z);
-            float height = flatness > 0 ? Mathf.Clamp(size.y / width / flatness, MinRockHeight, MaxRockHeight) : 1f;
+            float height = flatness > 0 ? Mathf.Clamp(size.y / width / flatness, FlatRocks.Contains(name) ? MinFlatHeight : MinRockHeight, MaxRockHeight) : 1f;
             for (int i = 0; i < points.Count; i++)
             {
                 var p = points[i];
@@ -128,7 +133,7 @@ namespace Osada.View
                 if (texture == null)
                 {
                     // Model bez tekstury: mech z nazwy materiału.
-                    moss[f] = IsMoss(materials[f]);
+                    moss[f] = IsMoss(materials[f]) || materials[f].StartsWith("Snow");
                     light[f] = 1f;
                     continue;
                 }

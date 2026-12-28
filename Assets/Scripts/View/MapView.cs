@@ -77,20 +77,10 @@ namespace Osada.View
             {
                 int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
                 return map.StillWater[i] > 0 ? map.Heights[i] + map.StillWater[i] : map.HeightAt(x, z);
-            }, (x, z) =>
-            {
-                // Tam, gdzie widok maluje śnieg (te same progi co w MountainColor), drzewa są przyprószone.
-                int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
-                var type = map.Types[i];
-                if (type != TerrainType.Mountain && type != TerrainType.Peak && map.Ground[i] != GroundKind.Snow)
-                    return false;
-                bool rnd = map.Recipe.RoundedMountains;
-                float snowLine = rnd ? (type == TerrainType.Peak ? 131f : 10000f) : type == TerrainType.Peak ? 80f : 92f;
-                float patches = Noise.Fbm(x / 70f, z / 70f, 31, 3);
-                return map.Ground[i] == GroundKind.Snow || map.Heights[i] + (patches - 0.5f) * 14f > snowLine - 4f;
-            });
+            }, (x, z) => SnowLevel(map, x, z));
             vegetation.AddTrees(near.Trees, near.HeightAt, map.Seed + 1, OutsideDarkening);
             vegetation.AddBushes(map);
+            vegetation.AddPlants(map);
             vegetation.AddRocks(map);
             vegetation.AddPebbles(map);
             vegetation.AddWaterside(map);
@@ -99,6 +89,63 @@ namespace Osada.View
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
             flowers = new FlowerView(flowerMaterial, map.HeightAt, ownedAssets);
             SetWind(map);
+        }
+
+        // [decyzja gracza 2026-12-28] Modele ze śniegiem stoją tylko w okolicy śniegu, który naprawdę widać na ziemi.
+        // Wynik: 1 na śniegu i tuż przy nim, dalej łagodnie do 0 w odległości SnowReach metrów. [propozycja Claude: odległości]
+        internal static float SnowLevel(MapData map, float x, float z)
+        {
+            int size = MapData.Resolution / SnowBlock;
+            int cx = Mathf.Clamp((int)x / SnowBlock, 0, size - 1), cz = Mathf.Clamp((int)z / SnowBlock, 0, size - 1);
+            return snowNear != null ? snowNear[cz * size + cx] : 0f;
+        }
+
+        const int SnowBlock = 8;         // m, bok kwadratu, w którym liczy się śnieg
+        const float SnowReach = 40f;     // m od śniegu, do ilu trafiają się ośnieżone modele
+        static float[] snowNear;         // liczone razem z kolorami ziemi (BuildGroundMaps)
+
+        static float[] SnowNearby(Color32[] materials, int n)
+        {
+            int size = n / SnowBlock;
+            var distance = new float[size * size];
+            for (int bz = 0; bz < size; bz++)
+            for (int bx = 0; bx < size; bx++)
+            {
+                int white = 0;
+                for (int z = 0; z < SnowBlock; z++)
+                for (int x = 0; x < SnowBlock; x++)
+                    if (materials[(bz * SnowBlock + z) * n + bx * SnowBlock + x].b > 110)
+                        white++;
+                distance[bz * size + bx] = white * 5 > SnowBlock * SnowBlock ? 0f : 1e6f;
+            }
+            // Odległość do najbliższego kwadratu ze śniegiem: przejście w przód i w tył.
+            void Near(int i, int x, int z, float step)
+            {
+                if (x >= 0 && z >= 0 && x < size && z < size)
+                    distance[i] = Mathf.Min(distance[i], distance[z * size + x] + step);
+            }
+            const float straight = SnowBlock, slanted = SnowBlock * 1.4142f;
+            for (int z = 0; z < size; z++)
+            for (int x = 0; x < size; x++)
+            {
+                int i = z * size + x;
+                Near(i, x - 1, z, straight);
+                Near(i, x, z - 1, straight);
+                Near(i, x - 1, z - 1, slanted);
+                Near(i, x + 1, z - 1, slanted);
+            }
+            for (int z = size - 1; z >= 0; z--)
+            for (int x = size - 1; x >= 0; x--)
+            {
+                int i = z * size + x;
+                Near(i, x + 1, z, straight);
+                Near(i, x, z + 1, straight);
+                Near(i, x + 1, z + 1, slanted);
+                Near(i, x - 1, z + 1, slanted);
+            }
+            for (int i = 0; i < distance.Length; i++)
+                distance[i] = Mathf.Clamp01(1.2f - distance[i] / SnowReach);
+            return distance;
         }
 
         // Wiatr dla trawy, kwiatów i roślin (Wind.hlsl): kierunek i to, od jakiej wysokości są hale
@@ -330,6 +377,7 @@ namespace Osada.View
             Soften(colors, n);
             color.SetPixels32(colors);
             color.Apply(true, true);
+            snowNear = SnowNearby(materials, n);
             material.SetPixels32(materials);
             material.Apply(true, true);
             grass.SetPixels32(grasses);

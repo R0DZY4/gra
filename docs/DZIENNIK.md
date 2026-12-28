@@ -1943,3 +1943,18 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Bez zmian:** liczba i miejsca kłód, rozmiary i kolor starych, pniaki tylko z paczki.
 - **Sprawdzone w Unity:** mapy 252717 i 475646 w południe, na bagnie i w lesie, konsola bez błędów.
 - **Nie sprawdzone:** noc, płynność po tej zmianie.
+
+## 2026-12-29 — Drzewa, skały, krzaki i rośliny z darmowych paczek
+
+- **Decyzja gracza (które modele):**
+  - Nature & Terrain (Avramania): tylko zaznaczone na podglądzie: brzoza, krzak, uschnięte drzewo, paproć, kwiaty, lilia, kłoda, pniak i kamienie.
+  - KayKit Forest Nature: tylko zaznaczone: 26 skał i 3 uschnięte drzewa.
+  - Ultimate Nature (Quaternius): drzewa, kłody, kamienie i rośliny, bez pomarańczowych. **Drzewa ze śniegiem usunięte całkowicie**; kamienie, krzaki, kłoda i pniak ze śniegiem tylko w okolicy śniegu.
+  - Ultimate Crops (Quaternius): krzaki i drzewa, bez palm. Low Poly Nature Group i Simple Low Poly Trees: tylko drzewa.
+- **Propozycja Claude:** nie weszły palmy, kaktusy, kukurydza i pszenica z Ultimate Nature (nie pasują do dzikiej przyrody). Pomarańcze z Ultimate Crops mają żółte owoce i są gruszkami. Owocowe są niektóre samotne drzewa na łąkach i pojedyncze drzewa w lesie.
+- **Jak to działa:** modele przerobione na pliki `.obj`, w których każda ściana ma nazwę części (drewno, liście, śnieg, owoc), najwyżej 2000 trójkątów. Kolory daje gra. Dochodzą do gatunków, które już są, i są losowane z położenia razem z drzewami z Meshy. Kod: `VegetationView.PackTrees.cs`. Nowe, pojedyncze rośliny między trawą i w lesie: `AddPlants`.
+- **Okolica śniegu:** liczona ze śniegu, który naprawdę widać na ziemi (`MapView.SnowLevel`): na nim i do ok. 40 m od niego. Dawne przyprószone drzewa też stoją teraz tylko tam.
+- **Wydajność:** wybieranie roślin do rysowania zajmowało ok. 12 ms na klatkę, bo każda wersja modelu sprawdzała te same kwadraty mapy. Teraz kwadrat jest sprawdzany raz (`Square`), ok. 3–6 ms. Mediana klatki, średnio z 7 ujęć, przed dodaniem modeli i po: mapa 252717 12,8 i 11,7 ms, mapa 475646 10,8 i 9,8 ms. Pomiar w dwóch różnych uruchomieniach edytora. Nowa mapa wczytuje się ok. 1 s dłużej.
+- **Sprawdzone w Unity:** mapy 475646, 777 i 252717 w południe, konsola bez błędów.
+- **Nie sprawdzone:** noc, gotowa gra poza edytorem, testy symulacji (jej kod bez zmian).
+- Licencje CC0: `docs/licencje`. Simple Low Poly Trees i paczki Quaterniusa z Dysku Google nie mają pliku licencji, CC0 jest podane na ich stronach.

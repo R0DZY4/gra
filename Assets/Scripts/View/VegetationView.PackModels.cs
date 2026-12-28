@@ -104,7 +104,7 @@ namespace Osada.View
                 var tone = material.Contains("LightWood") || material.Contains("Mushroom_Bottom") ? new Vector2(0.35f, -0.3f)
                     : material.Contains("Mushroom_Top") ? new Vector2(0.15f, -0.2f)
                     : material.Contains("DarkGreen") ? new Vector2(-0.25f, 0f) : Vector2.zero;
-                b.Triangle(IsMoss(material) ? 2 : 0, p, q, r, tone, tone, tone);
+                b.Triangle(IsMoss(material) || material.StartsWith("Snow") ? 2 : 0, p, q, r, tone, tone, tone);
             }
             return b.Build(name);
         }
@@ -142,9 +142,9 @@ namespace Osada.View
         }
 
         // Kępa lilii: kilka liści z modelu na tafli, dwa z kwiatem (część 1). null: nie ma modelu.
-        Mesh LilyCluster(bool flowers)
+        Mesh LilyCluster(bool flowers, string prefix, float larger = 1f)
         {
-            var model = Resources.LoadAll<GameObject>("Props/Lilia").Where(m => m.transform.parent == null).OrderBy(m => m.name).FirstOrDefault();
+            var model = Resources.LoadAll<GameObject>("Props/Lilia").FirstOrDefault(m => m.transform.parent == null && m.name.StartsWith(prefix));
             var source = new PropSource();
             if (model == null || !ReadModel(model, source.Points, new List<Vector2>(), source.Triangles, source.Materials))
                 return null;
@@ -157,7 +157,7 @@ namespace Osada.View
             for (int k = 0; k < pads; k++)
             {
                 float a = k * 2.4f + Rnd(random, 0f, 0.6f), d = 0.1f + 0.33f * Mathf.Sqrt((k + 0.5f) / pads);
-                float size = Rnd(random, 0.2f, 0.3f) / Mathf.Max(bounds.size.x, bounds.size.z);
+                float size = Rnd(random, 0.2f, 0.3f) * larger / Mathf.Max(bounds.size.x, bounds.size.z);
                 var turn = Quaternion.Euler(0, Rnd(random, 0f, 360f), 0);
                 var center = new Vector3(Mathf.Cos(a) * d, 0.004f * k, Mathf.Sin(a) * d);
                 b.Tone = new Vector2(Rnd(random, -0.12f, 0.12f), Rnd(random, -0.15f, 0.1f));
@@ -169,7 +169,7 @@ namespace Osada.View
                 }
                 for (int f = 0; f < source.Materials.Count; f++)
                 {
-                    bool leaf = IsMoss(source.Materials[f]);
+                    bool leaf = IsMoss(source.Materials[f]) || source.Materials[f].StartsWith("Leaf");
                     if (leaf || flowers && k % 4 == 0)
                         b.Triangle(leaf ? 0 : 1, At(f * 3), At(f * 3 + 1), At(f * 3 + 2));
                 }

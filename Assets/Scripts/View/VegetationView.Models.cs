@@ -327,33 +327,36 @@ namespace Osada.View
 
             var lods = new Mesh[3];
             lods[0] = near.Build(model.name + "_0");
+            for (int lod = 1; lod < 3; lod++)
+                lods[lod] = FarTree(model.name, lod, conifer, crownLow, crownHigh, footRadius);
+            return lods;
+        }
+
+        // Drzewo z daleka: prosty pień i bryły korony w obrysie modelu (świerk: ostrosłupy).
+        static Mesh FarTree(string name, int lod, bool conifer, Vector3 crownLow, Vector3 crownHigh, float footRadius)
+        {
             footRadius = Mathf.Clamp(footRadius, 0.02f, 0.12f);
             var center = (crownLow + crownHigh) * 0.5f;
             var extent = (crownHigh - crownLow) * 0.5f;
-            int seed = model.name.GetHashCode();
-            for (int lod = 1; lod < 3; lod++)
+            var far = new MeshBuilder();
+            if (lod == 1 || crownLow.y > 0.4f)
+                Trunk(far, lod == 1 ? 4 : 3, Mathf.Max(crownLow.y + extent.y * 0.3f, 0.1f), footRadius * 0.8f, footRadius * 0.5f, false);
+            if (conifer)
             {
-                var far = new MeshBuilder();
-                if (lod == 1 || crownLow.y > 0.4f)
-                    Trunk(far, lod == 1 ? 4 : 3, Mathf.Max(crownLow.y + extent.y * 0.3f, 0.1f), footRadius * 0.8f, footRadius * 0.5f, false);
-                if (conifer)
+                float radius = Mathf.Max(extent.x, extent.z);
+                far.Tone = new Vector2(-InnerShade * 0.6f, 0);
+                if (lod == 1)
                 {
-                    float radius = Mathf.Max(extent.x, extent.z);
-                    far.Tone = new Vector2(-InnerShade * 0.6f, 0);
-                    if (lod == 1)
-                    {
-                        far.Cone(1, 5, crownLow.y, Mathf.Lerp(crownLow.y, 1f, 0.65f), radius, 0, 0, false, CrownGradient);
-                        far.Tone = new Vector2(0.02f, 0);
-                        far.Cone(1, 5, Mathf.Lerp(crownLow.y, 1f, 0.4f), 1f, radius * 0.68f, 0, 0.1f, false, CrownGradient);
-                    }
-                    else
-                        far.Cone(1, 5, crownLow.y, 1f, radius, 0, 0, false, CrownGradient);
+                    far.Cone(1, 5, crownLow.y, Mathf.Lerp(crownLow.y, 1f, 0.65f), radius, 0, 0, false, CrownGradient);
+                    far.Tone = new Vector2(0.02f, 0);
+                    far.Cone(1, 5, Mathf.Lerp(crownLow.y, 1f, 0.4f), 1f, radius * 0.68f, 0, 0.1f, false, CrownGradient);
                 }
                 else
-                    CrownFar(far, lod, seed, center, extent, new Vector2(-InnerShade * 0.5f, 0), true);
-                lods[lod] = far.Build(model.name + "_" + lod);
+                    far.Cone(1, 5, crownLow.y, 1f, radius, 0, 0, false, CrownGradient);
             }
-            return lods;
+            else
+                CrownFar(far, lod, name.GetHashCode(), center, extent, new Vector2(-InnerShade * 0.5f, 0), true);
+            return far.Build(name + "_" + lod);
         }
     }
 }
