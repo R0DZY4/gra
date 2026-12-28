@@ -121,6 +121,7 @@ namespace Osada.View
             beechSaplingLods = TreeMeshes(BuildBeechSapling, 2);
             rockLods = new[] { Own(BuildRock(0)), Own(BuildRock(1)) };
             outcropLods = new[] { Own(BuildOutcrop(0)), Own(BuildOutcrop(1)), Own(BuildOutcrop(2)) };
+            LoadRockModels();
             snagLods = TreeMeshes(BuildSnag);
             branchedLods = TreeMeshes(BuildBranched);
             logLods = TreeMeshes(BuildLog, 2);
@@ -567,10 +568,10 @@ namespace Osada.View
         // żeby na zboczu nie wisiały w powietrzu.
         public void AddRocks(MapData map)
         {
-            var stones = new Layer(rockLods, new[] { null, NewMaterial("Stone", StoneColor, 1f) }, StoneLods);
-            var boulders = new Layer(rockLods, new[] { null, NewMaterial("Boulder", MossyColor, 1f) }, BoulderLods);
-            var outcrops = new Layer(outcropLods, new[] { null, NewMaterial("Outcrop", OutcropColorOf(map.Recipe.Bedrock), 1f) }, OutcropLods);
-            var erratics = new Layer(rockLods, new[] { null, NewMaterial("Erratic", ErraticColor, 1f) }, ErraticLods);
+            var stones = RockSpecies(stoneModels, rockLods, "Stone", StoneColor, MossColor, StoneLods);
+            var boulders = RockSpecies(forestModels, rockLods, "Boulder", forestModels != null ? ForestRockColor : MossyColor, MossColor, BoulderLods);
+            var outcrops = RockSpecies(OutcropModels(map.Recipe.Bedrock), outcropLods, "Outcrop", OutcropColorOf(map.Recipe.Bedrock), MossColor, OutcropLods);
+            var erratics = RockSpecies(erraticModels, rockLods, "Erratic", ErraticColor, LichenColor, ErraticLods);
             var random = new System.Random(map.Seed + 123);
             foreach (var rock in map.Rocks)
             {
@@ -591,15 +592,13 @@ namespace Osada.View
                 // Skałki wkopane głębiej (wyrastają ze zbocza), kamienie płycej, żeby nie ginęły w trawie.
                 float sink = rock.Kind == RockKind.Outcrop ? 0.25f : rock.Kind == RockKind.Erratic ? 0.18f : 0.12f;
                 // Na najniższym punkcie gruntu pod kamieniem: na zboczu nie wisi w powietrzu (decyzja gracza).
-                float r0 = Mathf.Max(scale.x, scale.z) * 0.4f;
-                float floor = Mathf.Min(map.HeightAt(rock.X, rock.Z), Mathf.Min(
-                    Mathf.Min(map.HeightAt(rock.X + r0, rock.Z), map.HeightAt(rock.X - r0, rock.Z)),
-                    Mathf.Min(map.HeightAt(rock.X, rock.Z + r0), map.HeightAt(rock.X, rock.Z - r0))));
+                // Modele z Meshy mają szeroką podstawę, więc sprawdzany jest cały jej obwód.
+                float floor = FootHeight(map.HeightAt, rock.X, rock.Z, Mathf.Max(scale.x, scale.z) * 0.5f);
                 var position = new Vector3(rock.X, floor - scale.y * sink, rock.Z);
                 var m = Matrix4x4.TRS(position, rotation, scale);
                 var layer = rock.Kind == RockKind.Outcrop ? outcrops : rock.Kind == RockKind.Boulder ? boulders
                     : rock.Kind == RockKind.Erratic ? erratics : stones;
-                layer.Add(position, m, Mathf.Max(scale.x, scale.y));
+                layer.Add(VariantAt(rock.X, rock.Z), position, m, Mathf.Max(scale.x, scale.y));
             }
             Finish(stones);
             Finish(boulders);

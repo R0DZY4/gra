@@ -18,10 +18,10 @@ namespace Osada.View
         public void AddWaterside(MapData map)
         {
             fernLods ??= new[] { Own(BuildFern(0)), Own(BuildFern(1)) };
-            var blocks = new Layer(outcropLods, new[] { null, NewMaterial("FallBlock", OutcropColorOf(map.Recipe.Bedrock) * 0.85f, 1f) }, OutcropLods);
-            var wet = new Layer(rockLods, new[] { null, NewMaterial("WetStone", WetStoneColor, 1f) }, BoulderLods);
-            var mossy = new Layer(rockLods, new[] { null, NewMaterial("MossyStone", MossyStoneColor, 1f) }, BoulderLods);
-            var pebbles = new Layer(rockLods, new[] { null, NewMaterial("WetPebble", PebbleDarkColor, 1f) }, PebbleLods);
+            var blocks = RockSpecies(OutcropModels(map.Recipe.Bedrock), outcropLods, "FallBlock", OutcropColorOf(map.Recipe.Bedrock) * 0.85f, MossColor, OutcropLods);
+            var wet = RockSpecies(wetModels, rockLods, "WetStone", WetStoneColor, MossyStoneColor, BoulderLods);
+            var mossy = RockSpecies(wetModels, rockLods, "MossyStone", MossyStoneColor, MossyStoneColor, BoulderLods);
+            var pebbles = RockSpecies(wetModels, rockLods, "WetPebble", PebbleDarkColor, MossyStoneColor, PebbleLods, 1);
             var ferns = new Layer(fernLods, new[] { NewMaterial("FallFern", FernColor, 1f, FernSway, StemFlutter) }, LowPlantLods);
             var random = new System.Random(map.Seed + 337);
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
@@ -51,10 +51,10 @@ namespace Osada.View
                     {
                         float size = R(2f, 4.5f);
                         var p = At(R(-7f, 8f), s * (f.HalfWidth + R(0.5f, 5f)));
-                        p.y = Floor(p.x, p.z, size * 0.4f);
+                        p.y = FootHeight(map.HeightAt, p.x, p.z, size * 0.5f);
                         var scale = new Vector3(size * R(0.8f, 1.1f), size * R(0.6f, 1.1f), size * R(0.7f, 1f));
                         p.y -= scale.y * 0.3f;
-                        blocks.Add(p, Matrix4x4.TRS(p, Spin(15f), scale), size);
+                        blocks.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(15f), scale), size);
                     }
                 }
                 // Kamienie na krawędzi progu, o które rozbija się woda.
@@ -65,7 +65,7 @@ namespace Osada.View
                     var p = At(R(-3f, -0.5f), R(-0.8f, 0.8f) * f.HalfWidth);
                     var scale = new Vector3(size, size * R(0.5f, 0.8f), size * R(0.8f, 1.1f));
                     p.y = Floor(p.x, p.z, size * 0.4f) - scale.y * 0.2f;
-                    wet.Add(p, Matrix4x4.TRS(p, Spin(10f), scale), size);
+                    wet.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(10f), scale), size);
                 }
                 // Głazy w kotle i niżej w nurcie, częściej przy brzegach.
                 int inPool = 8 + random.Next(7);
@@ -78,7 +78,7 @@ namespace Osada.View
                     var scale = new Vector3(size, size * R(0.5f, 0.8f), size * R(0.75f, 1.1f));
                     // Wystaje z wody o ok. 1/3 wysokości; na brzegu leży na ziemi.
                     p.y = ground - scale.y * 0.15f;
-                    (random.NextDouble() < 0.35 && Dry(p) ? mossy : wet).Add(p, Matrix4x4.TRS(p, Spin(12f), scale), size);
+                    (random.NextDouble() < 0.35 && Dry(p) ? mossy : wet).Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(12f), scale), size);
                 }
                 // Drobne kamienie i paprocie na brzegach kotła.
                 int small = 40 + random.Next(30);
@@ -91,7 +91,7 @@ namespace Osada.View
                     p.y = Floor(p.x, p.z, size * 0.4f);
                     var scale = new Vector3(size, size * R(0.45f, 0.8f), size * R(0.7f, 1.1f));
                     p.y -= scale.y * 0.2f;
-                    pebbles.Add(p, Matrix4x4.TRS(p, Spin(10f), scale), size);
+                    pebbles.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(10f), scale), size);
                 }
                 int fernCount = 10 + random.Next(12);
                 for (int k = 0; k < fernCount; k++)
@@ -124,7 +124,7 @@ namespace Osada.View
                     float ps = R(0.2f, 0.5f);   // na płyciźnie: wierzch kamyka tuż nad wodą albo tuż pod nią
                     var pp = new Vector3(x + R(-0.6f, 0.6f), 0, z + R(-0.6f, 0.6f));
                     pp.y = Floor(pp.x, pp.z, ps * 0.4f) - ps * 0.1f;
-                    pebbles.Add(pp, Matrix4x4.TRS(pp, Spin(10f), new Vector3(ps, ps * R(0.45f, 0.7f), ps * R(0.75f, 1.1f))), ps);
+                    pebbles.Add(VariantAt(pp.x, pp.z), pp, Matrix4x4.TRS(pp, Spin(10f), new Vector3(ps, ps * R(0.45f, 0.7f), ps * R(0.75f, 1.1f))), ps);
                 }
                 if (depth <= 0 || depth > 1.1f || chance > 0.6f * ford)
                     continue;
@@ -137,7 +137,7 @@ namespace Osada.View
                 if (bed + scale.y * 0.8f < surface)
                     continue;
                 var p = new Vector3(x, bed - scale.y * 0.15f, z);
-                wet.Add(p, Matrix4x4.TRS(p, Spin(8f), scale), size);
+                wet.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(8f), scale), size);
             }
 
             // [decyzja gracza] Przełom: w korycie leżą głazy (1–2,6 m), wierzchem 0,2–0,6 m nad wodą; woda opływa je
@@ -161,7 +161,7 @@ namespace Osada.View
                     if (bed + scale.y * 0.8f < top - 0.4f)
                         continue;
                     var p = new Vector3(x, bed - scale.y * 0.15f, z);
-                    wet.Add(p, Matrix4x4.TRS(p, Spin(10f), scale), size);
+                    wet.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(10f), scale), size);
                 }
                 else if (depth <= 0 && map.Ground[i] == GroundKind.Scree && chance < 0.35f)
                 {

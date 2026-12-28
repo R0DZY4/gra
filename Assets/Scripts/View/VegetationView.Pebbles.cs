@@ -16,8 +16,8 @@ namespace Osada.View
     {
         public void AddPebbles(MapData map)
         {
-            var light = new Layer(rockLods, new[] { null, NewMaterial("Pebble", PebbleColor, 1f) }, PebbleLods);
-            var dark = new Layer(rockLods, new[] { null, NewMaterial("PebbleDark", PebbleDarkColor, 1f) }, PebbleLods);
+            var light = RockSpecies(pebbleModels, rockLods, "Pebble", PebbleColor, MossColor, PebbleLods, 1);
+            var dark = RockSpecies(pebbleModels, rockLods, "PebbleDark", PebbleDarkColor, MossColor, PebbleLods, 1);
             var random = new System.Random(map.Seed + 331);
             int n = MapData.Resolution, s = map.NoiseSeed;
             const float block = 2f;
@@ -63,7 +63,7 @@ namespace Osada.View
                     var scale = new Vector3(size, size * (0.45f + (float)random.NextDouble() * 0.35f), size * (0.7f + (float)random.NextDouble() * 0.4f));
                     var rotation = Quaternion.Euler((float)random.NextDouble() * 16f - 8f, (float)random.NextDouble() * 360f, (float)random.NextDouble() * 16f - 8f);
                     var position = new Vector3(px, map.HeightAt(px, pz) - scale.y * 0.15f, pz);
-                    (random.NextDouble() < 0.6 ? light : dark).Add(position, Matrix4x4.TRS(position, rotation, scale), size);
+                    (random.NextDouble() < 0.6 ? light : dark).Add(VariantAt(px, pz), position, Matrix4x4.TRS(position, rotation, scale), size);
                 }
             }
             Finish(light);

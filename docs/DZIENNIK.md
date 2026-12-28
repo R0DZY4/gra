@@ -1894,3 +1894,16 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Co się zmieniło (`Flowers.shader`):** wysokość kwiatu od 0,7 do 1,3 dotychczasowej, główka od 0,75 do 1,35 (wcześniej 0,85–1,15). Większe kwiaty są zwykle też wyższe. Kształt, kolory, liczba i miejsca bez zmian.
 - **Wydajność:** bez różnicy. Pierwszy pomiar pokazał 3–4 ms więcej w trzech ujęciach, ale powtórka naprzemienna (nowa, stara, nowa, stara, nowa) dała te same czasy, więc to był szum pomiaru.
 - **Sprawdzone w Unity:** wszystkie sześć rodzajów kwiatów z bliska w południe (mapa 606955), konsola bez błędów. Świtu, nocy i silnego powiewu nie sprawdzano.
+
+## 2026-12-28 — Kamienie, głazy i skałki z modeli Meshy
+
+- **Decyzja gracza:** kamienie na mapie z modeli Meshy, po kilka wersji. Na początek 6 modeli: dwa kamienie łąkowe (zwykły i pęknięty), omszały głaz leśny, duży głaz ze szczytem, skałka granitowa i skałka warstwowa.
+- **Co się zmieniło:** nowy plik `VegetationView.RockModels.cs` wczytuje modele z `Assets/Resources/Rocks/<Rodzaj>`. Kolory daje gra, mech i porosty to osobna część bryły, z daleka jest prostsza wersja (260–522 trójkątów z bliska, ok. 50–80 z największej odległości). Kolejne modele wystarczy dołożyć do folderu rodzaju. Import ustawia `TreeModelImport.cs` (teraz także dla kamieni).
+- **Pożyczone kształty (propozycja Claude):** kamyki i kamienie w wodzie używają na razie kamieni z łąki, a skałki wapienne kształtów granitu i piaskowca. Każdy rodzaj przejdzie na własne modele, gdy się pojawią.
+- **Rozpoznanie modelu:** jasnoszara skałka (`GreyRockOutcropLowPoly`) ma warstwy, więc trafiła do piaskowca; nazwa jest zgadnięta z kształtu.
+- **Kamienie na stokach:** modele mają szerszą podstawę niż stara bryła, więc grunt jest sprawdzany na całym jej obwodzie (`FootHeight`). Na najbardziej stromych ścianach kamienie są przez to mocniej schowane w zboczu.
+- **Bez zmian:** symulacja, liczba, miejsca i rozmiary kamieni.
+- **Wydajność:** bez wyraźnej różnicy. Mediana klatki przed i po, małe okno gry, mapy 777, 475646 i 234225, po 5 ujęć: różnice od −1,9 do +2,6 ms, w obie strony (najwięcej w górę: 234225 z góry, 11,9 i 14,5 ms). Pomiar sprzed poprawki stoków, która nie zmienia liczby rysowanych brył.
+- **Sprawdzone w Unity:** te trzy mapy i 483738 (wodospad, bród), rano i w południe, konsola bez błędów z gry.
+- **Nie sprawdzone:** noc, głazy w przełomie rzeki, testy symulacji (jej kod bez zmian), gotowa gra poza edytorem.
+- **Co można zmienić:** proporcje, próg mchu i kolory na początku `VegetationView.RockModels.cs`.

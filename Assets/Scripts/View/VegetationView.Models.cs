@@ -166,21 +166,18 @@ namespace Osada.View
             }
         }
 
-        static Mesh[] ConvertModel(GameObject model, Texture2D texture, float widthToHeight, bool conifer, bool marks,
-                                   float leafSaturation, float leafHue, bool strands)
+        // Punkty, UV i trójkąty całego modelu; false, gdy siatki nie da się odczytać albo jest pusta.
+        static bool ReadModel(GameObject model, List<Vector3> points, List<Vector2> uvs, List<int> triangles)
         {
             // Wszystkie siatki modelu razem z obrotem jego korzenia (Meshy zapisuje obrót -90° i skalę 100
             // na samym korzeniu); położenie i skala nie mają znaczenia, bo bryłę i tak sprowadzamy do wysokości 1.
-            var points = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var triangles = new List<int>();
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = filter.sharedMesh;
                 if (mesh == null || !mesh.isReadable)
                 {
-                    Debug.LogWarning($"Model drzewa {model.name}: siatka nieczytelna (Read/Write w imporcie), pomijam.");
-                    return null;
+                    Debug.LogWarning($"Model {model.name}: siatka nieczytelna (Read/Write w imporcie), pomijam.");
+                    return false;
                 }
                 var toRoot = filter.transform.localToWorldMatrix;
                 bool flip = toRoot.determinant < 0;
@@ -200,6 +197,17 @@ namespace Osada.View
                     triangles.Add(start + meshTriangles[i + (flip ? 1 : 2)]);
                 }
             }
+            return triangles.Count > 0;
+        }
+
+        static Mesh[] ConvertModel(GameObject model, Texture2D texture, float widthToHeight, bool conifer, bool marks,
+                                   float leafSaturation, float leafHue, bool strands)
+        {
+            var points = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            if (!ReadModel(model, points, uvs, triangles))
+                return null;
             int count = triangles.Count / 3;
             if (count == 0)
                 return null;
