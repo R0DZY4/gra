@@ -1729,3 +1729,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - `docs/meshy-prompty-drzewa.md`: postęp świerk 10/10, dąb 9/10 (brakuje 9), samotny dąb 8/10 (brakuje 8 i 9), wierzba 1/10. Numer `samotne_06` dobrany po kolejności generowania, bo paczka miała ogólną nazwę „meadow oak".
 - Paczki zip przeniesione z folderu `drzewa` do `Meshy_archiwa/drzewa_2026-12-28` (poza gitem).
 - **Sprawdzone w Unity:** wszystkie modele przerobione kodem gry i obejrzane z bliska i z daleka (pień brązowy, korona zielona, stoją pionowo). Bez zrzutu z samego lasu i bez pomiaru fps, bo gra była włączona i jej nie zatrzymywano.
+
+## 2026-12-28 — Jesion bez zielonych łat na pniu
+
+- **Co było źle (zgłosił gracz):** pień modelu `jesion_2_pochylony` był w połowie zielony. Kora na teksturze jest szara z lekkim żółtawym odcieniem i gra brała część ścian za liście.
+- **Naprawa:** jesion ma własny próg barwy liści (`leafHue: 0.25`). Kora ma barwę 0,10–0,20, liście od 0,35, więc podział jest pewny. Kępka trawy pod pniem dalej jest usuwana, osobnym warunkiem.
+- Przy okazji korona tego jesionu z daleka ma właściwy kształt (wcześniej sięgała prawie do ziemi, bo gra liczyła do niej łaty na pniu).
+- **Sprawdzone w Unity:** oba jesiony z czterech stron i z daleka, pozostałe drzewa liściaste z bliska (pnie bez zielonych łat), konsola bez błędów.

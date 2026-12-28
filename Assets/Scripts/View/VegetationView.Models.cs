@@ -34,9 +34,10 @@ namespace Osada.View
         //   fallback: bryły z kodu, gdy w folderze nie ma żadnego modelu,
         //   conifer: z daleka ostrosłupy zamiast brył, marks: ciemne plamy kory w osobnej części (brzoza),
         //   leafSaturation: od jakiego nasycenia zielonkawy kolor to liście (wierzba: srebrzyste, prawie szare liście;
-        //                   niżej się nie da, bo kora brzozy i jesionu ma ten sam szarozielony odcień).
+        //                   niżej się nie da, bo kora brzozy i jesionu ma ten sam szarozielony odcień),
+        //   leafHue: od jakiej barwy (0-1, HSV) kolor to liście (jesion: kora ma żółtawy odcień 0,10-0,20, liście od 0,35).
         Mesh[][] ModelTrees(string folder, float widthToHeight, System.Func<int, int, Mesh> fallback,
-                            bool conifer = false, bool marks = false, float leafSaturation = 0.12f)
+                            bool conifer = false, bool marks = false, float leafSaturation = 0.12f, float leafHue = 0.11f)
         {
             var variants = new List<Mesh[]>();
             var models = Resources.LoadAll<GameObject>("Trees/" + folder)
@@ -45,7 +46,7 @@ namespace Osada.View
             foreach (var model in models)
             {
                 var texture = Resources.Load<Texture2D>("Trees/" + folder + "/" + model.name);
-                var lods = ConvertModel(model, texture, widthToHeight, conifer, marks, leafSaturation);
+                var lods = ConvertModel(model, texture, widthToHeight, conifer, marks, leafSaturation, leafHue);
                 if (lods == null)
                     continue;
                 foreach (var mesh in lods)
@@ -56,7 +57,7 @@ namespace Osada.View
         }
 
         static Mesh[] ConvertModel(GameObject model, Texture2D texture, float widthToHeight, bool conifer, bool marks,
-                                   float leafSaturation)
+                                   float leafSaturation, float leafHue)
         {
             // Wszystkie siatki modelu razem z obrotem jego korzenia (Meshy zapisuje obrót -90° i skalę 100
             // na samym korzeniu); położenie i skala nie mają znaczenia, bo bryłę i tak sprowadzamy do wysokości 1.
@@ -115,13 +116,16 @@ namespace Osada.View
             // Część i jasność każdego trójkąta z koloru tekstury w jego środku.
             var part = new ModelPart[count];
             var light = new float[count];
+            var grass = new bool[count];
             for (int f = 0; f < count; f++)
             {
                 var uv = (uvs[triangles[f * 3]] + uvs[triangles[f * 3 + 1]] + uvs[triangles[f * 3 + 2]]) / 3f;
                 var color = texture != null && texture.isReadable ? texture.GetPixelBilinear(uv.x, uv.y) : Color.green;
                 Color.RGBToHSV(color, out float hue, out float saturation, out float value);
                 // Liście: od żółtej przez zieloną do sinozielonej, wyraźnie nasycone. Pień: brąz, szarość, biel.
-                bool leaf = saturation > leafSaturation && hue > 0.11f && hue < 0.5f;
+                bool leaf = saturation > leafSaturation && hue > leafHue && hue < 0.5f;
+                // Trawa pod pniem (tylko tuż przy gruncie, niżej w pętli): zielonkawa także wtedy, gdy próg liści jest wyższy.
+                grass[f] = leaf || saturation > 0.2f && hue > 0.11f && hue < 0.5f;
                 part[f] = leaf ? ModelPart.Crown : marks && value < 0.35f ? ModelPart.Mark : ModelPart.Trunk;
                 light[f] = 0.3f * color.r + 0.59f * color.g + 0.11f * color.b;
             }
@@ -144,7 +148,7 @@ namespace Osada.View
                 int k = (int)part[f];
                 float y = (a.y + b.y + c.y) / 3f;
                 // Kępka trawy pod drzewem: grunt w grze ma własną trawę.
-                if (part[f] == ModelPart.Crown && Mathf.Max(a.y, Mathf.Max(b.y, c.y)) < GroundPatch)
+                if (grass[f] && Mathf.Max(a.y, Mathf.Max(b.y, c.y)) < GroundPatch)
                     continue;
                 float tone = Mathf.Clamp((light[f] / Mathf.Max(mean[k], 0.01f) - 1f) * ModelToneContrast, -ModelToneLimit, ModelToneLimit);
                 if (part[f] == ModelPart.Crown)
