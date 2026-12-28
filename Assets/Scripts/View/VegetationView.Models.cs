@@ -257,6 +257,9 @@ namespace Osada.View
                 BarkByHue(hues, part, pieces);
             if (strands)
                 WholeStrands(pieces, part, light);
+            var loose = LooseModels.Contains(model.name) ? ListPieces(points, triangles, part, pieces) : null;
+            if (loose != null)
+                AttachLoose(points, triangles, loose);
             var mean = new float[2];
             var weight = new int[2];
             for (int f = 0; f < count; f++)
@@ -310,6 +313,9 @@ namespace Osada.View
                 AddStem(near, stem);
                 AddBirchMarks(near, stem, model.name, (crownLow.y + crownHigh.y) * 0.5f, widthToHeight);
             }
+
+            if (BareModels.Contains(model.name))
+                GrowBranches(near, points, triangles, loose);
 
             var lods = new Mesh[3];
             lods[0] = near.Build(model.name + "_0");

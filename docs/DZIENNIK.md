@@ -1907,3 +1907,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** te trzy mapy i 483738 (wodospad, bród), rano i w południe, konsola bez błędów z gry.
 - **Nie sprawdzone:** noc, głazy w przełomie rzeki, testy symulacji (jej kod bez zmian), gotowa gra poza edytorem.
 - **Co można zmienić:** proporcje, próg mchu i kolory na początku `VegetationView.RockModels.cs`.
+
+## 2026-12-28 — Wierzba z liśćmi w powietrzu poprawiona
+
+- **Decyzja gracza:** liście wierzby ze zdjęcia nie mogą wisieć w powietrzu. To model `wierzba_08_wysoka`: gałęzie kończyły się przed liśćmi, a dolne kępki nie dotykały reszty.
+- **Co się zmieniło (`VegetationView.LooseLeaves.cs`):** przy wczytaniu modelu luźne kawałki są dosuwane do drzewa, a do kępek bez oparcia dorastają cienkie gałęzie (698 → 810 trójkątów). Samo dosuwanie działa też dla wierzb 04, 07 i 09, które miały mniejsze przerwy. Pliki modeli bez zmian.
+- **Sprawdzone w Unity:** model 08 z czterech stron i w grze (mapa 475646, południe), pozostałe trzy tylko jako modele, z jednej lub dwóch stron. Konsola bez błędów.
+- **Nie sprawdzone:** płynność (zmiana dotyczy ok. 100 trójkątów jednego modelu) i kołysanie nowych gałęzi przy silnym wietrze.
+- **Zostało:** na wierzbie 07 część końcówek trzyma się na bardzo cienkich niteczkach, a na 09 końcówki mają brązowe plamki. Tak jest w modelach z Meshy.
