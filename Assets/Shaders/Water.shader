@@ -2,7 +2,8 @@
 // jasny, nasycony, lekko stylizowany wygląd z pianą, błyskami słońca i odbiciem nieba).
 //
 // Jak to działa:
-//   - Siatka wody ma w UV0 kierunek i prędkość nurtu (m/s, osie X i Z świata),
+//   - Siatka wody ma w UV0 kierunek i prędkość nurtu (m/s, osie X i Z świata), w UV1 bród i siłę nurtu
+//     do wyglądu (piana, smugi, zmarszczki; osobna, żeby zmiana prędkości nie zmieniała piany),
 //     a w kolorze wierzchołka: r = jasność (za granicą mapy ciemniej), g = ile piany przy brzegu,
 //     a = krycie (0 na brzegu siatki).
 //   - Fale to tekstura normalnych przesuwana z nurtem w dwóch fazach, które się przenikają (flow map),
@@ -103,7 +104,7 @@ Shader "Osada/Water"
                 float4 positionOS : POSITION;
                 float2 flow : TEXCOORD0;   // nurt w m/s (X, Z świata)
                 half4 color : COLOR;       // r: jasność, g: piana przy brzegu, b: woda stojąca, a: krycie przy brzegu siatki
-                float2 extra : TEXCOORD1;  // x: bród (0..1)
+                float2 extra : TEXCOORD1;  // x: bród (0..1), y: siła nurtu do wyglądu (m/s)
             };
 
             struct Varyings
@@ -114,7 +115,7 @@ Shader "Osada/Water"
                 float4 screenPos : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
                 half4 color : TEXCOORD4;
-                half ford : TEXCOORD5;
+                half2 extra : TEXCOORD5;
             };
 
             Varyings Vert(Attributes input)
@@ -127,7 +128,7 @@ Shader "Osada/Water"
                 o.screenPos = ComputeScreenPos(p.positionCS);
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
                 o.color = input.color;
-                o.ford = input.extra.x;
+                o.extra = input.extra;
                 return o;
             }
 
@@ -223,23 +224,25 @@ Shader "Osada/Water"
                 // Wolne fale od wiatru, także na stojącej wodzie.
                 float2 wind = float2(0.8, 0.6) * _WindSpeed * _Time.y;
                 half3 ww = SampleWave((xz + wind) / (_WaveScale * 2.7) + float2(0.5, 0.2));
-                half speed = length(flow);
+                half speed = input.extra.y;   // siła nurtu do wyglądu; ruch obrazu bierze prędkość z flow
                 half2 nxy = (nFlow * (1 + speed * 0.5) + ww.xy * 0.6) * _WaveStrength;
                 // Woda stojąca (mokradła, kolor B): prawie gładka, tylko lekkie zmarszczki od wiatru.
                 half still = input.color.b;
                 nxy *= lerp(1, 0.35, still);
                 // Bród (decyzja gracza: jak prawdziwy): płytka woda na kamieniach jest mocno pomarszczona.
-                half ford = input.ford;
+                half ford = input.extra.x;
                 nxy *= 1 + 0.2 * ford;
 
                 // Smugi nurtu płyną dłuższym cyklem niż fale, żeby pasma zdążyły wyraźnie przesunąć się z prądem.
                 // Bez nurtu (przy brzegu, na jeziorze i bagnie) zanikają.
-                float streakT = _Time.y / (_FlowCycle * 3);
+                // Dłużej nie mogą: środek rzeki wyprzedza brzeg i pasma robią się skośne.
+                float streakCycle = _FlowCycle * 1.7;
+                float streakT = _Time.y / streakCycle;
                 float streakA = frac(streakT), streakB = frac(streakT + 0.5);
                 half sA = 1 - abs(1 - 2 * streakA);
-                float2 flowDir = flow / max(speed, 0.001);
-                half streakRaw = SampleStreak(xz - flow * _FlowCycle * 3 * streakA, flowDir) * sA
-                               + SampleStreak(xz - flow * _FlowCycle * 3 * streakB + float2(7.3, 13.1), flowDir) * (1 - sA);
+                float2 flowDir = flow / max(length(flow), 0.001);
+                half streakRaw = SampleStreak(xz - flow * streakCycle * streakA, flowDir) * sA
+                               + SampleStreak(xz - flow * streakCycle * streakB + float2(7.3, 13.1), flowDir) * (1 - sA);
                 // Średnia dwóch faz ma mniejszy kontrast niż jedna faza; wyrównujemy go, żeby smugi nie pulsowały.
                 streakRaw = 0.55 + (streakRaw - 0.55) / sqrt(sA * sA + (1 - sA) * (1 - sA));
                 half streak = smoothstep(0.42, 0.7, streakRaw);

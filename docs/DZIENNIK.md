@@ -1992,3 +1992,14 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Trawa [liczby: propozycja Claude]:** ściółka leśna prawie jej już nie blokuje (waga 0,12 zamiast 1), gęstość w gęstym lesie 0,85 łąkowej (było 0,3), w rzadkim 0,95 (było 0,65). Jest niższa niż na łące. Gołe plamy zostają tu i tam, tak jak na łąkach.
 - **Kłody z paczki:** ciemniejszy brąz podstawowy i węższa paleta, od średniego po bardzo ciemny brąz. Ten sam kolor mają uschnięte drzewa z paczki.
 - **Sprawdzone w Unity:** mapa 234225 w południe, konsola bez błędów. Czas klatki w trzech ujęciach w lesie: przed 24,6 / 18,8 / 30,8 ms, po (mediany z trzech rund) 25,1 / 19,7 / 29,8 ms. Jeden wcześniejszy pomiar pokazał 46 ms w pierwszym ujęciu, ale się nie powtórzył. **Nie sprawdzone:** inne mapy i noc.
+
+## 2026-12-29 — Rzeka płynie szybciej i zależnie od spadku
+
+- **Decyzja gracza:** nurt 1,75 raza szybszy i zależny od spadku rzeki, piana taka jak dotąd.
+- **Jak to działa:** `RiverLine` liczy spadek lustra uśredniony na 40 m w górę i w dół rzeki, a `WaterView` mnoży przez jego pierwiastek (typowy spadek 3,3 m na km to 1, granice 0,7–1,6) **[liczby: propozycja Claude]**.
+- **Piana, smugi i zmarszczki** mają siłę z dawnej prędkości, zapisaną osobno w siatce wody (`UV1.y`). Kto zmienia prędkość (`RiverSpeed`), nie zmienia już piany; do niej służy `LookSpeed`.
+- **Smugi:** krótszy cykl w `Water.shader`, bo przy szybszym nurcie robiły się skośne.
+- **Ważne:** lustro rzek opada równo, więc w obrębie jednej rzeki spadek prawie się nie zmienia (40 map: zwykle 3–4 m na km). Różnicę widać między rzekami i przy wodospadzie, gdzie woda na progu płynie ok. 2 razy szybciej.
+- **Zmierzone na mapie 234225:** typowo 0,97 m/s zamiast 0,52, najwięcej 3,4 zamiast 1,9 (przełom).
+- **Sprawdzone:** 57 przypadków testów EditMode poza Unity (w tym 3 nowe, `RiverLineTests`), zrzuty rzeki, przełomu i wodospadu (mapa 483738), konsola bez błędów.
+- **Nie sprawdzone:** sam ruch wody na żywo (tylko zrzuty), noc, płynność.

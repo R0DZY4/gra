@@ -15,10 +15,12 @@ namespace Osada.Simulation.Map
     public sealed class RiverLine
     {
         const int ChunkSize = 12;
+        const float SlopeReach = 40f; // m w górę i w dół rzeki, na których uśredniamy spadek
 
         public readonly List<Vec2> Points;
         public readonly float[] HalfWidths;  // m
         public readonly float[] Levels;      // m, lustro wody
+        public readonly float[] Slopes;      // m na m, uśredniony spadek lustra z biegiem rzeki (nigdy ujemny)
         public readonly float MaxHalfWidth;
         readonly List<(float minX, float minZ, float maxX, float maxZ, int from, int to)> chunks =
             new List<(float, float, float, float, int, int)>();
@@ -28,6 +30,7 @@ namespace Osada.Simulation.Map
             Points = points;
             HalfWidths = halfWidths;
             Levels = levels;
+            Slopes = AverageSlopes(points, levels);
             foreach (float w in halfWidths)
                 MaxHalfWidth = MathF.Max(MaxHalfWidth, w);
             for (int start = 0; start < points.Count - 1; start += ChunkSize)
@@ -45,10 +48,36 @@ namespace Osada.Simulation.Map
             }
         }
 
-        // Odległość od rzeki (m), najbliższy punkt, kierunek biegu (wektor jednostkowy), szerokość i lustro w tym miejscu.
+        // Spadek w każdym punkcie: różnica lustra SlopeReach metrów wyżej i niżej, podzielona przez drogę wzdłuż rzeki.
+        static float[] AverageSlopes(List<Vec2> points, float[] levels)
+        {
+            int n = points.Count;
+            var along = new float[n];
+            for (int i = 1; i < n; i++)
+            {
+                float dx = points[i].X - points[i - 1].X, dy = points[i].Y - points[i - 1].Y;
+                along[i] = along[i - 1] + MathF.Sqrt(dx * dx + dy * dy);
+            }
+            var slopes = new float[n];
+            int from = 0, to = 0;
+            for (int i = 0; i < n; i++)
+            {
+                while (along[i] - along[from] > SlopeReach) from++;
+                while (to < n - 1 && along[to] - along[i] < SlopeReach) to++;
+                float length = along[to] - along[from];
+                slopes[i] = length > 0 ? MathF.Max(0, (levels[from] - levels[to]) / length) : 0;
+            }
+            return slopes;
+        }
+
+        public float Sample(float x, float z, float maxDistance, out Vec2 nearest, out Vec2 direction,
+                            out float halfWidth, out float level) =>
+            Sample(x, z, maxDistance, out nearest, out direction, out halfWidth, out level, out _);
+
+        // Odległość od rzeki (m), najbliższy punkt, kierunek biegu (wektor jednostkowy), szerokość, lustro i spadek w tym miejscu.
         // Dalej niż maxDistance: float.MaxValue.
         public float Sample(float x, float z, float maxDistance, out Vec2 nearest, out Vec2 direction,
-                            out float halfWidth, out float level)
+                            out float halfWidth, out float level, out float slope)
         {
             float best = maxDistance * maxDistance;
             int bestSeg = -1;
@@ -80,11 +109,12 @@ namespace Osada.Simulation.Map
             }
             if (bestSeg < 0)
             {
-                halfWidth = level = 0;
+                halfWidth = level = slope = 0;
                 return float.MaxValue;
             }
             halfWidth = HalfWidths[bestSeg] + (HalfWidths[bestSeg + 1] - HalfWidths[bestSeg]) * bestT;
             level = Levels[bestSeg] + (Levels[bestSeg + 1] - Levels[bestSeg]) * bestT;
+            slope = Slopes[bestSeg] + (Slopes[bestSeg + 1] - Slopes[bestSeg]) * bestT;
             return MathF.Sqrt(best);
         }
     }
