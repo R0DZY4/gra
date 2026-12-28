@@ -60,7 +60,8 @@ namespace Osada.View
                 Bedrock.Granite => new[] { "SkalkaGranit" },
                 Bedrock.Limestone => new[] { "SkalkaWapien" },
                 Bedrock.GraniteLimestone => new[] { "SkalkaGranit", "SkalkaWapien" },
-                _ => new[] { "SkalkaPiaskowiec" }
+                // Piaskowiec ma na razie jeden własny model, więc pożycza okrągłe bryły wapienia (kolor i tak daje gra).
+                _ => new[] { "SkalkaPiaskowiec", "SkalkaWapien" }
             };
             return Join(folders) ?? Join("SkalkaGranit", "SkalkaWapien", "SkalkaPiaskowiec") ?? new[] { outcropLods };
 
@@ -69,6 +70,52 @@ namespace Osada.View
                 var all = names.SelectMany(f => RockModels(f, OutcropFlatness) ?? new Mesh[0][]).ToArray();
                 return all.Length > 0 ? all : null;
             }
+        }
+
+        // [decyzja gracza 2026-12-29] Obok siebie nie leżą takie same kamienie. [propozycja Claude: odległości]
+        const float StoneApart = 14f, PebbleApart = 4f;
+
+        // Jakie modele kamieni leżą w okolicy (kwadraty po AroundCell metrów).
+        const float AroundCell = 16f;
+        readonly Dictionary<long, List<(float x, float z, string name)>> rocksAround = new Dictionary<long, List<(float, float, string)>>();
+        readonly Dictionary<long, List<(float x, float z, string name)>> pebblesAround = new Dictionary<long, List<(float, float, string)>>();
+
+        static long AroundKey(int x, int z) => ((long)x << 32) ^ (uint)z;
+
+        // Kamień z wersją inną niż wszystkie w promieniu apart. Zaczyna od losu z położenia i bierze pierwszą wolną wersję;
+        // gdy wszystkie są już w pobliżu, tę, której najbliższa kopia jest najdalej.
+        static void AddApart(Species species, Dictionary<long, List<(float x, float z, string name)>> around, Vector3 at, Matrix4x4 m,
+                             float height, float apart)
+        {
+            int count = species.Names.Length, first = VariantAt(at.x, at.z) % count, chosen = first;
+            float farthest = -1f;
+            int cx = Mathf.FloorToInt(at.x / AroundCell), cz = Mathf.FloorToInt(at.z / AroundCell), reach = Mathf.CeilToInt(apart / AroundCell);
+            for (int k = 0; k < count; k++)
+            {
+                int v = (first + k) % count;
+                float nearest = apart * apart;
+                for (int z = cz - reach; z <= cz + reach; z++)
+                for (int x = cx - reach; x <= cx + reach; x++)
+                {
+                    if (!around.TryGetValue(AroundKey(x, z), out var list))
+                        continue;
+                    foreach (var other in list)
+                        if (other.name == species.Names[v])
+                            nearest = Mathf.Min(nearest, (other.x - at.x) * (other.x - at.x) + (other.z - at.z) * (other.z - at.z));
+                }
+                if (nearest > farthest)
+                {
+                    farthest = nearest;
+                    chosen = v;
+                }
+                if (nearest >= apart * apart)
+                    break;
+            }
+            species.Variants[chosen].Add(at, m, height * 1.3f);
+            long key = AroundKey(cx, cz);
+            if (!around.TryGetValue(key, out var here))
+                around.Add(key, here = new List<(float, float, string)>());
+            here.Add((at.x, at.z, species.Names[chosen]));
         }
 
         // Warstwy jednego rodzaju kamieni. first: od którego poziomu szczegółów zacząć (drobne kamyki: od prostszego).

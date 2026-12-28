@@ -54,7 +54,7 @@ namespace Osada.View
                         p.y = FootHeight(map.HeightAt, p.x, p.z, size * 0.5f);
                         var scale = new Vector3(size * R(0.8f, 1.1f), size * R(0.6f, 1.1f), size * R(0.7f, 1f));
                         p.y -= scale.y * 0.3f;
-                        blocks.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(15f), scale), size);
+                        AddApart(blocks, rocksAround, p, Matrix4x4.TRS(p, Spin(15f), scale), size, StoneApart);
                     }
                 }
                 // Kamienie na krawędzi progu, o które rozbija się woda.
@@ -65,7 +65,7 @@ namespace Osada.View
                     var p = At(R(-3f, -0.5f), R(-0.8f, 0.8f) * f.HalfWidth);
                     var scale = new Vector3(size, size * R(0.5f, 0.8f), size * R(0.8f, 1.1f));
                     p.y = Floor(p.x, p.z, size * 0.4f) - scale.y * 0.2f;
-                    wet.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(10f), scale), size);
+                    AddApart(wet, rocksAround, p, Matrix4x4.TRS(p, Spin(10f), scale), size, StoneApart);
                 }
                 // Głazy w kotle i niżej w nurcie, częściej przy brzegach.
                 int inPool = 8 + random.Next(7);
@@ -78,7 +78,7 @@ namespace Osada.View
                     var scale = new Vector3(size, size * R(0.5f, 0.8f), size * R(0.75f, 1.1f));
                     // Wystaje z wody o ok. 1/3 wysokości; na brzegu leży na ziemi.
                     p.y = ground - scale.y * 0.15f;
-                    (random.NextDouble() < 0.35 && Dry(p) ? mossy : wet).Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(12f), scale), size);
+                    AddApart(random.NextDouble() < 0.35 && Dry(p) ? mossy : wet, rocksAround, p, Matrix4x4.TRS(p, Spin(12f), scale), size, StoneApart);
                 }
                 // Drobne kamienie i paprocie na brzegach kotła.
                 int small = 40 + random.Next(30);
@@ -91,7 +91,7 @@ namespace Osada.View
                     p.y = Floor(p.x, p.z, size * 0.4f);
                     var scale = new Vector3(size, size * R(0.45f, 0.8f), size * R(0.7f, 1.1f));
                     p.y -= scale.y * 0.2f;
-                    pebbles.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(10f), scale), size);
+                    AddApart(pebbles, pebblesAround, p, Matrix4x4.TRS(p, Spin(10f), scale), size, PebbleApart);
                 }
                 int fernCount = 10 + random.Next(12);
                 for (int k = 0; k < fernCount; k++)
@@ -101,7 +101,7 @@ namespace Osada.View
                         continue;
                     p.y = map.HeightAt(p.x, p.z) - 0.05f;
                     float size = R(0.8f, 1.3f);
-                    ferns.Add(p, Matrix4x4.TRS(p, Quaternion.Euler(0, R(0f, 360f), 0), new Vector3(1.9f, 1.3f, 1.9f) * size), 1.9f);
+                    AddOnSlope(ferns, map, p, R(0f, 360f), new Vector3(1.9f, 1.3f, 1.9f) * size, 1.9f);
                 }
             }
 
@@ -124,7 +124,7 @@ namespace Osada.View
                     float ps = R(0.2f, 0.5f);   // na płyciźnie: wierzch kamyka tuż nad wodą albo tuż pod nią
                     var pp = new Vector3(x + R(-0.6f, 0.6f), 0, z + R(-0.6f, 0.6f));
                     pp.y = Floor(pp.x, pp.z, ps * 0.4f) - ps * 0.1f;
-                    pebbles.Add(VariantAt(pp.x, pp.z), pp, Matrix4x4.TRS(pp, Spin(10f), new Vector3(ps, ps * R(0.45f, 0.7f), ps * R(0.75f, 1.1f))), ps);
+                    AddApart(pebbles, pebblesAround, pp, Matrix4x4.TRS(pp, Spin(10f), new Vector3(ps, ps * R(0.45f, 0.7f), ps * R(0.75f, 1.1f))), ps, PebbleApart);
                 }
                 if (depth <= 0 || depth > 1.1f || chance > 0.6f * ford)
                     continue;
@@ -137,7 +137,7 @@ namespace Osada.View
                 if (bed + scale.y * 0.8f < surface)
                     continue;
                 var p = new Vector3(x, bed - scale.y * 0.15f, z);
-                wet.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(8f), scale), size);
+                AddApart(wet, rocksAround, p, Matrix4x4.TRS(p, Spin(8f), scale), size, StoneApart);
             }
 
             // [decyzja gracza] Przełom: w korycie leżą głazy (1–2,6 m), wierzchem 0,2–0,6 m nad wodą; woda opływa je
@@ -161,13 +161,13 @@ namespace Osada.View
                     if (bed + scale.y * 0.8f < top - 0.4f)
                         continue;
                     var p = new Vector3(x, bed - scale.y * 0.15f, z);
-                    wet.Add(VariantAt(p.x, p.z), p, Matrix4x4.TRS(p, Spin(10f), scale), size);
+                    AddApart(wet, rocksAround, p, Matrix4x4.TRS(p, Spin(10f), scale), size, StoneApart);
                 }
                 else if (depth <= 0 && map.Ground[i] == GroundKind.Scree && chance < 0.35f)
                 {
                     var p = new Vector3(x, map.HeightAt(x, z) - 0.05f, z);
                     float size = R(0.8f, 1.3f);
-                    ferns.Add(p, Matrix4x4.TRS(p, Quaternion.Euler(0, R(0f, 360f), 0), new Vector3(1.9f, 1.3f, 1.9f) * size), 1.9f);
+                    AddOnSlope(ferns, map, p, R(0f, 360f), new Vector3(1.9f, 1.3f, 1.9f) * size, 1.9f);
                 }
             }
 

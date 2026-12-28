@@ -1968,3 +1968,12 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Uwaga na przyszłość:** drzewa w tym pasie są nadal zapisane w symulacji, tylko ich nie widać. Zanim drzewa dostaną mechanikę (wyrąb), trzeba je usunąć także w generatorze mapy.
 - **Sprawdzone w Unity:** mapy 252717 i 475646 w południe, z bliska i z daleka, konsola bez błędów.
 - **Nie sprawdzone:** noc, góry za granicą mapy, płynność (rysowanych roślin jest mniej).
+
+## 2026-12-29 — Rośliny dopasowane do zbocza, różne kamienie obok siebie
+
+- **Decyzja gracza:** paprocie na stromych zboczach mają naturalnie układać się na terenie, a obok siebie nie mają leżeć takie same kamienie (albo bardzo rzadko).
+- **Rośliny:** paprocie, turzyce i pojedyncze rośliny pochylają się razem ze stokiem (`AddOnSlope`), na stromym są trochę niższe, a powyżej ok. 51° nie rosną **[propozycja Claude]**. Paprocie zniknęły też z ośnieżonych gór, gdzie mają być same kamienie.
+- **Kamienie:** przy stawianiu kamienia gra sprawdza, jakie modele leżą w promieniu 14 m (przy dużych dalej, przy kamykach 4 m), i bierze inny (`AddApart`). Dotyczy łąk, lasów, gór, brodów, wodospadów i kamyków. Miejsca i rozmiary bez zmian.
+- **Policzone na mapie 475646 (9349 kamieni, bez kamyków, wody i śniegu):** ten sam kształt bliżej niż 6 m miało 752 kamieni, teraz 0; bliżej niż 12 m 1511, teraz 6. Liczone tym samym przepisem poza grą.
+- **Skałki z piaskowca** miały jeden kształt, więc dostały też bryły wapienne w kolorze piaskowca **[propozycja Claude]**.
+- **Sprawdzone w Unity:** mapa 475646 w południe, konsola bez błędów. **Nie sprawdzone:** noc, mapa z piaskowcem, brody i wodospad.

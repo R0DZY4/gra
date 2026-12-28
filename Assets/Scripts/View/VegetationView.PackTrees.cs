@@ -226,17 +226,36 @@ namespace Osada.View
                 }
                 else
                     continue;
-                if (chance > probability || Slope(map, cx, cz) > 0.7f || MapView.BareSnowyMountain(map, x, z))
+                if (chance > probability || Slope(map, cx, cz) > 0.7f)
                     continue;
                 string name = names[Mathf.Min((int)(pick * names.Length), names.Length - 1)];
                 if (!kinds.TryGetValue(name, out var layer))
                     continue;
                 float h = PlantHeights[name] * size;
-                var position = new Vector3(x, FootHeight(map.HeightAt, x, z, h * 0.4f) - 0.02f, z);
-                layer.Add(position, Matrix4x4.TRS(position, Quaternion.Euler(0, angle, 0), Vector3.one * h), h * 1.5f);
+                AddOnSlope(layer, map, new Vector3(x, map.HeightAt(x, z) - 0.03f, z), angle, Vector3.one * h, h * 1.5f);
             }
             foreach (var layer in kinds.Values)
                 Finish(layer);
+        }
+
+        // [decyzja gracza 2026-12-29] Paprocie i inne niskie rośliny układają się na zboczu razem z terenem: rozeta leży wzdłuż
+        // stoku, a nie stoi pionowo z jedną stroną w powietrzu. [propozycja Claude] Pochylenie w 85%, bo liście i tak ciągną
+        // trochę do góry; na stromym roślina jest niższa, a na prawie pionowej ścianie nie rośnie wcale.
+        const float SlopeFollow = 0.85f, TooSteep = 1.25f;
+
+        static void AddOnSlope(Layer layer, MapData map, Vector3 at, float yaw, Vector3 scale, float height)
+        {
+            // Nachylenie na szerokości rośliny, nie w jednym punkcie: teren ma płaskie, trójkątne ściany.
+            float r = Mathf.Max(Mathf.Max(scale.x, scale.z) * 0.45f, 0.3f);
+            float gx = (map.HeightAt(at.x + r, at.z) - map.HeightAt(at.x - r, at.z)) / (2f * r);
+            float gz = (map.HeightAt(at.x, at.z + r) - map.HeightAt(at.x, at.z - r)) / (2f * r);
+            float steep = Mathf.Sqrt(gx * gx + gz * gz);
+            if (steep > TooSteep || MapView.BareSnowyMountain(map, at.x, at.z))
+                return;
+            var normal = new Vector3(-gx, 1f, -gz).normalized;
+            var tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, normal), SlopeFollow);
+            scale.y *= Mathf.Lerp(1f, 0.7f, steep);
+            layer.Add(at, Matrix4x4.TRS(at, tilt * Quaternion.Euler(0, yaw, 0), scale), height);
         }
 
         // Jedna roślina: wysokość 1, każdy materiał modelu to osobna część z własnym kolorem.

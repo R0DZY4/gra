@@ -220,14 +220,14 @@ namespace Osada.View
                 if (chance < sedge)
                 {
                     var at = new Vector3(x, ground - 0.05f, z);
-                    sedges.Add(at, Matrix4x4.TRS(at, rotation, new Vector3(1.4f, 1.1f, 1.4f) * size), 1.4f);
+                    AddOnSlope(sedges, map, at, rotation.eulerAngles.y, new Vector3(1.4f, 1.1f, 1.4f) * size, 1.4f);
                     continue;
                 }
                 // Paprocie: pod olchami w olsach.
                 if (map.Wetland[i] == WetlandKind.AlderCarr && chance < 0.3f)
                 {
                     var at = new Vector3(x, ground - 0.05f, z);
-                    ferns.Add(at, Matrix4x4.TRS(at, rotation, new Vector3(1.9f, 1.3f, 1.9f) * size), 1.9f);
+                    AddOnSlope(ferns, map, at, rotation.eulerAngles.y, new Vector3(1.9f, 1.3f, 1.9f) * size, 1.9f);
                 }
             }
             AddRiverReeds(map, reeds);

@@ -664,7 +664,7 @@ namespace Osada.View
                     if (snow > 0f && Hash01(rock.X, rock.Z, 72) < snow * 0.9f)
                         layer = snowRocks;
                 }
-                layer.Add(VariantAt(rock.X, rock.Z), position, m, Mathf.Max(scale.x, scale.y));
+                AddApart(layer, rocksAround, position, m, Mathf.Max(scale.x, scale.y), Mathf.Max(StoneApart, s * 6f));
             }
             Finish(stones);
             Finish(boulders);
@@ -706,19 +706,22 @@ namespace Osada.View
         sealed class Species
         {
             public readonly Layer[] Variants;
+            public readonly string[] Names;   // nazwa modelu każdej wersji (AddApart)
             readonly int[] rarity;   // co które drzewo z tą wersją ją zatrzymuje; 1 = każde
 
             public Species(Mesh[][] lods, Material[] materials, float[] lodDistance)
             {
                 Variants = new Layer[lods.Length];
                 rarity = new int[lods.Length];
+                Names = new string[lods.Length];
                 for (int v = 0; v < lods.Length; v++)
                 {
                     Variants[v] = new Layer(lods[v], materials, lodDistance);
                     // Bryły z modelu nazywają się jak plik, z poziomem szczegółów na końcu („lisciaste_07_stary_0”).
                     string name = lods[v][0].name;
                     int end = name.LastIndexOf('_');
-                    rarity[v] = RareModels.TryGetValue(end > 0 ? name.Substring(0, end) : name, out int every) ? every : 1;
+                    Names[v] = end > 0 ? name.Substring(0, end) : name;
+                    rarity[v] = RareModels.TryGetValue(Names[v], out int every) ? every : 1;
                 }
             }
 
