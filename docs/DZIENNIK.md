@@ -1985,3 +1985,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Odcień:** od jasnej, ciepłej szarości po ciemną, chłodną, z położenia kamienia (`GreyRock`). Podstawowy kolor kamieni przesunięty z beżowego na szary, bo ciepłe światło robiło je brązowawe. Skałki trzymają się koloru skały gór mapy, więc przy piaskowcu są beżowe.
 - **Pierwsza próba była za słaba:** różnic prawie nie było widać.
 - **Sprawdzone w Unity:** mapy 475646 i 234225 (piaskowiec) w południe, konsola bez błędów. **Nie sprawdzone:** noc, brody i wodospad.
+
+## 2026-12-29 — Trawa na dnie lasu, ciemniejsze kłody
+
+- **Decyzja gracza:** trawa ma rosnąć też w lesie, na pustej dotąd ziemi. Jasna, piaskowa kłoda nie pasowała, ma być ciemniejsza.
+- **Trawa [liczby: propozycja Claude]:** ściółka leśna prawie jej już nie blokuje (waga 0,12 zamiast 1), gęstość w gęstym lesie 0,85 łąkowej (było 0,3), w rzadkim 0,95 (było 0,65). Jest niższa niż na łące. Gołe plamy zostają tu i tam, tak jak na łąkach.
+- **Kłody z paczki:** ciemniejszy brąz podstawowy i węższa paleta, od średniego po bardzo ciemny brąz. Ten sam kolor mają uschnięte drzewa z paczki.
+- **Sprawdzone w Unity:** mapa 234225 w południe, konsola bez błędów. Czas klatki w trzech ujęciach w lesie: przed 24,6 / 18,8 / 30,8 ms, po (mediany z trzech rund) 25,1 / 19,7 / 29,8 ms. Jeden wcześniejszy pomiar pokazał 46 ms w pierwszym ujęciu, ale się nie powtórzył. **Nie sprawdzone:** inne mapy i noc.

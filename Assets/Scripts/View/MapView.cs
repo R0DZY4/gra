@@ -399,22 +399,26 @@ namespace Osada.View
             grass.Apply(false, true);
         }
 
-        // Ile trawy rośnie w punkcie i jak wysokiej: gęsto na łąkach, rzadziej i niżej w lesie i na halach,
+        // Ile trawy rośnie w punkcie i jak wysokiej: gęsto na łąkach, trochę rzadziej i niżej w lesie, rzadko na halach,
         // z gołymi plamami i kępami wyższej trawy; nic w wodzie, na skale, na ziemi i w śniegu.
         static Color32 Grass(TerrainType type, byte forestDensity, Color32 material, float x, float z)
         {
             if (type == TerrainType.DeepWater || type == TerrainType.ShallowWater)
                 return new Color32(0, 0, 0, 0);
-            float cover = Mathf.Clamp01(1f - (material.r + material.g + material.b + material.a) / 255f);
+            // [decyzja gracza 2026-12-29] Trawa rośnie też na dnie lasu: ściółka (material.r) przeszkadza jej tylko trochę.
+            float soil = forestDensity > 0 ? material.r * 0.12f : material.r;
+            float cover = Mathf.Clamp01(1f - (soil + material.g + material.b + material.a) / 255f);
             cover = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.25f, 0.9f, cover));
-            cover *= forestDensity == 2 ? 0.3f : forestDensity == 1 ? 0.65f : 1f;
+            cover *= forestDensity == 2 ? 0.85f : forestDensity == 1 ? 0.95f : 1f;
             bool mountain = type == TerrainType.Mountain || type == TerrainType.Peak;
             if (mountain)
                 cover *= 0.7f;
             cover *= Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.22f, 0.45f, Noise.Fbm(x / 14f, z / 14f, 36, 2)));
             float tall = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.75f, Noise.Fbm(x / 30f, z / 30f, 37, 2)));
-            if (mountain || forestDensity > 0)
+            if (mountain)
                 tall *= 0.4f;
+            else if (forestDensity > 0)
+                tall = 0.15f + tall * 0.6f;   // w lesie niższa niż na łące, ale widoczna
             return new Color32((byte)(cover * 255), (byte)(tall * 255), 0, 0);
         }
 

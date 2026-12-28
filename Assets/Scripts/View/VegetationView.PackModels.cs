@@ -17,7 +17,7 @@ namespace Osada.View
         // po gruby pień (cienkie częściej), długość liczona z grubości: w tych granicach huby i sęki się nie rozciągają.
         const float ThinLog = 0.75f, ThickLog = 2f;         // razy zwykła grubość kłody (0,45–0,75 m)
         const float ShortLog = 3.2f, LongLog = 9f;          // długość / grubość
-        static readonly Color LogWoodColor = new Color32(112, 88, 68, 255);   // drewno z korą, cieplejsze niż uschnięte drzewa
+        static readonly Color LogWoodColor = new Color32(84, 67, 53, 255);   // drewno z korą, jak pnie drzew
         static readonly Color LilyPinkColor = new Color32(206, 120, 156, 255);
 
         bool stumpModels;   // czy pniaki są z modeli
@@ -35,12 +35,12 @@ namespace Osada.View
         }
 
         // [decyzja gracza 2026-12-28] Brąz kłód i pniaków z paczki różni się między sztukami. [kolory: propozycja Claude]
-        // Od jasnego, piaskowego brązu po ciemny, prawie czekoladowy.
+        // [decyzja gracza 2026-12-29] Ciemniejsze: jasne, piaskowe kłody nie pasowały do lasu. Od średniego po bardzo ciemny brąz.
         Material BrownWood(float brightness)
         {
             var m = NewMaterial("LogWood", LogWoodColor, brightness, DeadSway, 0, true, 0.3f);
             if (woodPalette == null)
-                woodPalette = Own(BuildTonePalette("WoodTonePalette", new Color(1.7f, 1.6f, 1.4f), new Color(0.45f, 0.4f, 0.36f)));
+                woodPalette = Own(BuildTonePalette("WoodTonePalette", new Color(1.25f, 1.2f, 1.1f), new Color(0.5f, 0.47f, 0.45f)));
             m.SetTexture("_BaseMap", woodPalette);
             m.SetFloat("_TreeTint", 1f);
             return m;
