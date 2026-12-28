@@ -79,6 +79,7 @@ namespace Osada.View
 
         // Kępka low-poly [decyzja gracza z 2026-12-28: wersja delikatna, węższe listki; liczby: propozycja Claude]: sześć
         // listków zgiętych w połowie, każdy z trzech płaskich trójkątów. Wysokość 1 (shader skaluje), szerokość w metrach.
+        // uv.x to numer listka: shader daje każdemu inną długość, a w niektórych kępkach część listków chowa.
         static Mesh BuildClump()
         {
             const int blades = 6;
@@ -90,7 +91,7 @@ namespace Osada.View
             var rnd = new System.Random(7);
             float R() => (float)rnd.NextDouble();
             // Ściana z jedną normalną (osobne wierzchołki), jak w drzewach.
-            void Face(params Vector3[] corners)
+            void Face(int blade, params Vector3[] corners)
             {
                 var n = Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]).normalized;
                 if (n.y < 0)
@@ -100,7 +101,7 @@ namespace Osada.View
                 {
                     verts.Add(corner);
                     normals.Add(n);
-                    uvs.Add(new Vector2(0.5f, Mathf.Clamp01(corner.y)));
+                    uvs.Add(new Vector2(blade, Mathf.Clamp01(corner.y)));
                 }
                 for (int k = 2; k < corners.Length; k++)
                     tris.AddRange(new[] { first, first + k - 1, first + k });
@@ -115,8 +116,8 @@ namespace Osada.View
                 var root = outward * 0.04f;
                 var bend = outward * (splay * 0.55f) + Vector3.up * (height * 0.5f);
                 var tip = outward * (splay * (1.1f + R() * 0.5f)) + Vector3.up * height;
-                Face(root - side * (width * 0.6f), root + side * (width * 0.6f), bend + side * width, bend - side * width);
-                Face(bend - side * width, bend + side * width, tip);
+                Face(b, root - side * (width * 0.6f), root + side * (width * 0.6f), bend + side * width, bend - side * width);
+                Face(b, bend - side * width, bend + side * width, tip);
             }
             var mesh = new Mesh { name = "GrassClump" };
             mesh.SetVertices(verts);

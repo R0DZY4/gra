@@ -72,7 +72,7 @@ Shader "Osada/Grass"
             {
                 float3 positionOS : POSITION;
                 float3 normalOS : NORMAL;
-                float2 uv : TEXCOORD0;     // x: strona źdźbła, y: 0 nasada … 1 koniec
+                float2 uv : TEXCOORD0;     // x: numer listka (0..5), y: 0 nasada … 1 koniec
                 uint instanceID : SV_InstanceID;
             };
 
@@ -94,6 +94,15 @@ Shader "Osada/Grass"
                 h ^= h >> 12; h *= 0x297a2d39u;
                 h ^= h >> 15;
                 return (h & 0xFFFFFF) / 16777216.0;
+            }
+
+            // Łagodny szum 0..1 z oczkiem size metrów: placki niższej i wyższej trawy.
+            float Patches(float2 xz, float size, uint seed)
+            {
+                float2 p = xz / size, c = floor(p), t = p - c;
+                t = t * t * (3 - 2 * t);
+                return lerp(lerp(Hash(c, seed), Hash(c + float2(1, 0), seed), t.x),
+                            lerp(Hash(c + float2(0, 1), seed), Hash(c + float2(1, 1), seed), t.x), t.y);
             }
 
             Varyings Vert(Attributes input)
@@ -123,8 +132,26 @@ Shader "Osada/Grass"
                 float angle = Hash(cell, 4) * 6.2832;
                 float s, c;
                 sincos(angle, s, c);
-                float height = (0.22 + grass.g * 0.4) * (0.7 + Hash(cell, 5) * 0.6);   // m
-                float width = 0.85 + Hash(cell, 6) * 0.3;
+                // [decyzja gracza z 2026-12-28: trawa różnej wysokości i różnie wyglądająca; rodzaje i liczby: propozycja Claude]
+                // Placki po kilka metrów: w jednych trawa niska, w innych wysoka i więcej w nich wysokich kępek.
+                float patch = smoothstep(0.3, 0.75, Patches(xz, 6, 21));
+                // Rodzaj kępki: niska i szeroka, zwykła, wysoka, kilka bardzo wysokich, przeschniętych źdźbeł.
+                float kind = Hash(cell, 10) + (patch - 0.5) * 0.4, rnd = Hash(cell, 5);
+                float kindHeight = 0.9 + rnd * 0.4, kindWidth = 1, dry = 0;
+                float blade = input.uv.x;
+                bool hidden = false;
+                if (kind > 0.95)      { kindHeight = 2.5 + rnd * 0.8; kindWidth = 1.1; dry = 1; hidden = blade > 2.5; }
+                else if (kind > 0.72) { kindHeight = 1.7 + rnd * 0.7; kindWidth = 1.3; dry = 0.2; }
+                else if (kind < 0.28) { kindHeight = 0.5 + rnd * 0.25; kindWidth = 1.5; }
+                // Do tego każdy listek innej długości.
+                float height = (0.24 + grass.g * 0.4) * kindHeight * (0.75 + 0.7 * patch);
+                height = min(height, 1.0) * (0.6 + 0.5 * Hash(cell * 7 + blade, 22));   // m
+                float width = (0.85 + Hash(cell, 6) * 0.3) * kindWidth;
+                if (hidden)
+                {
+                    o.positionCS = float4(2, 2, 2, 1);
+                    return o;
+                }
                 float3 p = input.positionOS;
                 p = float3((p.x * c - p.z * s) * width * _GrassScale.x, p.y * height * _GrassScale.y,
                            (p.x * s + p.z * c) * width * _GrassScale.x) * size;
@@ -153,10 +180,13 @@ Shader "Osada/Grass"
                 if (_OsadaFacet.x > 0)
                     baseColor = OsadaFaceColor(OsadaFindFacet(xz).id);   // ten sam kolor co ściana ziemi pod kępką
                 half shade = lerp(1 - _BaseDarkness, _TipLight, input.uv.y);
-                half tint = 0.88 + Hash(cell, 8) * 0.24;
+                half tint = 0.76 + Hash(cell, 8) * 0.42;
                 half3 col = baseColor * shade * tint;
                 // Niektóre kępki bardziej żółte (suche końce).
                 col = lerp(col, col * half3(1.15, 1.05, 0.7), step(0.8, Hash(cell, 9)) * input.uv.y);
+                // Odcień kępki: jedne chłodniejsze, inne cieplejsze; wysokie źdźbła mają słomiane końce.
+                col *= lerp(half3(0.84, 1, 1.02), half3(1.22, 1.06, 0.74), Hash(cell, 23));
+                col = lerp(col, dot(baseColor, half3(0.3, 0.59, 0.11)) * half3(1.75, 1.5, 0.8), dry * 0.6 * input.uv.y * input.uv.y);
                 // W powiewie trawa się kładzie i widać jaśniejszy, srebrzysty spód źdźbeł.
                 col *= 1 + wave * 0.6 * input.uv.y;
                 o.color = col;

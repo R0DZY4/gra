@@ -1877,3 +1877,13 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Decyzja gracza:** jeszcze gęstsza trawa. Kępek jest znów ok. 2 razy więcej: co 0,3 m blisko kamery (było 0,42 m) i co 0,68 m dalej (było 0,95 m). Kwiaty bez zmian.
 - **Wydajność:** mapa 827086, te same ujęcia, mediana klatki przed i po: rumianki 16,7 i 16,7 ms, łąka z góry 9,5 i 10,4 ms, wrzosowisko 21,7 i 22,2 ms, łąka nisko nad ziemią 15,9 i 17,2 ms.
 - **Sprawdzone w Unity:** cztery ujęcia w południe, świt i noc, konsola bez błędów.
+
+## 2026-12-28 — Trawa różnej wysokości i różnie wyglądająca
+
+- **Decyzja gracza:** trawa ma mieć różną wysokość i różnie wyglądać.
+- **Co się zmieniło (`Grass.shader`):** cztery rodzaje kępek (niska i szeroka, zwykła, wysoka, kilka bardzo wysokich źdźbeł ze słomianymi końcami), placki niższej i wyższej trawy po kilka metrów, każdy listek innej długości, mocniejsze różnice jasności i odcienia. Liczba kępek i kwiaty bez zmian.
+- **Pierwsza próba była za słaba:** z normalnej odległości różnic prawie nie było widać, więc zostały wzmocnione.
+- **Skutek:** w plackach wysokiej trawy część kwiatów chowa się między źdźbłami.
+- **Wydajność:** mapa 827086, te same ujęcia, mediana klatki przed i po: rumianki 16,7 i 17,8 ms, łąka z góry 10,4 i 10,9 ms, wrzosowisko 22,2 i 21,1 ms, łąka nisko nad ziemią 17,2 i 17,7 ms.
+- **Sprawdzone w Unity:** cztery ujęcia w południe, świt i noc, konsola bez błędów. Silnego powiewu nie sprawdzano.
+- **Co można zmienić:** progi i wysokości rodzajów (`kind`, `kindHeight`, `kindWidth`), wielkość placków (`Patches`, 6 m) i odcienie w `Grass.shader`.
