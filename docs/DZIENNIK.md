@@ -1871,3 +1871,9 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Co się zmieniło:** kępek jest ok. 2 razy więcej: co 0,42 m blisko kamery (było 0,6 m) i co 0,95 m dalej (było 1,3 m). Ustawienie: `NewRing` w `GrassView.cs`.
 - **Wydajność:** bez zauważalnej różnicy (mapa 827086, te same ujęcia, mediana klatki przed i po): 17,9 i 16,7 ms, 10,8 i 9,5 ms, wrzosowisko 21,0 i 21,7 ms.
 - **Sprawdzone w Unity:** cztery ujęcia w południe, konsola bez błędów. Świtu i nocy nie powtarzano.
+
+## 2026-12-28 — Trawa jeszcze gęstsza
+
+- **Decyzja gracza:** jeszcze gęstsza trawa. Kępek jest znów ok. 2 razy więcej: co 0,3 m blisko kamery (było 0,42 m) i co 0,68 m dalej (było 0,95 m). Kwiaty bez zmian.
+- **Wydajność:** mapa 827086, te same ujęcia, mediana klatki przed i po: rumianki 16,7 i 16,7 ms, łąka z góry 9,5 i 10,4 ms, wrzosowisko 21,7 i 22,2 ms, łąka nisko nad ziemią 15,9 i 17,2 ms.
+- **Sprawdzone w Unity:** cztery ujęcia w południe, świt i noc, konsola bez błędów.
