@@ -32,7 +32,7 @@ namespace Osada.View
         //   widthToHeight: proporcje, w jakich gra skaluje ten gatunek (szerokość / wysokość w AddTrees);
         //                  bryła jest o to zwężana, żeby po skalowaniu model miał swoje własne proporcje,
         //   fallback: bryły z kodu, gdy w folderze nie ma żadnego modelu,
-        //   conifer: z daleka ostrosłupy zamiast brył, marks: ciemne plamy kory w osobnej części (brzoza),
+        //   conifer: z daleka ostrosłupy zamiast brył, marks: ciemne plamy i kreski kory w osobnej części (brzoza),
         //   leafSaturation: od jakiego nasycenia zielonkawy kolor to liście (wierzba: srebrzyste, prawie szare liście;
         //                   niżej się nie da, bo kora brzozy i jesionu ma ten sam szarozielony odcień),
         //   leafHue: od jakiej barwy (0-1, HSV) kolor to liście (jesion: kora ma żółtawy odcień 0,10-0,20, liście od 0,35).
@@ -171,6 +171,7 @@ namespace Osada.View
                 mean[k] = weight[k] > 0 ? mean[k] / weight[k] : 1f;
 
             var near = new MeshBuilder();
+            var stem = new List<StemFace>();   // brzoza: ściany pnia do pocięcia i na kreski
             Vector3 crownLow = Vector3.one * float.MaxValue, crownHigh = Vector3.one * float.MinValue;
             float trunkTop = 0f, footRadius = 0f;
             for (int f = 0; f < count; f++)
@@ -194,12 +195,21 @@ namespace Osada.View
                         footRadius = Mathf.Max(footRadius, new Vector2(a.x, a.z).magnitude, new Vector2(b.x, b.z).magnitude);
                 }
                 var t = new Vector2(tone, 0);
-                near.Triangle(k, a, b, c, t, t, t);
+                if (marks && part[f] == ModelPart.Trunk)
+                    stem.Add(new StemFace { A = a, B = b, C = c, Tone = t });
+                else
+                    near.Triangle(k, a, b, c, t, t, t);
             }
             if (crownLow.x == float.MaxValue)
             {
                 Debug.LogWarning($"Model drzewa {model.name}: nie rozpoznano korony po kolorze tekstury, pomijam.");
                 return null;
+            }
+
+            if (marks)
+            {
+                AddStem(near, stem);
+                AddBirchMarks(near, stem, model.name, (crownLow.y + crownHigh.y) * 0.5f, widthToHeight);
             }
 
             var lods = new Mesh[3];

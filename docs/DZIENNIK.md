@@ -1748,3 +1748,12 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Skutek uboczny:** nowe brzozy mają gładki biały pień bez czarnych kresek, bo gra nie używa tekstur drzew. Starsze `brzoza_1` i `brzoza_2` mają kreski, bo są u nich osobnymi ścianami.
 - `docs/meshy-prompty-drzewa.md`: olcha 6/10, brzoza 4/10, wierzba 4/10.
 - **Sprawdzone w Unity:** nowe drzewa z bliska w kolorach gry, zrzut lasu nad rzeką z brzozami, olchami i wierzbami (mapa 75826), konsola bez błędów. Bez pomiaru fps.
+
+## 2026-12-28 — Czarne kreski na pniach brzóz
+
+- **Co się zmieniło (decyzja gracza):** wszystkie 7 brzóz ma na białym pniu charakterystyczne czarne kreski. W modelach z Meshy były tylko na teksturze, której gra nie używa.
+- **[propozycja Claude] Jak to działa:** kreski powstają w kodzie (`VegetationView.BirchMarks.cs`). Każda jest wycięta z powierzchni samego pnia i odsunięta o ok. 2 cm, więc przylega też do wygiętych pni i nie pęka na krawędziach. Są poziome, podłużne, zwężone na końcach, w nierównych odstępach i z różnych stron pnia. Każdy model ma swój stały układ.
+- Pień brzozy jest pocięty na pasy co 12% wysokości, bo wiatr wygina drzewo tym mocniej, im wyżej, i kreski chowałyby się w wysokich ścianach pnia.
+- Kreski widać do 160 m, dalej brzozy mają gładkie pnie (jak dawne plamy). Brzoza z bliska ma 1095–1351 trójkątów, czyli o ok. 180–340 więcej niż przedtem.
+- **Sprawdzone w Unity:** wszystkie 7 brzóz z dwóch stron z bliska i zrzuty lasu na dwóch mapach (744706, 197763), konsola bez błędów. Bez pomiaru fps; zachowanie kresek w silnym wietrze wynika z obliczeń, nie z obserwacji.
+- **Co można zmienić:** stałe `Mark...` na górze pliku: odstępy, grubość i najwyższa kreska.
