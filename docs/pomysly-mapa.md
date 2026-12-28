@@ -1,6 +1,6 @@
 # Pomysły na mapę (lista do przyszłych decyzji)
 
-*Założone 2026-12-07, uzupełnione 2026-12-09 na prośbę autora. To **lista pomysłów, a nie decyzje**. Obowiązujące ustalenia są w dokumencie projektu: `docs/superpowers/specs/2026-12-06-osada-design.md`, sekcja 5.2.*
+*Założone 2026-12-07, ostatnio uzupełnione 2026-12-29 na prośbę autora, według stanu gry. To **lista pomysłów, a nie decyzje**. Obowiązujące ustalenia są w dokumencie projektu: `docs/superpowers/specs/2026-12-06-osada-design.md`, sekcja 5.2.*
 
 Oznaczenia:
 - **[x]** zrobione w grze. Zwykle **tylko jako wygląd**, a mechanika, czyli to, co dany element daje w grze, dojdzie później.
@@ -13,8 +13,13 @@ Oznaczenia:
 - [x] Bór iglasty (sosny, świerki): wyżej, bliżej gór. *(Zrobiony jako wygląd.)* Na później: drewno odrasta szybciej, ale jest gorsze, a z czasem można z niego robić smołę.
 - [x] Łęg nadrzeczny (wierzby, olchy): wąski pas przy rzekach. *(Zrobiony jako wygląd.)* Na później: wiklina na kosze, a wiosną łęg może być zalewany.
 - [x] Brzozy: białe pnie na skraju lasu i na wrzosowiskach.
-- [x] **Dokładniejsze, różnorodne drzewa w niejednolitych kolorach** (prośba autora z 2026-12-11): ten sam styl brył, ale 3 wersje kształtu na gatunek, więcej brył i konary z bliska, cieniowana korona i trochę inny odcień każdego drzewa, z płatami żółtszych i ciemniejszych kęp. *(Zrobione 2026-12-11.)*
-- [ ] **Klony, jesiony i buki w lesie liściastym** (decyzja autora z 2026-12-13). Teraz las liściasty ma jeden ogólny wygląd drzewa (w grze jest to jeden rodzaj „liściaste”), a dęby i buki są w nim tylko z nazwy. Nowe gatunki dostają własny wygląd, w tym samym stylu brył i po 3 wersje kształtu, jak inne drzewa.
+- [x] **Dokładniejsze, różnorodne drzewa w niejednolitych kolorach** (prośba autora z 2026-12-11): ten sam styl brył, ale 3 wersje kształtu na gatunek, więcej brył i konary z bliska, cieniowana korona i trochę inny odcień każdego drzewa, z płatami żółtszych i ciemniejszych kęp. *(Zrobione 2026-12-11. Od 2026-12-13 bryły z kodu zastąpiły modele, patrz niżej.)*
+- [x] **Drzewa z gotowych modeli** (decyzja autora): modele z Meshy, a od 2026-12-29 także z darmowych paczek CC0. Każdy gatunek ma wiele wersji, od 5 do 14 z samego Meshy, losowanych z położenia drzewa. Z daleka (od ok. 160 m) drzewa to proste bryły. *(Zrobione 2026-12-13 – 2026-12-29. Z promptów do Meshy brakuje jeszcze jesionów 4–10 i klonów 5 i 7–10.)*
+- [x] **Każde drzewo w innym odcieniu zieleni** (decyzja autora z 2026-12-28): liściaste od jasnej, limonkowej po ciemną, szmaragdową zieleń, świerki słabiej. Bez żółtych i złotych drzew.
+- [x] **Rzadszy las** (decyzja autora z 2026-12-13): ok. połowa dawnej liczby drzew i co najmniej 3,5 m między pniami, bo nowe modele są szersze.
+- [x] **Drzewa owocowe** z darmowych paczek: niektóre samotne drzewa na łąkach i pojedyncze drzewa w lesie. *(Zrobione 2026-12-29, tylko wygląd.)* Na później: owoce do zbierania.
+- [x] **Krzaki w wielu rodzajach** (decyzja autora z 2026-12-11): leszczyna, głóg, dzika róża, jałowiec, kosodrzewina i krzewinki na halach oraz podrost, czyli młode świerki i buki w gęstym lesie. Krzaki i drzewa nie wiszą już na zboczach.
+- [x] **Klony, jesiony i buki w lesie liściastym** (decyzja autora z 2026-12-13). *(Zrobione 2026-12-13. Las liściasty to ok. 65% dębów, 16% klonów, 9% buków i 9% jesionów. Nie zrobiono jeszcze mniejszej liczby krzaków pod bukami.)*
   - **Buk:** gładki, jasnoszary pień, gęsta, kopulasta korona. *(Propozycja Claude:)* rośnie w płatach, czyli w buczynach, na zboczach wzgórz i niżej w górach (w Beskidach często). Pod bukami jest cień, więc rośnie tam mało krzaków.
   - **Jesion:** wysoki, prosty pień i lekka, ażurowa korona z jaśniejszym, przewiewnym listowiem. *(Propozycja Claude:)* rośnie w wilgotnych dolinach, przy rzekach i na skraju łęgu.
   - **Klon:** krótszy pień i szeroka, okrągła, gęsta korona. *(Propozycja Claude:)* rośnie pojedynczo i w małych grupkach, wymieszany z dębami, także na skraju lasu.
@@ -36,12 +41,14 @@ Oznaczenia:
 - [x] Głazy i skałki: kamienie na łąkach, omszałe głazy w lesie, skałki na wzgórzach.
 - [x] Głazy narzutowe: duże głazy (2,5–5 m) na łąkach, wzgórzach i w lesie, ok. 200–330 na mapę, miejscami całe pola głazów. *(Zrobione 2026-12-10.)*
 - [x] Drobne kamyki: widoczne tylko z bliska, jak trawa. Pojedyncze leżą na suchym lądzie, gęściej na łachach żwiru, piargach i w kamienistych płatach łąk. *(Zrobione 2026-12-10, potem na prośbę autora przerzedzone. Na zwykłej łące są teraz rzadko.)*
+- [x] **Kamienie z gotowych modeli** (decyzja autora z 2026-12-28 i 2026-12-29): modele z Meshy i darmowych paczek CC0, w różnych wielkościach i odcieniach szarego, w lasach omszałe. Obok siebie nie leżą takie same kamienie. Skałki są kanciaste i trzymają się koloru skały gór mapy.
+- [x] **Gęsta, zróżnicowana trawa** (decyzja autora z 2026-12-28): cztery rodzaje kępek, placki niższej i wyższej trawy, listki różnej długości i w różnych odcieniach.
 - [x] Samotne, rozłożyste drzewa i małe kępy drzew na łąkach.
 - [x] **Kolorowe kwiatki na łąkach** (pomysł autora z 2026-12-09):
   - **Widać je tylko z bliska, tak jak trawę (decyzja autora):** pojedyncze kwiaty między źdźbłami wokół kamery, do ok. 140 m. Z daleka łąka jest po prostu zielona.
   - drobne, w skupiskach i niezbyt gęste: gdzieniegdzie większa plama kwiatów, gdzie indziej prawie żadnych. Nie mogą wyglądać jak równomiernie rozsypane konfetti.
   - rodzaj kwiatów pasuje do rodzaju ziemi: żyzna łąka ma białe rumianki i żółte mniszki, mokra łąka żółte kaczeńce, sucha murawa niebiesko-fioletowe dzwonki, a hala drobne kwiaty w różnych kolorach. Na wrzosowisku rosną kępki wrzosu. W lesie, na piargu, w wodzie i na skale kwiatów nie ma.
-  - *(Zrobione. Skupiska występują w trzech skalach: obszary ok. 150 m, plamy ok. 30 m i kępki ok. 5 m. Główki kwiatów są trochę większe niż w naturze, żeby było je widać nad trawą. Na razie kwitną cały czas.)*
+  - *(Zrobione. Skupiska występują w trzech skalach: obszary ok. 150 m, plamy ok. 30 m i kępki ok. 5 m. Główki kwiatów są trochę większe niż w naturze, żeby było je widać nad trawą. Na razie kwitną cały czas. Od 2026-12-28 są w stylu low-poly i różnią się wysokością i wielkością, z umiarem.)*
   - *(Otwarte, autor jeszcze nie zdecydował:)* czy kwiaty mają się zmieniać z porami roku: wiosną mniszki i kaczeńce, latem rumianki, dzwonki i wrzos, jesienią znikają, zimą ich nie ma.
 - [x] Wrzos na wrzosowiskach jako rośliny w kępach. Podłoże wrzosowiska nie zmienia koloru. *(Zrobione razem z kwiatkami jako kępki wrzosu. Zakwitanie latem czeka na decyzję o porach roku.)*
 
@@ -113,6 +120,7 @@ Ustalone z autorem 2026-12-09: teraz wszystkie góry są jednego typu, a mają s
 - [x] Naturalny bród, czyli płycizna, przez którą da się przejść. *(Brody są w każdej rzece jako mechanika.)*
 - [x] Brody wyglądające jak prawdziwe: szersza, jaśniejsza woda, kamieniste dno, zmarszczki i piana na kamieniach. *(Zrobione 2026-12-10: koryto w brodzie jest do ok. 25% szersze, dno z otoczaków, z wody wystają kamienie, na płyciznach leżą kamyki. Piana i zmarszczki są przerzedzone, żeby było widać dno.)*
 - [x] Żywa rzeka w przełomie: szybszy nurt, co kilkadziesiąt metrów bystrzyna z białą wodą, głazy w korycie otoczone pianą. *(Zrobione 2026-12-10.)*
+- [x] **Ładniejsza woda w rzekach** (decyzja autora z 2026-12-28): drobne iskry słońca zamiast dużych białych plam, smugi nurtu płynące z prądem i skręcające z zakolem, poszarpana piana przy brzegach i na brodach zamiast równej białej obwódki.
 
 ## Wyjątkowe miejsca (1–3 na mapę, losowo)
 
@@ -138,8 +146,8 @@ To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
   - faktura skały to ławice z ciemnymi spoinami zamiast spękanej gliny, skała jest wyraźna, a nie rozmazana,
   - hala ma nierówną granicę lasu (las wchodzi na nią językami), pojedyncze świerki i ich kępy, krzewinki, kamienie i głazy,
   - las stoi w skupiskach z prześwitami, z płatami większych i mniejszych drzew.
-- [x] **Powalone drzewa** w lesie i rzadziej na polanach przy lesie, z koroną albo jako same kłody, leżące wzdłuż gruntu. *(Zrobione 2026-12-10, tylko wygląd.)*
-- [x] **Śnieg na drzewach:** tam, gdzie leży śnieg, korony drzew są przyprószone na biało. *(Zrobione 2026-12-10.)*
+- [x] **Powalone drzewa** w lesie i rzadziej na polanach przy lesie, z koroną albo jako same kłody, leżące wzdłuż gruntu. *(Zrobione 2026-12-10, tylko wygląd. Od 2026-12-28 połowa kłód to stare, szare, a połowa nowe, brązowe, w różnych rozmiarach.)*
+- [x] **W ośnieżonych górach same kamienie** (decyzja autora z 2026-12-29): do ok. 80 m od śniegu nie ma drzew, krzaków, kłód ani paproci, są tylko kamienie, ośnieżone albo nie. *(Zastępuje wcześniejszy „śnieg na drzewach” z 2026-12-10. Drzewa są tam tylko ukryte, więc przed dodaniem wyrębu trzeba je usunąć także z generatora mapy.)*
 - [ ] Poranna mgła w dolinach i nad wodą.
 
 ## Słońce i chmury
@@ -154,20 +162,28 @@ Ustalone z autorem 2026-12-10. Wcześniej w grze płynął czas (zegar w rogu ek
 
 **Chmury** (autor wybrał E i F):
 - [x] **E. Chmury na niebie:** pierzaste i kłębiaste, powoli płynące z wiatrem, widoczne zwłaszcza nad horyzontem, gdy kamera patrzy daleko. *(Zrobione jako chmury 3D w świecie, a nie obraz na niebie, na wysokości ok. 330–630 m. Z pełnego oddalenia kamery widać je pod sobą. Mają szary spód, jasny wierzch i kłęby, płyną z wiatrem i powoli zmieniają kształt, a góry je zasłaniają.)*
-- [x] **F. Cienie chmur na ziemi:** duże, miękkie plamy cienia przesuwające się po łąkach, lasach i górach, zgodnie z chmurami na niebie. *(Zrobione. Cień leży dokładnie pod chmurą. Pierwsza wersja była prawie niewidoczna, więc cienie są mocniejsze.)*
+- [x] **F. Cienie chmur na ziemi:** duże, miękkie plamy cienia przesuwające się po łąkach, lasach i górach, zgodnie z chmurami na niebie. *(Zrobione. Cień leży dokładnie pod chmurą. Siłę cieni kilka razy dobierano na prośbę autora: słońce w cieniu słabnie teraz o 70%.)*
 - *(Na później:)* G. pogoda: dni pochmurne, szare i bez cieni, deszcz, śnieg zimą, mgła.
 - [x] **Odbicia w wodzie** (prośba autora): w wodzie odbijają się brzeg, trzciny, drzewa, góry i niebo. Z góry woda jest przejrzysta, a pod małym kątem prawie jak lustro. *(Zrobione 2026-12-10.)*
 - *(Do sprawdzenia przez autora:)* chmury 3D są najcięższą częścią obrazu. Jeśli gra zwolni, można je uprościć.
 
-## Życie i atmosfera mapy (propozycje Claude z 2026-12-11, autor jeszcze nie wybrał)
+## Styl grafiki
 
-- [ ] **A. Dźwięki otoczenia:** szum rzeki, który rośnie, gdy kamera się zbliża, huk wodospadu, wiatr w górach, ptaki w lesie, żaby nad bagnem, a nocą świerszcze i sowa.
-- [ ] **B. Kołysanie roślin:** korony drzew, trzcina i krzaki lekko kołyszą się na wietrze, mocniej na halach. Od czasu do czasu przez łąkę przechodzi powiew, widoczny jako fala na trawie.
-- [ ] **C. Ptaki (tylko ozdoba):** klucze ptaków nad mapą, kruk krążący nad górami, czapla na płyciźnie przy bagnie.
-- [ ] **D. Drobne życie z bliska:** motyle nad kwiatami w dzień, świetliki nad mokradłami nocą.
-- [ ] **E. Mgiełka w oddali:** odległe góry i lasy stają się jaśniejsze i bardziej niebieskawe. *(Częściowo już jest, bo daleka okolica rozpływa się w barwie nieba.)*
-- [ ] **G. Minimapa:** mały podgląd całej mapy w rogu ekranu.
-- Propozycja Claude: najpierw A, B i E. *(Dawny punkt F, czyli odbicia w wodzie, jest już zrobiony.)*
+- [x] **Nowy styl** (decyzja autora z 2026-12-13): kanciaste, proste kształty, ciepłe światło i spokojne, oliwkowe kolory. Skała jest cieplejsza, a śnieg kremowobiały. Szczegóły: `docs/superpowers/specs/2026-12-13-styl-grafiki-design.md`.
+- [x] **Teren low-poly** (decyzja autora z 2026-12-28, wersja delikatna): ziemia ma płaskie, trójkątne ściany po ok. 5 m, każda w jednym kolorze. Na łąkach ledwo je widać, na zboczach i w górach wyraźnie. Kształt terenu się nie zmienił.
+
+## Życie i atmosfera mapy
+
+- **A. Dźwięki otoczenia:** były w grze od 2026-12-11 (rzeka, wodospad, wiatr, ptaki, żaby, świerszcze, sowa), ale **autor zdecydował 2026-12-13 całkowicie je usunąć**. Kod da się odzyskać z historii gita.
+- [x] **B. Kołysanie roślin:** drzewa, krzaki, trzcina i trawa kołyszą się na wietrze, mocniej na halach. Od czasu do czasu przez łąkę przechodzi powiew, widoczny jako fala na trawie. *(Zrobione 2026-12-11.)*
+- [x] **C. Ptaki (tylko ozdoba):** 13 gatunków. *(Zrobione 2026-12-11, jako proste bryły z kodu, nie modele z Meshy.)*
+  - Nad mapą lecą klucze gęsi i żurawi, a nad górami krążą orły i kruki.
+  - Na łąkach są skowronki i jaskółki, w lesie stadka i dzięcioły, na wodzie kaczki, łabędzie i zimorodek, na mokradłach czaple i bociany.
+  - Najwięcej ptaków jest rano i wieczorem, a nocą nie latają.
+  - Nie uciekają przed kamerą (decyzja autora).
+- [ ] **D. Drobne życie z bliska:** motyle nad kwiatami w dzień, świetliki nad mokradłami nocą. *(Propozycja Claude, autor jeszcze nie wybrał.)*
+- [x] **E. Mgiełka w oddali:** odległe góry i lasy są jaśniejsze i bledsze. *(Zrobione 2026-12-11 jako niebieskawa, od 2026-12-13 w nowym stylu kremowo-szara.)*
+- [ ] **G. Minimapa:** mały podgląd całej mapy w rogu ekranu. *(Propozycja Claude, autor jeszcze nie wybrał.)*
 
 ## Zmiany z porami roku na mapie (łączą mapę z drugim rdzeniem gry)
 
