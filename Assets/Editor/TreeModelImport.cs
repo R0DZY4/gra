@@ -10,9 +10,9 @@ namespace Osada.EditorTools
 {
     sealed class TreeModelImport : AssetPostprocessor
     {
-        const string Trees = "Assets/Resources/Trees/", Rocks = "Assets/Resources/Rocks/";
+        const string Trees = "Assets/Resources/Trees/", Rocks = "Assets/Resources/Rocks/", Props = "Assets/Resources/Props/";
 
-        bool Ours => assetPath.StartsWith(Trees) || assetPath.StartsWith(Rocks);
+        bool Ours => assetPath.StartsWith(Trees) || assetPath.StartsWith(Rocks) || assetPath.StartsWith(Props);
 
         void OnPreprocessModel()
         {
@@ -20,7 +20,9 @@ namespace Osada.EditorTools
                 return;
             var importer = (ModelImporter)assetImporter;
             importer.isReadable = true;
-            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            // Model bez tekstury (paczka Quaternius) ma części opisane nazwami materiałów, więc są potrzebne.
+            importer.materialImportMode = System.IO.File.Exists(System.IO.Path.ChangeExtension(assetPath, ".png"))
+                ? ModelImporterMaterialImportMode.None : ModelImporterMaterialImportMode.ImportStandard;
             importer.importAnimation = false;
             importer.importCameras = false;
             importer.importLights = false;

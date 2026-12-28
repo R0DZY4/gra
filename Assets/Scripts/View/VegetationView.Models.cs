@@ -167,7 +167,8 @@ namespace Osada.View
         }
 
         // Punkty, UV i trójkąty całego modelu; false, gdy siatki nie da się odczytać albo jest pusta.
-        static bool ReadModel(GameObject model, List<Vector3> points, List<Vector2> uvs, List<int> triangles)
+        // materials: nazwa materiału każdej ściany (modele bez tekstury).
+        static bool ReadModel(GameObject model, List<Vector3> points, List<Vector2> uvs, List<int> triangles, List<string> materials = null)
         {
             // Wszystkie siatki modelu razem z obrotem jego korzenia (Meshy zapisuje obrót -90° i skalę 100
             // na samym korzeniu); położenie i skala nie mają znaczenia, bo bryłę i tak sprowadzamy do wysokości 1.
@@ -190,6 +191,13 @@ namespace Osada.View
                     uvs.Add(i < meshUvs.Length ? meshUvs[i] : Vector2.zero);
                 }
                 var meshTriangles = mesh.triangles;
+                if (materials != null)
+                {
+                    var used = filter.GetComponent<MeshRenderer>().sharedMaterials;
+                    for (int s = 0; s < mesh.subMeshCount; s++)
+                    for (int f = 0; f < mesh.GetIndexCount(s) / 3; f++)
+                        materials.Add(s < used.Length && used[s] != null ? used[s].name : "");
+                }
                 for (int i = 0; i < meshTriangles.Length; i += 3)
                 {
                     triangles.Add(start + meshTriangles[i]);

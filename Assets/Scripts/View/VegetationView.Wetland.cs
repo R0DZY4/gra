@@ -93,8 +93,10 @@ namespace Osada.View
         public void AddWetlandPlants(MapData map)
         {
 
-            lilyLods ??= new[] { Own(BuildLilyPads(0, false)), Own(BuildLilyPads(1, false)) };
-            lilyFlowerLods ??= new[] { Own(BuildLilyPads(0, true)), Own(BuildLilyPads(1, true)) };
+            var cluster = LilyCluster(false);
+            var flowering = LilyCluster(true);
+            lilyLods ??= new[] { Own(cluster != null ? cluster : BuildLilyPads(0, false)), Own(BuildLilyPads(1, false)) };
+            lilyFlowerLods ??= new[] { Own(flowering != null ? flowering : BuildLilyPads(0, true)), Own(BuildLilyPads(1, true)) };
             duckweedLods ??= new[] { Own(BuildDuckweed(0, 0)), Own(BuildDuckweed(1, 0)) };
             duckweedLods2 ??= new[] { Own(BuildDuckweed(0, 1)), Own(BuildDuckweed(1, 1)) };
             cattailLods ??= new[] { Own(BuildCattail(0)), Own(BuildCattail(1)) };
@@ -102,9 +104,11 @@ namespace Osada.View
             sedgeLods ??= new[] { Own(BuildSedge(0)), Own(BuildSedge(1)) };
             fernLods ??= new[] { Own(BuildFern(0)), Own(BuildFern(1)) };
 
-            var pad = NewMaterial("LilyPad", PadColor, 1f);
+            var pad = NewMaterial("LilyPad", PadColor, 1f, toned: true);
             var lilies = new Layer(lilyLods, new[] { pad }, LowPlantLods);
             var whiteLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyWhite", LilyWhiteColor, 1f) }, LowPlantLods);
+            // [decyzja gracza 2026-12-28] Różowe kwiaty jak na modelu; [propozycja Claude] co druga kępa zamiast białej.
+            var pinkLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyPink", LilyPinkColor, 1f) }, LowPlantLods);
             var yellowLilies = new Layer(lilyFlowerLods, new[] { pad, NewMaterial("LilyYellow", LilyYellowColor, 1f) }, LowPlantLods);
             var duckweedMaterials = new[] { NewMaterial("Duckweed", DuckweedColor, 1f),
                 NewMaterial("DuckweedLight", DuckweedLightColor, 1f), NewMaterial("DuckweedDark", DuckweedDarkColor, 1f) };
@@ -168,7 +172,7 @@ namespace Osada.View
                     {
                         var scale = new Vector3(3.6f, 1.4f, 3.6f) * size;
                         if (pick < 0.25f)
-                            whiteLilies.Add(onSurface, Matrix4x4.TRS(onSurface, rotation, scale), 3.6f);
+                            (cluster != null && VariantAt(x, z) % 2 == 0 ? pinkLilies : whiteLilies).Add(onSurface, Matrix4x4.TRS(onSurface, rotation, scale), 3.6f);
                         else if (pick < 0.4f)
                             yellowLilies.Add(onSurface, Matrix4x4.TRS(onSurface, rotation, scale), 3.6f);
                         else
@@ -226,6 +230,7 @@ namespace Osada.View
             AddRiverReeds(map, reeds);
             Finish(lilies);
             Finish(whiteLilies);
+            Finish(pinkLilies);
             Finish(yellowLilies);
             Finish(duckweed);
             Finish(duckweed2);

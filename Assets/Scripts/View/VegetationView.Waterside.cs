@@ -20,7 +20,7 @@ namespace Osada.View
             fernLods ??= new[] { Own(BuildFern(0)), Own(BuildFern(1)) };
             var blocks = RockSpecies(OutcropModels(map.Recipe.Bedrock), outcropLods, "FallBlock", OutcropColorOf(map.Recipe.Bedrock) * 0.85f, MossColor, OutcropLods);
             var wet = RockSpecies(wetModels, rockLods, "WetStone", WetStoneColor, MossyStoneColor, BoulderLods);
-            var mossy = RockSpecies(wetModels, rockLods, "MossyStone", MossyStoneColor, MossyStoneColor, BoulderLods);
+            var mossy = RockSpecies(wetMossyModels, rockLods, "MossyStone", wetMossyModels != wetModels ? WetStoneColor : MossyStoneColor, MossyStoneColor, BoulderLods);
             var pebbles = RockSpecies(wetModels, rockLods, "WetPebble", PebbleDarkColor, MossyStoneColor, PebbleLods, 1);
             var ferns = new Layer(fernLods, new[] { NewMaterial("FallFern", FernColor, 1f, FernSway, StemFlutter) }, LowPlantLods);
             var random = new System.Random(map.Seed + 337);

@@ -92,7 +92,8 @@ namespace Osada.View
         readonly Mesh[][] coniferLods, deciduousLods, willowLods, alderLods, solitaryLods, birchLods, beechLods, ashLods, mapleLods; // [wersja][poziom]
         readonly Mesh[][] leafyBushLods, hawthornLods, roseLods, juniperLods, dwarfPineLods, heathLods, spruceSaplingLods, beechSaplingLods;
         readonly Mesh[] rockLods, outcropLods;
-        readonly Mesh[][] snagLods, branchedLods, logLods, stumpLods;   // [wersja][poziom]
+        readonly Mesh[][] snagLods, branchedLods;   // [wersja][poziom]
+        Mesh[][] logLods, stumpLods;
         readonly List<Layer> layers = new List<Layer>();
         readonly Plane[] planes = new Plane[6];
 
@@ -124,8 +125,7 @@ namespace Osada.View
             LoadRockModels();
             snagLods = TreeMeshes(BuildSnag);
             branchedLods = TreeMeshes(BuildBranched);
-            logLods = TreeMeshes(BuildLog, 2);
-            stumpLods = TreeMeshes(BuildStump, 2);
+            LoadPackModels();
         }
 
         T Own<T>(T asset) where T : Object
@@ -259,8 +259,9 @@ namespace Osada.View
             var deadMaterials = new[] { deadWood, wetWood, moss };
             var snags = new Species(snagLods, deadMaterials, TreeLods);
             var branched = new Species(branchedLods, deadMaterials, TreeLods);
-            var logs = new Species(logLods, deadMaterials, LogLods);
-            var stumps = new Species(stumpLods, deadMaterials, LogLods);
+            var logWood = new[] { NewMaterial("LogWood", LogWoodColor, brightness, DeadSway, 0, true, 0.8f), wetWood, moss };
+            var logs = new Species(logLods, logModels ? logWood : deadMaterials, LogLods);
+            var stumps = new Species(stumpLods, stumpModels ? logWood : deadMaterials, LogLods);
             var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway, toned: true);
             var conifers = new Species(coniferLods, new[] { trunk, CrownMaterial("Conifer", ConiferColor, brightness, conifer: true) }, TreeLods);
             // [decyzja gracza] Drzewa na śniegu (wysoko w górach) są lekko przyprószone: korona wyraźnie jaśniejsza, biaława.
@@ -313,6 +314,7 @@ namespace Osada.View
                     var at = new Vector3(tree.X, Mathf.Max(ground + 0.15f, surface - 0.1f), tree.Z);
                     float length = (5f + (float)random.NextDouble() * 5f) * tree.Size;
                     float thick = (0.5f + (float)random.NextDouble() * 0.25f) * Mathf.Sqrt(tree.Size);
+                    FitLog(ref length, ref thick);
                     var lying = Quaternion.Euler(0, (float)random.NextDouble() * 360f, ((float)random.NextDouble() - 0.5f) * 6f);
                     logs.Add(variant, at, Matrix4x4.TRS(at, lying, new Vector3(length, thick, thick)), thick);
                     continue;
@@ -334,6 +336,7 @@ namespace Osada.View
                     {
                         float length = (6f + (float)random.NextDouble() * 6f) * tree.Size;
                         float thick = (0.45f + (float)random.NextDouble() * 0.2f) * Mathf.Sqrt(tree.Size);
+                        FitLog(ref length, ref thick);
                         var side = Quaternion.Euler(0, yaw, 0) * Vector3.right;   // kłoda leży wzdłuż swojej osi X
                         float h0 = heightAt(tree.X - side.x * length * 0.5f, tree.Z - side.z * length * 0.5f);
                         float h1 = heightAt(tree.X + side.x * length * 0.5f, tree.Z + side.z * length * 0.5f);
@@ -622,6 +625,14 @@ namespace Osada.View
             Finish(erratics);
         }
 
+        void FitLog(ref float length, ref float thick)
+        {
+            if (!logModels)
+                return;
+            length *= LogModelLength;
+            thick *= LogModelThickness;
+        }
+
         static float Slope(MapData map, int x, int z)
         {
             int n = MapData.Resolution;
@@ -762,6 +773,8 @@ namespace Osada.View
                 {
                     cell.Items = cell.List.ToArray();
                     cell.List = null;
+                    cell.Center = cell.Bounds.center;
+                    cell.Radius = cell.Bounds.extents.magnitude;
                     cells[k++] = cell;
                 }
                 building.Clear();
@@ -772,8 +785,13 @@ namespace Osada.View
                 for (int l = 0; l < lods.Length; l++)
                     counts[l, 0] = counts[l, 1] = 0;
 
+                float reach = lodDistance[lods.Length - 1];
                 foreach (var cell in cells)
                 {
+                    // Za daleko, żeby cokolwiek narysować: tani test przed kadrem (rodzaj z wieloma wersjami ma dużo kwadratów).
+                    float dx = cell.Center.x - eye.x, dy = cell.Center.y - eye.y, dz = cell.Center.z - eye.z, far = reach + cell.Radius;
+                    if (dx * dx + dy * dy + dz * dz > far * far)
+                        continue;
                     if (!GeometryUtility.TestPlanesAABB(planes, cell.Bounds))
                         continue;
                     float d = Mathf.Sqrt(cell.Bounds.SqrDistance(eye));
@@ -822,6 +840,8 @@ namespace Osada.View
             public List<Matrix4x4> List = new List<Matrix4x4>();
             public Matrix4x4[] Items;
             public Bounds Bounds;
+            public Vector3 Center;   // kula wokół kwadratu: szybkie odrzucenie za dalekich
+            public float Radius;
         }
 
         // --- Bryły (wysokość 1, podstawa w 0) ---------------------------------------------------

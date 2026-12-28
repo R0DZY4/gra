@@ -19,7 +19,7 @@ namespace Osada.View
 {
     public sealed partial class VegetationView
     {
-        const float MinRockHeight = 0.8f, MaxRockHeight = 1.2f;   // niższe bryły ginęłyby w trawie
+        const float MinRockHeight = 0.8f, MaxRockHeight = 1.4f;   // niższe bryły ginęłyby w trawie
         const float StoneFlatness = 0.7f;     // średnia wysokość / szerokość kamienia w AddRocks
         const float OutcropFlatness = 1.4f;   // to samo dla skałek
         const float MossSaturation = 0.35f;   // od jakiego nasycenia żółtozielona ściana to mech
@@ -28,17 +28,23 @@ namespace Osada.View
         static readonly Color LichenColor = new Color32(122, 126, 78, 255);      // porosty na dużych głazach
 
         // [rodzaj][wersja][poziom szczegółów 0–2]
-        Mesh[][] stoneModels, forestModels, erraticModels, pebbleModels, wetModels;
+        Mesh[][] stoneModels, forestModels, erraticModels, pebbleModels, wetModels, wetMossyModels;
 
         void LoadRockModels()
         {
-            stoneModels = RockModels("Kamien", StoneFlatness);
-            forestModels = RockModels("GlazLesny", StoneFlatness) ?? stoneModels;
-            erraticModels = RockModels("GlazDuzy", StoneFlatness) ?? stoneModels;
+            // [decyzja gracza 2026-12-28] Kamienie z paczki Quaternius (Skala: szare, SkalaMech: z mchem) razem z tymi z Meshy.
+            var grey = RockModels("Skala", StoneFlatness);
+            var mossy = RockModels("SkalaMech", StoneFlatness);
+            stoneModels = Together(RockModels("Kamien", StoneFlatness), grey);
+            forestModels = Together(RockModels("GlazLesny", StoneFlatness), mossy) ?? stoneModels;
+            erraticModels = Together(RockModels("GlazDuzy", StoneFlatness), grey) ?? stoneModels;
             pebbleModels = RockModels("Kamyk", StoneFlatness) ?? stoneModels;
             // W wodzie pełna wysokość: od niej zależy, czy kamień wystaje nad lustro (AddWaterside).
-            wetModels = RockModels("KamienWodny", 0) ?? RockModels("Kamien", 0);
+            wetModels = RockModels("KamienWodny", 0) ?? Together(RockModels("Kamien", 0), RockModels("Skala", 0));
+            wetMossyModels = RockModels("SkalaMech", 0) ?? wetModels;
         }
+
+        static Mesh[][] Together(Mesh[][] a, Mesh[][] b) => a == null ? b : b == null ? a : a.Concat(b).ToArray();
 
         // Skałki z tej samej skały co góry mapy; dopóki jakiś rodzaj skały nie ma modeli, stoją tam wszystkie skałki
         // (kolor i tak daje gra).
@@ -84,10 +90,11 @@ namespace Osada.View
                 var points = new List<Vector3>();
                 var uvs = new List<Vector2>();
                 var triangles = new List<int>();
-                if (!ReadModel(model, points, uvs, triangles))
+                var materials = new List<string>();
+                if (!ReadModel(model, points, uvs, triangles, materials))
                     continue;
                 var texture = Resources.Load<Texture2D>("Rocks/" + folder + "/" + model.name);
-                var lods = ConvertRock(model.name, texture, points, uvs, triangles, flatness);
+                var lods = ConvertRock(model.name, texture, points, uvs, triangles, materials, flatness);
                 foreach (var mesh in lods)
                     Own(mesh);
                 variants.Add(lods);
@@ -95,7 +102,8 @@ namespace Osada.View
             return variants.Count > 0 ? variants.ToArray() : null;
         }
 
-        static Mesh[] ConvertRock(string name, Texture2D texture, List<Vector3> points, List<Vector2> uvs, List<int> triangles, float flatness)
+        static Mesh[] ConvertRock(string name, Texture2D texture, List<Vector3> points, List<Vector2> uvs, List<int> triangles,
+                                  List<string> materials, float flatness)
         {
             Vector3 low = points[0], high = points[0];
             foreach (var p in points)
@@ -117,8 +125,15 @@ namespace Osada.View
             var light = new float[count];
             for (int f = 0; f < count; f++)
             {
+                if (texture == null)
+                {
+                    // Model bez tekstury: mech z nazwy materiału.
+                    moss[f] = IsMoss(materials[f]);
+                    light[f] = 1f;
+                    continue;
+                }
                 var uv = (uvs[triangles[f * 3]] + uvs[triangles[f * 3 + 1]] + uvs[triangles[f * 3 + 2]]) / 3f;
-                var color = texture != null && texture.isReadable ? texture.GetPixelBilinear(uv.x, uv.y) : Color.grey;
+                var color = texture.isReadable ? texture.GetPixelBilinear(uv.x, uv.y) : Color.grey;
                 Color.RGBToHSV(color, out float hue, out float saturation, out _);
                 moss[f] = saturation > MossSaturation && hue > 0.12f && hue < 0.45f;
                 light[f] = Brightness(color);

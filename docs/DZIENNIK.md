@@ -1925,3 +1925,13 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** mapy 475646 i 234225 w południe (las liściasty, wierzby nad rzeką), konsola bez błędów. Noc obejrzana przed ostatnią drobną korektą barwy.
 - **Nie sprawdzone:** drzewa w śniegu z bliska, świt i zmierzch. Płynności nie porównywano wprost z poprzednią wersją; po zmianie 10–16 ms na klatkę w małym oknie gry.
 - **Co można zmienić:** skrajne kolory palet i siłę w `CrownMaterial`.
+
+## 2026-12-28 — Kamienie, kłody, pniaki i lilie z paczki Quaternius
+
+- **Decyzja gracza:** z paczki „Ultimate Nature Pack” (Quaternius, CC0) wchodzi 14 kamieni (7 szarych, 7 z mchem), 2 kłody, 2 pniaki i lilia wodna. Rośliny o dużych liściach i trawa z paczki nie. Lista była pokazana graczowi przed dodaniem.
+- **Gdzie są:** szare kamienie na łąkach, piargach, w wodzie i jako duże głazy; z mchem w lasach i przy wodospadach. Mieszają się z kamieniami z Meshy (te zostają). Kłody i pniaki zastąpiły bryły z kodu. Lilie: liście i kwiaty z modelu, kwiaty białe, żółte i nowe różowe.
+- **Pliki:** `Assets/Resources/Rocks/Skala`, `Rocks/SkalaMech`, `Assets/Resources/Props`, kod `VegetationView.PackModels.cs`, licencja `docs/licencje`. Modele nie mają tekstur, więc części rozpoznaje się po nazwach materiałów, a kolory daje gra.
+- **Propozycja Claude:** kłody są krótsze i grubsze niż dotąd (długość × 0,6, grubość × 1,35), żeby huby i sęki się nie rozciągały. Liczba i miejsca wszystkiego bez zmian.
+- **Wydajność:** więcej wersji kamieni to więcej kwadratów do sprawdzania; pierwszy pomiar był o ok. 3 ms wolniejszy. Teraz za dalekie kwadraty są odrzucane tanim testem (`Layer.Draw`). Mediana klatki przed i po, średnio z 7 ujęć: mapa 475646 11,0 i 10,8 ms, mapa 252717 10,7 i 12,8 ms. Na drugiej mapie zostaje więc ok. 2 ms, przyczyna nieustalona.
+- **Sprawdzone w Unity:** obie mapy w południe, konsola bez błędów z gry.
+- **Nie sprawdzone:** noc, wodospad i przełom z nowymi kamieniami, testy symulacji (jej kod bez zmian).
