@@ -56,7 +56,7 @@ namespace Osada.View
         static readonly Color DwarfPineColor = new Color32(56, 88, 54, 255);   // kosodrzewina: ciemne igły
         static readonly Color HeathShrubColor = new Color32(108, 128, 62, 255); // krzewinki (borówki) na hali
         static readonly Color SaplingLeafColor = new Color32(92, 128, 54, 255); // młody buk: jasna zieleń
-        static readonly Color StoneColor = new Color32(138, 134, 124, 255);   // kamień na łące: jasnoszary
+        static readonly Color StoneColor = new Color32(130, 133, 132, 255);   // kamień na łące: szary (ciepłe światło i tak go ociepla)
         static readonly Color MossyColor = new Color32(98, 104, 84, 255);     // głaz w lesie: szary z mchem
         static readonly Color OutcropColor = new Color32(128, 122, 112, 255); // skałka: ciepła szarość
         // Skałki z tej samej skały co góry mapy [decyzja gracza]: granit szary, wapień jasny, piaskowiec ciepły.
@@ -67,9 +67,9 @@ namespace Osada.View
             Bedrock.Sandstone => new Color32(140, 124, 100, 255),
             _ => OutcropColor
         };
-        static readonly Color ErraticColor = new Color32(120, 118, 108, 255); // głaz narzutowy: szary, z porostami
-        static readonly Color PebbleColor = new Color32(146, 142, 132, 255);  // kamyki: jasne
-        static readonly Color PebbleDarkColor = new Color32(112, 108, 100, 255); // kamyki: ciemniejsze
+        static readonly Color ErraticColor = new Color32(114, 117, 115, 255); // głaz narzutowy: szary, z porostami
+        static readonly Color PebbleColor = new Color32(140, 142, 139, 255);  // kamyki: jasne
+        static readonly Color PebbleDarkColor = new Color32(106, 108, 106, 255); // kamyki: ciemniejsze
         // [propozycja Claude] Uschnięte drzewo: wyblakłe, srebrzystoszare drewno bez kory, a przy wodzie,
         // na złamaniach i w środku pniaka ciemne, mokre i omszałe.
         static readonly Color DeadWoodColor = new Color32(128, 120, 106, 255);
@@ -636,7 +636,7 @@ namespace Osada.View
             foreach (var rock in map.Rocks)
             {
                 float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
-                float s = rock.Size;
+                float s = rock.Size * SizeChange(rock);
                 Vector3 scale;
                 Quaternion rotation;
                 if (rock.Kind == RockKind.Outcrop)

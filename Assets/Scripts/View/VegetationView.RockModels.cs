@@ -27,7 +27,7 @@ namespace Osada.View
         const float OutcropFlatness = 1.4f;   // to samo dla skałek
         const float MossSaturation = 0.35f;   // od jakiego nasycenia żółtozielona ściana to mech
 
-        static readonly Color ForestRockColor = new Color32(104, 100, 90, 255);  // głaz w lesie pod mchem
+        static readonly Color ForestRockColor = new Color32(100, 101, 97, 255);  // głaz w lesie pod mchem
         static readonly Color LichenColor = new Color32(122, 126, 78, 255);      // porosty na dużych głazach
 
         // [rodzaj][wersja][poziom szczegółów 0–2]
@@ -125,8 +125,31 @@ namespace Osada.View
                 : models.Select(m => m.Skip(first).Take(distances.Length).ToArray()).ToArray();
             return new Species(lods, new[]
             {
-                null, NewMaterial(name, rock, 1f, toned: true, tint: RockTint), NewMaterial(name + "Moss", moss, 1f, toned: true, tint: RockTint)
+                null, GreyRock(name, rock), NewMaterial(name + "Moss", moss, 1f, toned: true, tint: RockTint)
             }, distances);
+        }
+
+        // [decyzja gracza 2026-12-29] Kamienie mają różne wielkości i odcienie szarego, ale bez przesady. [liczby: propozycja Claude]
+        // Zwykłe kamienie 0,65–1,5 raza, głazy w lesie 0,8–1,25, wielkie głazy i skałki 0,88–1,15 (i tak są duże).
+        // Tylko wygląd: rozmiar w symulacji (Rocks.cs) bez zmian.
+        static float SizeChange(RockData rock)
+        {
+            float t = Hash01(rock.X, rock.Z, 81);
+            return rock.Kind == RockKind.Stone ? Mathf.Lerp(0.65f, 1.5f, t) : rock.Kind == RockKind.Boulder ? Mathf.Lerp(0.8f, 1.25f, t)
+                : Mathf.Lerp(0.88f, 1.15f, t);
+        }
+
+        Texture2D greyPalette;
+
+        // Od jaśniejszej, ciepłej szarości po ciemniejszą, chłodną; każdy kamień losowo, z położenia.
+        Material GreyRock(string name, Color color)
+        {
+            var m = NewMaterial(name, color, 1f, toned: true, tint: 0.3f);
+            if (greyPalette == null)
+                greyPalette = Own(BuildTonePalette("GreyTonePalette", new Color(1.6f, 1.57f, 1.48f), new Color(0.46f, 0.49f, 0.55f)));
+            m.SetTexture("_BaseMap", greyPalette);
+            m.SetFloat("_TreeTint", 0.9f);
+            return m;
         }
 
         const float RockTint = 0.6f;   // jak bardzo kamienie różnią się między sobą odcieniem (drzewa: CrownMaterial)

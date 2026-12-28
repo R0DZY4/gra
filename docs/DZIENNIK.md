@@ -1977,3 +1977,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Policzone na mapie 475646 (9349 kamieni, bez kamyków, wody i śniegu):** ten sam kształt bliżej niż 6 m miało 752 kamieni, teraz 0; bliżej niż 12 m 1511, teraz 6. Liczone tym samym przepisem poza grą.
 - **Skałki z piaskowca** miały jeden kształt, więc dostały też bryły wapienne w kolorze piaskowca **[propozycja Claude]**.
 - **Sprawdzone w Unity:** mapa 475646 w południe, konsola bez błędów. **Nie sprawdzone:** noc, mapa z piaskowcem, brody i wodospad.
+
+## 2026-12-29 — Kamienie w różnych wielkościach i odcieniach szarego
+
+- **Decyzja gracza:** kamienie mają się różnić wielkością i odcieniem szarego, ale bez przesady.
+- **Wielkość [liczby: propozycja Claude]:** zwykłe kamienie 0,65–1,5 raza, głazy w lesie 0,8–1,25, duże głazy i skałki 0,88–1,15 (`SizeChange`). Tylko wygląd: rozmiar zapisany w symulacji się nie zmienia.
+- **Odcień:** od jasnej, ciepłej szarości po ciemną, chłodną, z położenia kamienia (`GreyRock`). Podstawowy kolor kamieni przesunięty z beżowego na szary, bo ciepłe światło robiło je brązowawe. Skałki trzymają się koloru skały gór mapy, więc przy piaskowcu są beżowe.
+- **Pierwsza próba była za słaba:** różnic prawie nie było widać.
+- **Sprawdzone w Unity:** mapy 475646 i 234225 (piaskowiec) w południe, konsola bez błędów. **Nie sprawdzone:** noc, brody i wodospad.
