@@ -1813,3 +1813,14 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Zwisająca brzoza rzadziej (decyzja gracza):** `brzoza_09_zwisajaca` 4 razy rzadziej niż inne brzozy (liczba 4: propozycja Claude). Na losowej mapie z 2276 brzozami 38 zamiast 179, policzone wzorem z gry. Wpis w `RareModels`.
 - **Brązowe łaty na koronie wierzby (zgłosił gracz):** `wierzba_2_odmiana` miała część korony w kolorze kory. To był skutek wcześniejszej poprawki `BarkByHue`: jedna kępa ma cieplejszy odcień. Teraz osobny kawałek modelu z samych liści (co najmniej 98% ścian) nigdy nie jest korą. Zniknęło też po 1–5 brązowych ścian z koron kilku klonów, olch i dębów.
 - **Sprawdzone w Unity:** 11 wierzb z trzech stron i 47 innych drzew z jednej, konsola bez błędów. Bez pomiaru fps.
+
+## 2026-12-28 — Rzeka: spokojniejsze błyski, widoczny nurt, poszarpana piana
+
+- **Co się zmieniło (decyzja gracza: wygląd wody bez ruszania koryta, kolory na razie zostają):** wszystko w `Assets/Shaders/Water.shader`.
+  - **Błyski słońca:** duże białe plamki na całej rzece zastąpiły drobne iskry w pasie pod słońce. Z wysoka iskry znikają i zostaje miękki połysk.
+  - **Nurt:** jaśniejsze i ciemniejsze smugi płyną wzdłuż prądu i skręcają z zakolem. Przy brzegu i na stojącej wodzie ich nie ma.
+  - **Piana:** zamiast równej białej obwódki poszarpane kawałki. Im szybszy nurt przy brzegu, tym jest jej więcej. Na bystrzach pasma piany.
+  - **Odbicia:** z góry mocniejsze, a na falach spokojniejsze.
+- **Skutek uboczny:** te same błyski mają jeziora i bagna. Ciemna woda bagna mniej błyszczy pod słońce.
+- **Co można zmienić (materiał `Water`):** `Current streaks strength` (0,7: siła smug), `Current streaks: noise tile` (22 m: ich wielkość), `River reflection seen from above` (0,2), `Sun highlight strength` (1,4).
+- **Sprawdzone w Unity:** stara i nowa woda w tych samych ujęciach rano, w południe i po południu, bród, konsola bez błędów shadera. Przełom i bagno tylko na próbnej kopii siatki, bo ta mapa ich nie ma. Kadr prawie z samej wody 1920×1080: 22,8 ms przed, 23,0 ms po. Bez sprawdzenia odbić drzew z bliska, wodospadu i ruchu na filmie.

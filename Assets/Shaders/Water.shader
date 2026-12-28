@@ -10,6 +10,7 @@
 //   - Głębokość: z tekstury głębi kamery liczymy, ile wody jest pod lustrem w pionie (do piany i brzegu)
 //     i wzdłuż promienia widzenia (do koloru). Płytko woda jest jasna, turkusowa i przejrzysta, głęboko ciemniejsza.
 //   - Przy brzegu woda rytmicznie podchodzi i cofa się, a za nią przesuwa się pasek piany.
+//   - Nurt widać po smugach: jaśniejszych i ciemniejszych pasmach wzdłuż prądu, które płyną z wodą.
 //   - Światło: rozproszone z cieniami, błyski słońca (Blinn-Phong) i odbicie zależne od kąta patrzenia (Fresnel):
 //     brzegi, drzewa i góry z obrazu sceny (odbicie w ekranie), a reszta to niebo.
 Shader "Osada/Water"
@@ -37,6 +38,10 @@ Shader "Osada/Water"
         _SunGloss ("Sun highlight sharpness", Float) = 180
         _SunStrength ("Sun highlight strength", Float) = 1.4
         _SkyReflection ("Sky reflection", Range(0, 1)) = 0.5
+        _TopReflection ("River reflection seen from above", Range(0, 0.5)) = 0.2
+
+        _StreakScale ("Current streaks: noise tile (m)", Float) = 22
+        _StreakStrength ("Current streaks strength", Range(0, 1)) = 0.7
     }
 
     SubShader
@@ -87,6 +92,9 @@ Shader "Osada/Water"
                 float _SunGloss;
                 half _SunStrength;
                 half _SkyReflection;
+                half _TopReflection;
+                float _StreakScale;
+                half _StreakStrength;
             CBUFFER_END
             half _OsadaNight;   // 0 dzień, 1 noc (ustawia SkyView)
 
@@ -128,6 +136,17 @@ Shader "Osada/Water"
             {
                 half4 t = SAMPLE_TEXTURE2D(_NormalMap, sampler_NormalMap, uv);
                 return half3(t.rg * 2 - 1, t.a);
+            }
+
+            // Smugi nurtu: szum piany uśredniony wzdłuż kierunku nurtu, więc plamki rozciągają się w pasma
+            // równoległe do prądu. Nie obracamy współrzędnych tekstury, bo na zakolach rozrywałoby to wzór.
+            half SampleStreak(float2 p, float2 dir)
+            {
+                half sum = 0;
+                [unroll]
+                for (int k = -3; k <= 3; k++)
+                    sum += SampleWave((p + dir * (k * 1.7)) / _StreakScale).z;
+                return sum / 7;
             }
 
             // Odbicie w ekranie: idziemy odbitym promieniem od lustra coraz dłuższymi krokami i patrzymy, czy punkt
@@ -212,6 +231,20 @@ Shader "Osada/Water"
                 // Bród (decyzja gracza: jak prawdziwy): płytka woda na kamieniach jest mocno pomarszczona.
                 half ford = input.ford;
                 nxy *= 1 + 0.2 * ford;
+
+                // Smugi nurtu płyną dłuższym cyklem niż fale, żeby pasma zdążyły wyraźnie przesunąć się z prądem.
+                // Bez nurtu (przy brzegu, na jeziorze i bagnie) zanikają.
+                float streakT = _Time.y / (_FlowCycle * 3);
+                float streakA = frac(streakT), streakB = frac(streakT + 0.5);
+                half sA = 1 - abs(1 - 2 * streakA);
+                float2 flowDir = flow / max(speed, 0.001);
+                half streakRaw = SampleStreak(xz - flow * _FlowCycle * 3 * streakA, flowDir) * sA
+                               + SampleStreak(xz - flow * _FlowCycle * 3 * streakB + float2(7.3, 13.1), flowDir) * (1 - sA);
+                // Średnia dwóch faz ma mniejszy kontrast niż jedna faza; wyrównujemy go, żeby smugi nie pulsowały.
+                streakRaw = 0.55 + (streakRaw - 0.55) / sqrt(sA * sA + (1 - sA) * (1 - sA));
+                half streak = smoothstep(0.42, 0.7, streakRaw);
+                half current = smoothstep(0.1, 0.5, speed) * (1 - still);
+                nxy *= 1 + (streak - 0.5) * 1.2 * _StreakStrength * current;
                 half3 normalWS = normalize(half3(nxy.x, 1, nxy.y));
 
                 // Szum piany płynie z wodą (osobna skala, żeby nie pokrywał się z falami).
@@ -254,7 +287,7 @@ Shader "Osada/Water"
                 // prawdziwej wodzie: z góry woda jest przejrzysta, pod małym kątem prawie lustrem.
                 half3 viewWS = -rayDir;
                 // Do odbicia fale są łagodniejsze niż do światła, żeby odbite brzegi drżały, a nie rozpadały się.
-                half3 reflN = normalize(lerp(half3(0, 1, 0), normalWS, 0.45));
+                half3 reflN = normalize(lerp(half3(0, 1, 0), normalWS, lerp(0.3, 0.45, still)));
                 float3 reflDir = reflect(rayDir, reflN);
                 half3 sky = GlossyEnvironmentReflection(reflDir, 0.08h, 1.0h);
                 sky *= 1 - 0.6 * _OsadaNight;   // nocą niebo w wodzie ciemniejsze (SkyView)
@@ -267,32 +300,51 @@ Shader "Osada/Water"
                 // odbija się w niej słabiej, a brzegi, drzewa i trzciny mocniej, bo to one dają realizm.
                 // Stała dokładka odbicia (żeby z góry było coś widać) na bagnie jest mała: z góry widać ciemną, torfową
                 // wodę, a pod małym kątem lustro z trzcinami, drzewami i niebem (Fresnel).
-                half reflection = saturate((fresnel + lerp(0.1, 0.03, still)) * _SkyReflection * 2) * (1 - 0.5 * ford);
+                half reflection = saturate((fresnel + lerp(_TopReflection, 0.03, still)) * _SkyReflection * 2) * (1 - 0.5 * ford);
                 reflected *= lerp(1, 0.75, still * (1 - hit.a));   // niebo w ciemnej, mętnej wodzie przygaszone
                 color = lerp(color, reflected, reflection);
+                // Smugi nurtu: tylko jasność, barwa wody zostaje.
+                color *= 1 + (streak - 0.5) * 0.7 * _StreakStrength * current;
                 alpha = max(alpha, reflection);
 
-                // --- Piana: pasek przy brzegu (idzie za falą).
-                half shore = 1 - saturate(shoreDepth / _FoamDepth);
+                // --- Piana przy brzegu (idzie za falą). Szeroka i gęsta tylko tam, gdzie woda uderza w brzeg szybkim
+                // nurtem (zewnętrzna strona zakola, przełom, bród). Przy spokojnym brzegu cienka krawędź,
+                // którą wolny szum (plamy co kilkanaście metrów) przerywa, więc nie ma równej białej obwódki.
+                half force = saturate(smoothstep(0.3, 0.8, speed) + ford * 0.6);
+                half patches = smoothstep(0.3, 0.7, SampleWave(xz / 90 + float2(0.41, 0.17)).z);
+                half shore = 1 - saturate(shoreDepth / (_FoamDepth * lerp(0.35, 1.2, force)));
+                half shoreAmount = lerp(0.35 + 0.35 * patches, 0.75 + 0.45 * patches, force);
                 // Siła piany (0..1) mówi, jaką część powierzchni piana zakrywa: piana pojawia się najpierw
                 // tam, gdzie szum jest najwyższy, więc przy małej sile to pojedyncze strzępy, a nie biała plama.
-                half shoreFoam = saturate((shore * shore * 1.4 * input.color.g - (1 - foamNoise)) * 6);
+                half shoreFoam = saturate((shore * shore * shoreAmount * input.color.g - (1 - foamNoise)) * 6);
                 // Biała woda (wodospad i kocioł pod nim): gdzie nurt jest bardzo szybki, piana kryje prawie wszystko.
                 half white = saturate((speed - 2.5) / 2.0);
                 half whiteFoam = saturate((white * 1.4 - (1 - foamNoise) * 0.8) * 3);
                 // Bród: piana na kamieniach, w drobnych płatach i smugach płynących z nurtem.
                 half fordFoam = saturate((ford * 0.12 - (1 - foamNoise)) * 5) * 0.7;
-                half foam = max(max(shoreFoam, whiteFoam), fordFoam);
+                // Bystrza: zanim woda zrobi się cała biała, piana układa się w pasma wzdłuż prądu.
+                half rapid = smoothstep(1.2, 2.6, speed) * (1 - still);
+                half rapidFoam = saturate((rapid * 0.75 - (1 - streak * foamNoise)) * 4) * 0.8;
+                half foam = max(max(shoreFoam, whiteFoam), max(fordFoam, rapidFoam));
                 half3 foamLit = _FoamColor.rgb * (SampleSH(half3(0, 1, 0)) * 0.5 + light.color * (0.5 + 0.5 * shadow));
                 foamLit *= lerp(1, 0.8 + 0.2 * foamNoise, white);   // smugi w spadającej wodzie
                 color = lerp(color, foamLit, foam);
                 alpha = lerp(alpha, 1, foam);
 
-                // --- Błyski słońca na falach (nie na pianie i nie w cieniu).
+                // --- Błyski słońca (nie na pianie i nie w cieniu): miękki połysk i drobne iskry, tylko w pasie,
+                // w którym gładka woda odbijałaby słońce w stronę kamery. Iskry mają wielkość kilku centymetrów,
+                // więc z daleka, gdy piksel jest większy od nich, zanikają i zostaje sam połysk (bez migotania).
                 half3 h = normalize(light.direction + viewWS);
-                half nh = saturate(dot(normalWS, h));
-                half spec = pow(nh, _SunGloss) * _SunStrength;
-                spec += pow(nh, _SunGloss * 6) * _SunStrength * 2; // drobne iskry
+                half path = smoothstep(0.8, 1.0, dot(reflect(rayDir, float3(0, 1, 0)), light.direction));
+                half3 fine = SampleWave((xz - shiftA) / (_WaveScale * 0.21)) * wA
+                           + SampleWave((xz - shiftB) / (_WaveScale * 0.21) + float2(0.53, 0.19)) * (1 - wA);
+                half3 softN = normalize(half3(nxy.x * 0.5, 1, nxy.y * 0.5));
+                half3 sparkN = normalize(half3(nxy.x + fine.x * 0.3, 1, nxy.y + fine.y * 0.3));
+                float pixelMeters = length(fwidth(xz));
+                half sparkFade = 1 - smoothstep(0.04, 0.2, pixelMeters);
+                half sheen = pow(saturate(dot(softN, h)), _SunGloss * 0.35) * 0.1 * (1 - 0.75 * still);   // ciemna woda bagna nie robi się mleczna
+                half spark = pow(saturate(dot(sparkN, h)), _SunGloss * 8) * sparkFade;
+                half spec = (sheen + spark) * path * _SunStrength;
                 color += light.color * spec * shadow * (1 - foam);
                 alpha = saturate(alpha + spec * shadow);
 
