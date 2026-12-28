@@ -71,7 +71,7 @@ namespace Osada.View
             }, distances);
         }
 
-        const float RockTint = 0.6f;   // jak bardzo kamienie różnią się między sobą odcieniem (drzewa: CrownTint)
+        const float RockTint = 0.6f;   // jak bardzo kamienie różnią się między sobą odcieniem (drzewa: CrownMaterial)
 
         // flatness: jak bardzo gra spłaszcza ten rodzaj; 0 = bryła zawsze o wysokości 1.
         // null: w folderze nie ma modeli.

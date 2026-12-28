@@ -148,7 +148,7 @@ namespace Osada.View
             if (toned)
             {
                 if (tonePalette == null)
-                    tonePalette = Own(BuildTonePalette());
+                    tonePalette = Own(BuildTonePalette("TreeTonePalette", new Color(1.08f, 1.03f, 0.85f), new Color(0.9f, 0.98f, 1.12f)));
                 m.SetTexture("_BaseMap", tonePalette);
                 // UV 0 (bez odcienia) trafia w środek palety, gdzie kolor jest bez zmian.
                 m.SetTextureScale("_BaseMap", Vector2.one);
@@ -159,19 +159,35 @@ namespace Osada.View
             return m;
         }
 
-        Texture2D tonePalette;
+        // [decyzja gracza 2026-12-28] W grupie drzew liściastych widać różnice koloru między drzewami: każda korona ma własny,
+        // losowy odcień (_TreeTint), tylko z gamy zieleni, bez żółci i złota. [kolory i siła: propozycja Claude] Liściaste od jasnej,
+        // limonkowej po ciemną, szmaragdową zieleń; świerki słabiej, żeby zostały ciemnozielone.
+        Material CrownMaterial(string name, Color color, float brightness, float flutter = LeafFlutter, bool conifer = false)
+        {
+            var m = NewMaterial(name, color, brightness, TreeSway, flutter, true, CrownPatches);
+            if (leafPalette == null)
+            {
+                leafPalette = Own(BuildTonePalette("LeafTonePalette", new Color(0.95f, 1.4f, 0.55f), new Color(0.32f, 0.7f, 0.95f)));
+                needlePalette = Own(BuildTonePalette("NeedleTonePalette", new Color(1.05f, 1.35f, 0.8f), new Color(0.6f, 0.9f, 1.35f)));
+            }
+            m.SetTexture("_BaseMap", conifer ? needlePalette : leafPalette);
+            m.SetFloat("_TreeTint", conifer ? 0.7f : 1f);
+            return m;
+        }
+
+        const float CrownPatches = 0.5f;   // siła łagodnych płatów koloru w lesie (drzewa obok siebie podobne)
+
+        Texture2D tonePalette, leafPalette, needlePalette;
 
         // [propozycja Claude] Paleta odcieni drzew (decyzja gracza z 2026-12-11: niejednolite kolory), mnożona przez kolor materiału.
         // Poziomo jasność: od 0,7 (u = 0) przez 1 (środek) do 1,3 (u = 1). Pionowo barwa: żółtawa (v = 0),
         // bez zmian (środek), sinawa (v = 1). Środek palety jest dokładnie biały.
-        static Texture2D BuildTonePalette()
+        static Texture2D BuildTonePalette(string name, Color yellow, Color blue)
         {
             const int size = 32;
-            var yellow = new Color(1.08f, 1.03f, 0.85f);
-            var blue = new Color(0.9f, 0.98f, 1.12f);
             var texture = new Texture2D(size, size, TextureFormat.RGBAHalf, false, true)
             {
-                name = "TreeTonePalette", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
+                name = name, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
             };
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
@@ -192,7 +208,7 @@ namespace Osada.View
         const float BushSway = 0.04f, BushFlutter = 0.025f;
         internal const float ReedSway = 0.09f, SedgeSway = 0.08f, FernSway = 0.05f, StemFlutter = 0.03f;
 
-        // [propozycja Claude] Siła odcienia każdego drzewa w koronach (OsadaTreeTone w VegetationWind.hlsl); 0 = wyłączony.
+        // [propozycja Claude] Siła odcienia każdego krzaka (OsadaTreeTone w VegetationWind.hlsl); 0 = wyłączony.
         // 1,6 ustawione na oko po zrzutach z gry: przy 1 różnice były prawie niewidoczne.
         const float CrownTint = 1.6f;
 
@@ -246,23 +262,23 @@ namespace Osada.View
             var logs = new Species(logLods, deadMaterials, LogLods);
             var stumps = new Species(stumpLods, deadMaterials, LogLods);
             var trunk = NewMaterial("Trunk", TrunkColor, brightness, TreeSway, toned: true);
-            var conifers = new Species(coniferLods, new[] { trunk, NewMaterial("Conifer", ConiferColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var conifers = new Species(coniferLods, new[] { trunk, CrownMaterial("Conifer", ConiferColor, brightness, conifer: true) }, TreeLods);
             // [decyzja gracza] Drzewa na śniegu (wysoko w górach) są lekko przyprószone: korona wyraźnie jaśniejsza, biaława.
-            var snowyConifers = new Species(coniferLods, new[] { trunk, NewMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var snowyDeciduous = new Species(deciduousLods, new[] { trunk, NewMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var deciduous = new Species(deciduousLods, new[] { trunk, NewMaterial("Deciduous", DeciduousColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var willows = new Species(willowLods, new[] { trunk, NewMaterial("Willow", WillowColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var alders = new Species(alderLods, new[] { trunk, NewMaterial("Alder", AlderColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var solitary = new Species(solitaryLods, new[] { trunk, NewMaterial("Solitary", SolitaryColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var snowyConifers = new Species(coniferLods, new[] { trunk, CrownMaterial("SnowyConifer", Color.Lerp(ConiferColor, SnowDust, 0.42f), brightness, conifer: true) }, TreeLods);
+            var snowyDeciduous = new Species(deciduousLods, new[] { trunk, CrownMaterial("SnowyDeciduous", Color.Lerp(DeciduousColor, SnowDust, 0.42f), brightness) }, TreeLods);
+            var deciduous = new Species(deciduousLods, new[] { trunk, CrownMaterial("Deciduous", DeciduousColor, brightness) }, TreeLods);
+            var willows = new Species(willowLods, new[] { trunk, CrownMaterial("Willow", WillowColor, brightness) }, TreeLods);
+            var alders = new Species(alderLods, new[] { trunk, CrownMaterial("Alder", AlderColor, brightness) }, TreeLods);
+            var solitary = new Species(solitaryLods, new[] { trunk, CrownMaterial("Solitary", SolitaryColor, brightness) }, TreeLods);
             var birches = new Species(birchLods, new[]
             {
-                NewMaterial("BirchBark", BirchBarkColor, brightness, TreeSway, toned: true), NewMaterial("BirchLeaf", BirchLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint),
+                NewMaterial("BirchBark", BirchBarkColor, brightness, TreeSway, toned: true), CrownMaterial("BirchLeaf", BirchLeafColor, brightness),
                 NewMaterial("BirchMark", BirchMarkColor, brightness, TreeSway, toned: true)
             }, TreeLods);
             // [decyzja gracza 2026-12-13] Buk (jasnoszary pień), jesion i klon.
-            var beeches = new Species(beechLods, new[] { NewMaterial("BeechBark", BeechBarkColor, brightness, TreeSway, toned: true), NewMaterial("BeechLeaf", BeechLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
-            var ashes = new Species(ashLods, new[] { NewMaterial("AshBark", AshBarkColor, brightness, TreeSway, toned: true), NewMaterial("AshLeaf", AshLeafColor, brightness, TreeSway, LeafFlutter * 1.4f, true, CrownTint) }, TreeLods);
-            var maples = new Species(mapleLods, new[] { trunk, NewMaterial("MapleLeaf", MapleLeafColor, brightness, TreeSway, LeafFlutter, true, CrownTint) }, TreeLods);
+            var beeches = new Species(beechLods, new[] { NewMaterial("BeechBark", BeechBarkColor, brightness, TreeSway, toned: true), CrownMaterial("BeechLeaf", BeechLeafColor, brightness) }, TreeLods);
+            var ashes = new Species(ashLods, new[] { NewMaterial("AshBark", AshBarkColor, brightness, TreeSway, toned: true), CrownMaterial("AshLeaf", AshLeafColor, brightness, LeafFlutter * 1.4f) }, TreeLods);
+            var maples = new Species(mapleLods, new[] { trunk, CrownMaterial("MapleLeaf", MapleLeafColor, brightness) }, TreeLods);
 
             var random = new System.Random(seed);
             foreach (var tree in trees)

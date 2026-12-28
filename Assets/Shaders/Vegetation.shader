@@ -10,6 +10,7 @@ Shader "Osada/Vegetation"
         _Flutter("Leaf flutter (m)", Float) = 0
         // Odcień każdego drzewa (VegetationWind.hlsl): 0 = wyłączony.
         _TintVariation("Tint variation", Float) = 0
+        _TreeTint("Own tint of every tree", Float) = 0
         // Specular vs Metallic workflow
         _WorkflowMode("WorkflowMode", Float) = 1.0
 

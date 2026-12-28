@@ -1915,3 +1915,13 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** model 08 z czterech stron i w grze (mapa 475646, południe), pozostałe trzy tylko jako modele, z jednej lub dwóch stron. Konsola bez błędów.
 - **Nie sprawdzone:** płynność (zmiana dotyczy ok. 100 trójkątów jednego modelu) i kołysanie nowych gałęzi przy silnym wietrze.
 - **Zostało:** na wierzbie 07 część końcówek trzyma się na bardzo cienkich niteczkach, a na 09 końcówki mają brązowe plamki. Tak jest w modelach z Meshy.
+
+## 2026-12-28 — Każde drzewo w innym odcieniu zieleni
+
+- **Decyzja gracza:** w grupie drzew liściastych ma być widać różnice koloru między drzewami, a kolor każdego jest losowy, tylko z gamy zieleni.
+- **Co się zmieniło:** dawniej odcień zależał głównie od miejsca w lesie, więc sąsiednie drzewa były podobne. Teraz każda korona ma własny odcień (`_TreeTint` w `VegetationWind.hlsl`, `CrownMaterial` w `VegetationView.cs`): liściaste od jasnej, limonkowej po ciemną, szmaragdową zieleń, świerki słabiej. Odcień wynika z położenia, więc na tej samej mapie drzewo ma zawsze ten sam kolor.
+- **Odrzucone próby:** wersje z żółtymi i złotymi drzewami; w pierwszej zielonej wersji jasny jesion wpadał jeszcze w żółty.
+- **Bez zmian:** krzaki, kamienie, pnie, kształty i rozmieszczenie drzew.
+- **Sprawdzone w Unity:** mapy 475646 i 234225 w południe (las liściasty, wierzby nad rzeką), konsola bez błędów. Noc obejrzana przed ostatnią drobną korektą barwy.
+- **Nie sprawdzone:** drzewa w śniegu z bliska, świt i zmierzch. Płynności nie porównywano wprost z poprzednią wersją; po zmianie 10–16 ms na klatkę w małym oknie gry.
+- **Co można zmienić:** skrajne kolory palet i siłę w `CrownMaterial`.
