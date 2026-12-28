@@ -628,23 +628,47 @@ namespace Osada.View
                 Finish(layer);
         }
 
+        // [decyzja gracza 2026-12-28] Modele, które mają się trafiać rzadziej niż inne wersje gatunku: ile razy rzadziej.
+        static readonly Dictionary<string, int> RareModels = new Dictionary<string, int>
+        {
+            { "lisciaste_07_stary", 4 },   // [propozycja Claude: 4] stary dąb z uciętym pniem, zbyt charakterystyczny na częste powtórki
+        };
+
         // Gatunek drzewa: osobna warstwa na każdą wersję kształtu, wspólne materiały.
         sealed class Species
         {
             public readonly Layer[] Variants;
+            readonly int[] rarity;   // co które drzewo z tą wersją ją zatrzymuje; 1 = każde
 
             public Species(Mesh[][] lods, Material[] materials, float[] lodDistance)
             {
                 Variants = new Layer[lods.Length];
+                rarity = new int[lods.Length];
                 for (int v = 0; v < lods.Length; v++)
+                {
                     Variants[v] = new Layer(lods[v], materials, lodDistance);
+                    // Bryły z modelu nazywają się jak plik, z poziomem szczegółów na końcu („lisciaste_07_stary_0”).
+                    string name = lods[v][0].name;
+                    int end = name.LastIndexOf('_');
+                    rarity[v] = RareModels.TryGetValue(end > 0 ? name.Substring(0, end) : name, out int every) ? every : 1;
+                }
             }
 
             // Korona z wielu brył wystaje trochę ponad wysokość i szerokość drzewa: zapas, żeby kwadrat lasu
             // nie znikał z kadru za wcześnie.
-            // variant: los z położenia (VariantAt), dzielony przez liczbę wersji gatunku (modeli może być 1–4).
+            // variant: los z położenia (VariantAt), dzielony przez liczbę wersji gatunku.
             public void Add(int variant, Vector3 position, Matrix4x4 m, float height) =>
-                Variants[variant % Variants.Length].Add(position, m, height * 1.3f);
+                Variants[Pick(variant)].Add(position, m, height * 1.3f);
+
+            int Pick(int variant)
+            {
+                int count = Variants.Length, v = variant % count, rest = variant / count;
+                if (count == 1 || rest % rarity[v] == 0)
+                    return v;
+                // Rzadka wersja oddaje to drzewo jednej z pozostałych, po równo.
+                int other = rest / rarity[v] % (count - 1);
+                return other < v ? other : other + 1;
+            }
         }
 
         // Wołane co klatkę.

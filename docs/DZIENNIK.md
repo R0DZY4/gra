@@ -1772,3 +1772,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Naprawione zielone plamki na pniu:** prawie czarne ściany `brzoza_10` miały przypadkową zieloną barwę i gra brała je za liście. U brzozy ciemne ściany to zawsze kora; próg nasycenia liści brzozy i buka podniesiony do 0,3 (kilka ścian kory na starszych modelach też było zielonych).
 - `docs/meshy-prompty-drzewa.md`: razem 57 z 90 drzew. Paczki skopiowane do `Meshy_archiwa/drzewa_2026-12-28`, folder `G:\drzewa` nieruszony.
 - **Sprawdzone w Unity:** każde nowe drzewo z dwóch stron, brzozy i buki dodatkowo z czterech, zrzut lasu z bukami, jesionami i klonami (mapa 831256), konsola bez błędów. Bez pomiaru fps.
+
+## 2026-12-28 — Stary dąb trafia się rzadziej
+
+- **Co się zmieniło (decyzja gracza):** `lisciaste_07_stary` (gruby pień ucięty na środku i kikuty konarów) pojawia się 4 razy rzadziej niż inne dęby. Liczba 4 to propozycja Claude.
+- Na losowej mapie z 8512 dębami: było 798 (9,4%), jest 214 (2,5%). Policzone tym samym wzorem co w grze. Zwolnione miejsca dostają po równo pozostałe dęby; żadne drzewo nie znika i pozostałe wyglądają jak przedtem.
+- **Co można zmienić:** lista `RareModels` w `VegetationView.cs`: nazwa modelu i ile razy rzadziej ma się trafiać. Można dopisać kolejne modele.
+- **Sprawdzone w Unity:** kompilacja i start gry, konsola bez błędów.
