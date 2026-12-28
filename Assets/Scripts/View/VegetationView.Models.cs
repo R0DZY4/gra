@@ -81,11 +81,12 @@ namespace Osada.View
             return bright > 0 ? sum / bright : -1f;
         }
 
+        const float GreyBark = 0.3f;        // próg nasycenia liści (leafSaturation) gatunków z korą bez koloru
         const float LeafHueSpread = 0.1f;   // o ile barwa liści może być bliższa brązu niż typowa barwa liści modelu
 
         // Żółtobrązowa kora trafia czasem w zakres barw liści. Próg stały by nie pomógł (klony mają i żółte, i zielone
-        // liście), więc liczy się typowa barwa liści tego modelu: ściana dużo bliższa brązu to kora. Nie dla brzozy:
-        // jej kora jest biała, a w koronie bywają żółte liście.
+        // liście), więc liczy się typowa barwa liści tego modelu: ściana dużo bliższa brązu to kora. Nie dla brzozy
+        // i buka: ich biała i szara kora różni się od liści samym nasyceniem, a w koronie bywają żółte i brunatne kępy.
         static void BarkByHue(float[] hues, ModelPart[] part)
         {
             var leaves = Enumerable.Range(0, part.Length).Where(f => part[f] == ModelPart.Crown).Select(f => hues[f]).OrderBy(h => h).ToList();
@@ -227,7 +228,7 @@ namespace Osada.View
                 if (marks && !leaf && texture != null && texture.isReadable)
                     light[f] = BarkLight(texture, uvs[triangles[f * 3]], uvs[triangles[f * 3 + 1]], uvs[triangles[f * 3 + 2]]);
             }
-            if (!marks)
+            if (leafSaturation < GreyBark)
                 BarkByHue(hues, part);
             if (strands)
                 WholeStrands(points, triangles, part, light);

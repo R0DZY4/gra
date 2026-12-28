@@ -1796,3 +1796,11 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Kreski na każdym pniu brzozy.** Kod rozpoznaje teraz osobne pnie i grube konary na tej samej wysokości (`StemRings`), więc brzoza z dwoma pniami ma kreski na obu.
 - `docs/meshy-prompty-drzewa.md`: 68 z 90 drzew. Komplet: świerk, dąb leśny, wierzba, olcha, brzoza.
 - **Sprawdzone w Unity:** 13 brzóz z dwóch stron i 50 innych drzew liściastych (bez wierzb) z jednej, konsola bez błędów. Bez zrzutu z lasu i bez pomiaru fps.
+
+## 2026-12-28 — Komplet buków
+
+- **Co się zmieniło (decyzja gracza):** 8 nowych buków z `G:\drzewa` (54 paczki były już w grze): `buk_03_lesny`, `04_rozwidlony`, `05_mlody`, `06_stary`, `07_pochylony`, `08_trzy_kepy`, `09_nisko`, `10_splaszczony`. Mają 728–996 trójkątów. Buk ma teraz 11 wersji.
+- **Numery dobrane po wyglądzie (propozycja Claude):** paczki miały ogólne nazwy. Najmniej pewne: `04_rozwidlony` (pień rozchodzi się na konary) i `10_splaszczony` (szeroka korona).
+- **Brunatne kępy na buku są liśćmi.** Meshy pomalowało część korony `buk_04` na brązowooliwkowo i gra brała ją za korę. Buki i brzozy mają korę bez koloru, więc o liściach decyduje u nich samo nasycenie (`GreyBark` w `VegetationView.Models.cs`).
+- `docs/meshy-prompty-drzewa.md`: 76 z 90 drzew. Brakuje samotnych dębów 8 i 9, jesionów 4–10 i klonów 5, 7–10.
+- **Sprawdzone w Unity:** 11 buków z dwóch stron, zrzut buczyny (mapa 490952), konsola bez błędów. Bez pomiaru fps.

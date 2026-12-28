@@ -13,7 +13,7 @@ Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Reso
 | Wierzba | 10 z 10 ✅ (i 1 dodatkowa) | — |
 | Olcha | 10 z 10 ✅ | — |
 | Brzoza | 10 z 10 ✅ | — |
-| Buk | 2 z 10 | 3–10 |
+| Buk | 10 z 10 ✅ | — |
 | Jesion | 3 z 10 | 4–10 |
 | Klon | 5 z 10 | 5, 7–10 |
 
@@ -331,7 +331,7 @@ Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trun
 Low-poly birch tree for a strategy game, maximum 1000 triangles. Slim white trunk with black horizontal marks, light airy crown made of large chunky clumps of bright green leaves. This version: crown offset to one side. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Buk — gotowe 2 z 10 (brakuje 3–10)
+## Buk — gotowe 10 z 10 ✅
 
 **1. `buk_01_jajowaty`** — ✅ w grze
 ```
@@ -343,42 +343,42 @@ Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: wide dome crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**3. `buk_03_lesny`**
+**3. `buk_03_lesny`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: tall forest beech with a long straight trunk and a small high crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**4. `buk_04_rozwidlony`**
+**4. `buk_04_rozwidlony`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: trunk forking into two. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**5. `buk_05_mlody`**
+**5. `buk_05_mlody`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: young beech with a compact crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**6. `buk_06_stary`**
+**6. `buk_06_stary`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: old beech with a massive trunk and a broad uneven crown. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**7. `buk_07_pochylony`**
+**7. `buk_07_pochylony`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: crown leaning to one side. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**8. `buk_08_trzy_kepy`**
+**8. `buk_08_trzy_kepy`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: crown made of three large clumps. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**9. `buk_09_nisko`**
+**9. `buk_09_nisko`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: low branches, the crown starts near the ground. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-**10. `buk_10_splaszczony`**
+**10. `buk_10_splaszczony`** — ✅ w grze
 ```
 Low-poly European beech tree for a strategy game, maximum 1000 triangles. Smooth light grey trunk, dense rounded crown made of large chunky clumps of green leaves. This version: slightly flattened top. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
