@@ -1806,3 +1806,10 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Sprawdzone w Unity:** 11 buków z dwóch stron, zrzut buczyny (mapa 490952), konsola bez błędów. Bez pomiaru fps.
 
 - **Później tego samego dnia (decyzja gracza):** samotny dąb zostaje przy 8 wersjach z promptów, bez `samotne_08_nisko` i `samotne_09_wiele_kep`. Ich prompty usunięte z `docs/meshy-prompty-drzewa.md`; plan to teraz 88 drzew, z czego 76 jest w grze. Brakuje jesionów 4–10 i klonów 5, 7–10.
+
+## 2026-12-28 — Płaska wierzba usunięta, zwisająca brzoza rzadziej
+
+- **Usunięta wierzba (decyzja gracza):** `wierzba_06_mloda` była płaska jak deska (0,18 grubości przy 0,77 szerokości; pozostałe wierzby mają co najmniej 0,48). Model i jej prompt usunięte; paczka zip zostaje w `Meshy_archiwa`. Wierzba ma 11 wersji. Plan to teraz 87 drzew, 75 w grze.
+- **Zwisająca brzoza rzadziej (decyzja gracza):** `brzoza_09_zwisajaca` 4 razy rzadziej niż inne brzozy (liczba 4: propozycja Claude). Na losowej mapie z 2276 brzozami 38 zamiast 179, policzone wzorem z gry. Wpis w `RareModels`.
+- **Brązowe łaty na koronie wierzby (zgłosił gracz):** `wierzba_2_odmiana` miała część korony w kolorze kory. To był skutek wcześniejszej poprawki `BarkByHue`: jedna kępa ma cieplejszy odcień. Teraz osobny kawałek modelu z samych liści (co najmniej 98% ścian) nigdy nie jest korą. Zniknęło też po 1–5 brązowych ścian z koron kilku klonów, olch i dębów.
+- **Sprawdzone w Unity:** 11 wierzb z trzech stron i 47 innych drzew z jednej, konsola bez błędów. Bez pomiaru fps.

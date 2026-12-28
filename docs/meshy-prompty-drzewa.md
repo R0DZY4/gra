@@ -1,4 +1,4 @@
-# Prompty do Meshy: drzewa do gry (9 gatunków, razem 88 wersji)
+# Prompty do Meshy: drzewa do gry (9 gatunków, razem 87 wersji)
 
 Przed generowaniem ustaw w Meshy **Target polycount: 1000** (albo Remesh na 1000) — to ustawienie naprawdę pilnuje limitu, sam prompt tylko podpowiada.
 Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Resources\Trees\<Gatunek>`. Gra sama wczyta nowe modele i wylosuje każde drzewo spośród wszystkich wersji.
@@ -10,7 +10,7 @@ Model zapisz pod nazwą podaną nad promptem (.fbx i .png) w `G:\gra\Assets\Reso
 | Świerk | 10 z 10 ✅ | — |
 | Samotny dąb | 8 z 8 ✅ | — |
 | Dąb (las liściasty) | 10 z 10 ✅ | — |
-| Wierzba | 10 z 10 ✅ (i 1 dodatkowa) | — |
+| Wierzba | 9 z 9 ✅ (i 1 dodatkowa) | — |
 | Olcha | 10 z 10 ✅ | — |
 | Brzoza | 10 z 10 ✅ | — |
 | Buk | 10 z 10 ✅ | — |
@@ -165,7 +165,7 @@ Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. V
 Low-poly solitary meadow oak tree for a strategy game, maximum 1000 triangles. Very wide spreading crown much wider than it is tall, short massive brown trunk, long horizontal limbs, 5 to 7 large chunky clumps of green leaves. This version: tall trunk, the crown starts high. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
-## Wierzba — gotowe 10 z 10 ✅ (i dodatkowa `wierzba_11_gesta`)
+## Wierzba — gotowe 9 z 9 ✅ (i dodatkowa `wierzba_11_gesta`; wersja 6 usunięta, bo była płaska)
 
 **1. `wierzba_01_placzaca`** — ✅ w grze
 ```
@@ -190,11 +190,6 @@ Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Shor
 **5. `wierzba_05_wielopniowa`** — ✅ w grze
 ```
 Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: several trunks growing from one base. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
-```
-
-**6. `wierzba_06_mloda`** — ✅ w grze
-```
-Low-poly riverside willow tree for a strategy game, maximum 1000 triangles. Short thick brown trunk, crown of hanging drooping branches made of large chunky clumps, green leaves (not grey, not pale). This version: young willow, slim and small. Flat shaded, large sharp faceted faces, simple solid colors, saturated green leaves. Single upright tree, trunk base at bottom center, no ground, no grass, no base plate.
 ```
 
 **7. `wierzba_07_stara`** — ✅ w grze

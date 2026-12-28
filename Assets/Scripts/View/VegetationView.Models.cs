@@ -87,25 +87,22 @@ namespace Osada.View
         // Żółtobrązowa kora trafia czasem w zakres barw liści. Próg stały by nie pomógł (klony mają i żółte, i zielone
         // liście), więc liczy się typowa barwa liści tego modelu: ściana dużo bliższa brązu to kora. Nie dla brzozy
         // i buka: ich biała i szara kora różni się od liści samym nasyceniem, a w koronie bywają żółte i brunatne kępy.
-        static void BarkByHue(float[] hues, ModelPart[] part)
+        static void BarkByHue(float[] hues, ModelPart[] part, int[] pieces)
         {
             var leaves = Enumerable.Range(0, part.Length).Where(f => part[f] == ModelPart.Crown).Select(f => hues[f]).OrderBy(h => h).ToList();
             if (leaves.Count == 0)
                 return;
             float lowest = leaves[leaves.Count / 2] - LeafHueSpread;
+            // Osobny kawałek z samych liści (kępa korony) zostaje listowiem, choćby miał cieplejszy odcień.
+            var (all, green) = CountPieces(pieces, part);
             for (int f = 0; f < part.Length; f++)
-                if (part[f] == ModelPart.Crown && hues[f] < lowest)
+                if (part[f] == ModelPart.Crown && hues[f] < lowest && green[pieces[f]] < all[pieces[f]] * 0.98f)
                     part[f] = ModelPart.Trunk;
         }
 
-        const float StrandShare = 0.15f;   // największy kawałek uznawany za gałązkę (część ścian modelu); pień jest większy
-        const float StrandLeaves = 0.6f;   // od jakiej części zielonych ścian cały kawałek jest listowiem
-
-        // Mały, osobny kawałek modelu w większości zielony staje się cały koroną: Meshy zostawia na końcach gałązek
-        // brązowe i szare plamy.
-        static void WholeStrands(List<Vector3> points, List<int> triangles, ModelPart[] part, float[] light)
+        // Numer kawałka każdej ściany; kawałek to ściany połączone wspólnymi punktami (te same położenia).
+        static int[] Pieces(List<Vector3> points, List<int> triangles)
         {
-            // Kawałki: ściany połączone wspólnymi punktami (te same położenia).
             var ids = new Dictionary<Vector3Int, int>();
             var parent = new List<int>();
             var corner = new int[triangles.Count];
@@ -119,34 +116,53 @@ namespace Osada.View
                     parent.Add(corner[i]);
                 }
             }
-            for (int f = 0; f < part.Length; f++)
+            var pieces = new int[corner.Length / 3];
+            for (int f = 0; f < pieces.Length; f++)
             {
                 parent[Root(corner[f * 3])] = Root(corner[f * 3 + 1]);
                 parent[Root(corner[f * 3 + 1])] = Root(corner[f * 3 + 2]);
             }
-            var all = new int[parent.Count];
-            var leaves = new int[parent.Count];
-            for (int f = 0; f < part.Length; f++)
-            {
-                int root = Root(corner[f * 3]);
-                all[root]++;
-                if (part[f] == ModelPart.Crown)
-                    leaves[root]++;
-            }
-            for (int f = 0; f < part.Length; f++)
-            {
-                int root = Root(corner[f * 3]);
-                if (part[f] == ModelPart.Crown || all[root] > part.Length * StrandShare || leaves[root] < all[root] * StrandLeaves)
-                    continue;
-                part[f] = ModelPart.Crown;
-                light[f] = -1f;   // bez odcienia z tekstury: plama miała inną jasność niż liście
-            }
+            for (int f = 0; f < pieces.Length; f++)
+                pieces[f] = Root(corner[f * 3]);
+            return pieces;
 
             int Root(int i)
             {
                 while (parent[i] != i)
                     i = parent[i] = parent[parent[i]];
                 return i;
+            }
+        }
+
+        // Ile ścian ma każdy kawałek i ile z nich to liście.
+        static (int[] all, int[] green) CountPieces(int[] pieces, ModelPart[] part)
+        {
+            var all = new int[pieces.Max() + 1];
+            var green = new int[all.Length];
+            for (int f = 0; f < pieces.Length; f++)
+            {
+                all[pieces[f]]++;
+                if (part[f] == ModelPart.Crown)
+                    green[pieces[f]]++;
+            }
+            return (all, green);
+        }
+
+        const float StrandShare = 0.15f;   // największy kawałek uznawany za gałązkę (część ścian modelu); pień jest większy
+        const float StrandLeaves = 0.6f;   // od jakiej części zielonych ścian cały kawałek jest listowiem
+
+        // Mały, osobny kawałek modelu w większości zielony staje się cały koroną: Meshy zostawia na końcach gałązek
+        // brązowe i szare plamy.
+        static void WholeStrands(int[] pieces, ModelPart[] part, float[] light)
+        {
+            var (all, green) = CountPieces(pieces, part);
+            for (int f = 0; f < part.Length; f++)
+            {
+                int piece = pieces[f];
+                if (part[f] == ModelPart.Crown || all[piece] > part.Length * StrandShare || green[piece] < all[piece] * StrandLeaves)
+                    continue;
+                part[f] = ModelPart.Crown;
+                light[f] = -1f;   // bez odcienia z tekstury: plama miała inną jasność niż liście
             }
         }
 
@@ -228,10 +244,11 @@ namespace Osada.View
                 if (marks && !leaf && texture != null && texture.isReadable)
                     light[f] = BarkLight(texture, uvs[triangles[f * 3]], uvs[triangles[f * 3 + 1]], uvs[triangles[f * 3 + 2]]);
             }
+            var pieces = Pieces(points, triangles);
             if (leafSaturation < GreyBark)
-                BarkByHue(hues, part);
+                BarkByHue(hues, part, pieces);
             if (strands)
-                WholeStrands(points, triangles, part, light);
+                WholeStrands(pieces, part, light);
             var mean = new float[2];
             var weight = new int[2];
             for (int f = 0; f < count; f++)

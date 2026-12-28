@@ -632,6 +632,7 @@ namespace Osada.View
         static readonly Dictionary<string, int> RareModels = new Dictionary<string, int>
         {
             { "lisciaste_07_stary", 4 },   // [propozycja Claude: 4] stary dąb z uciętym pniem, zbyt charakterystyczny na częste powtórki
+            { "brzoza_09_zwisajaca", 4 },  // [propozycja Claude: 4] zwisająca brzoza, ma mało liści i z daleka wygląda na łysą
         };
 
         // Gatunek drzewa: osobna warstwa na każdą wersję kształtu, wspólne materiały.
