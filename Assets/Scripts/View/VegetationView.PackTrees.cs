@@ -226,7 +226,7 @@ namespace Osada.View
                 }
                 else
                     continue;
-                if (chance > probability || Slope(map, cx, cz) > 0.7f)
+                if (chance > probability || Slope(map, cx, cz) > 0.7f || InSpring(map, x, z, 0.8f))
                     continue;
                 string name = names[Mathf.Min((int)(pick * names.Length), names.Length - 1)];
                 if (!kinds.TryGetValue(name, out var layer))

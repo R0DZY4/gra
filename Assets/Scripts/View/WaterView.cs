@@ -16,7 +16,7 @@ using UnityEngine.Rendering;
 
 namespace Osada.View
 {
-    public sealed class WaterView
+    public sealed partial class WaterView
     {
         const float MapStep = 2f;          // m między wierzchołkami wody na mapie
         const int ChunkCells = 128;        // pól siatki na bok jednego kawałka

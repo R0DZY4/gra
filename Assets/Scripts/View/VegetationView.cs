@@ -575,6 +575,8 @@ namespace Osada.View
                     kind = leafy;
                     scale = new Vector3(2.2f, 1.6f, 2.2f) * size * (zone == BushZone.Undergrowth ? 0.8f : big);
                 }
+                if (InSpring(map, x, z, Mathf.Max(scale.x, scale.z) * 0.5f + 0.8f))
+                    continue;
                 var m = OnGround(map, x, z, Quaternion.Euler(0, angle, 0), scale, out var position);
                 kind.Add(VariantAt(x, z), position, m, Mathf.Max(scale.x, scale.y));
             }
@@ -770,6 +772,7 @@ namespace Osada.View
             readonly int[,] counts;
 
             public int Count { get; private set; }
+            public Vector3 Size => lods[0].bounds.size;   // wymiary bryły przed skalowaniem
 
             public Layer(Mesh[] lods, Material[] materials, float[] lodDistance)
             {

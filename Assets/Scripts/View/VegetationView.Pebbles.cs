@@ -63,7 +63,9 @@ namespace Osada.View
                     var scale = new Vector3(size, size * (0.45f + (float)random.NextDouble() * 0.35f), size * (0.7f + (float)random.NextDouble() * 0.4f));
                     var rotation = Quaternion.Euler((float)random.NextDouble() * 16f - 8f, (float)random.NextDouble() * 360f, (float)random.NextDouble() * 16f - 8f);
                     var position = new Vector3(px, map.HeightAt(px, pz) - scale.y * 0.15f, pz);
-                    AddApart(random.NextDouble() < 0.6 ? light : dark, pebblesAround, position, Matrix4x4.TRS(position, rotation, scale), size, PebbleApart);
+                    bool bright = random.NextDouble() < 0.6;
+                    if (!InSpring(map, px, pz, size))
+                        AddApart(bright ? light : dark, pebblesAround, position, Matrix4x4.TRS(position, rotation, scale), size, PebbleApart);
                 }
             }
             Finish(light);

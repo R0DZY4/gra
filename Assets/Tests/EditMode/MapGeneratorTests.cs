@@ -492,5 +492,56 @@ namespace Osada.Simulation.Tests
             Assert.Greater(onSwamp, dead / 2);
             Assert.AreEqual(4, kinds.Count);
         }
+
+        // [decyzja gracza z 2026-12-29] Źródła z czystą wodą: 0–3 na mapę, z dala od wody i od siebie, strumyk zawsze w dół,
+        // zawsze takie same z tego samego ziarna i bez wpływu na wysokości ani wodę mapy.
+        [Test]
+        public void SpringsLieInGoodPlaces([Values(1, 777, 475646, 814164)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            var again = MapGenerator.Generate(seed);
+            Assert.LessOrEqual(map.Springs.Count, 3);
+            Assert.AreEqual(map.Springs.Count, again.Springs.Count);
+            for (int k = 0; k < map.Springs.Count; k++)
+            {
+                var s = map.Springs[k];
+                Assert.AreEqual(s.X, again.Springs[k].X);
+                Assert.AreEqual(s.Z, again.Springs[k].Z);
+                Assert.AreEqual(s.Kind, again.Springs[k].Kind);
+                Assert.AreEqual(s.StreamLevels, again.Springs[k].StreamLevels);
+                for (int other = 0; other < k; other++)
+                {
+                    float ox = s.X - map.Springs[other].X, oz = s.Z - map.Springs[other].Z;
+                    Assert.GreaterOrEqual(ox * ox + oz * oz, 300f * 300f, "źródła za blisko siebie");
+                }
+                for (int z = (int)s.PoolZ - 80; z <= s.PoolZ + 80; z++)
+                for (int x = (int)s.PoolX - 80; x <= s.PoolX + 80; x++)
+                {
+                    float dx = x - s.PoolX, dz = z - s.PoolZ;
+                    if (dx * dx + dz * dz > 80f * 80f)
+                        continue;
+                    int i = MapData.Index(x, z);
+                    Assert.IsTrue(map.WaterDepth[i] <= 0 && map.StillWater[i] <= 0 && map.Wetland[i] == WetlandKind.None, "źródło za blisko wody");
+                }
+
+                Assert.That(s.Stream.Count - 1, Is.InRange(20, 60), "długość strumyka");
+                for (int p = 1; p < s.Stream.Count; p++)
+                    Assert.Less(s.StreamLevels[p], s.StreamLevels[p - 1], "strumyk płynie pod górę");
+                // Brzeg wyżej niż lustro (poza wypływem strumyka), dno niżej.
+                Assert.Less(s.SurfaceAt(map, s.PoolX, s.PoolZ), s.Level - 0.4f, "oczko za płytkie");
+                for (int a = 0; a < 64; a++)
+                {
+                    var edge = s.PoolEdge(a * System.MathF.PI / 32, 0.5f);
+                    if (s.StreamDistance(edge.X, edge.Y, out _, out _, out _) > 0.5f)
+                        Assert.Greater(s.SurfaceAt(map, edge.X, edge.Y), s.Level, "woda wystaje nad brzeg");
+                }
+                foreach (var tree in map.Trees)
+                    if (s.Near(tree.X, tree.Z))
+                        Assert.Greater(s.WaterDistance(tree.X, tree.Z), 1f, "drzewo w wodzie źródła");
+                foreach (var rock in map.Rocks)
+                    if (s.Near(rock.X, rock.Z))
+                        Assert.Greater(s.WaterDistance(rock.X, rock.Z), 1f, "kamień mapy w wodzie źródła");
+            }
+        }
     }
 }

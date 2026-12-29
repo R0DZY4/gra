@@ -107,6 +107,7 @@ namespace Osada.Simulation.Map
         public readonly List<RiverPath> Rivers = new List<RiverPath>();
         public readonly List<WaterfallData> Waterfalls = new List<WaterfallData>();
         public readonly List<GullyData> Gullies = new List<GullyData>();     // jary na zboczach wzgórz (Gullies.cs)
+        public readonly List<SpringData> Springs = new List<SpringData>();   // źródła z czystą wodą (Springs.cs)
 
         // Przełomy rzek na siatce co GorgeCell m (czytać przez GorgeAt / CliffAt): Gorge = jak bardzo to przełom (0..1),
         // Cliff = jak stroma i skalista jest tu ściana (0: łagodny, zalesiony stok; 1: urwisko). Tylko wygląd terenu.

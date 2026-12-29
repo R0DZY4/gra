@@ -64,9 +64,12 @@ namespace Osada.View
             BuildBackdropTerrain(1, "BackdropNear", near, 6f);
             BuildBackdropTerrain(2, "BackdropFar", far, 12f);
             BakeFacets(near);
+            if (map.Springs.Count > 0)
+                SpringMesh.Build(map, root.transform, root.transform.Find("Terrain").GetComponent<Terrain>().terrainData, mapGround, ownedAssets);
 
             var water = new WaterView(root.transform, waterMaterial, ownedAssets);
             water.AddMap(map, world);
+            water.AddSprings(map);
             water.AddBackdrop("BackdropNearWater", near, world);
             water.AddBackdrop("BackdropFarWater", far, world);
             BuildStartMarker();
@@ -84,6 +87,7 @@ namespace Osada.View
             vegetation.AddRocks(map);
             vegetation.AddPebbles(map);
             vegetation.AddWaterside(map);
+            vegetation.AddSprings(map);
             vegetation.AddWetlandPlants(map);
             MistView.Build(map, root.transform, mistMaterial, ownedAssets);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
@@ -202,12 +206,25 @@ namespace Osada.View
             {
                 name = "GrassHeights", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
             });
-            heights.SetPixelData(map.Heights, 0);
+            heights.SetPixelData(GrassHeights(map), 0);
             heights.Apply(false, true);
             Shader.SetGlobalTexture("_GrassHeightMap", heights);
             Shader.SetGlobalTexture("_GrassMap", grassMap);
             Shader.SetGlobalTexture("_GrassColorMap", groundTexture);
             Shader.SetGlobalFloat("_GrassMapSize", MapData.SizeMeters);
+        }
+
+        // Trawa stoi na widocznej ziemi: przy źródłach jest nią gęsta siatka (SpringMesh), a nie teren mapy.
+        static float[] GrassHeights(MapData map)
+        {
+            if (map.Springs.Count == 0)
+                return map.Heights;
+            var heights = (float[])map.Heights.Clone();
+            foreach (var s in map.Springs)
+                for (int z = (int)s.MinZ; z < s.MaxZ; z++)
+                for (int x = (int)s.MinX; x < s.MaxX; x++)
+                    heights[MapData.Index(x, z)] = Springs.SurfaceAt(map, x + 0.5f, z + 0.5f);
+            return heights;
         }
 
         public void Destroy()
@@ -389,6 +406,8 @@ namespace Osada.View
                     }
                 }
             });
+            foreach (var s in map.Springs)
+                WetGround(s, colors, grasses);
             Soften(colors, n);
             color.SetPixels32(colors);
             color.Apply(true, true);
@@ -397,6 +416,33 @@ namespace Osada.View
             material.Apply(true, true);
             grass.SetPixels32(grasses);
             grass.Apply(false, true);
+        }
+
+        // [decyzja gracza z 2026-12-29] Wokół źródła i wzdłuż strumyka ciemniejsza, mokra ziemia i bujniejsza trawa; w wodzie
+        // trawa nie rośnie. [liczby: propozycja Claude] Pas mokrej trawy poszerza się tam, gdzie strumyk ginie.
+        static void WetGround(SpringData s, Color32[] colors, Color32[] grasses)
+        {
+            for (int z = (int)s.MinZ; z < s.MaxZ; z++)
+            for (int x = (int)s.MinX; x < s.MaxX; x++)
+            {
+                float px = x + 0.5f, pz = z + 0.5f, pool = s.PoolDistance(px, pz), stream = s.StreamDistance(px, pz, out _, out float t, out _);
+                float d = Mathf.Min(pool, stream), reach = pool < stream ? 4f : Mathf.Lerp(2.4f, 4.2f, t);
+                if (d > reach)
+                    continue;
+                int i = MapData.Index(x, z);
+                float wet = 1 - Mathf.SmoothStep(0, 1, d / reach);
+                colors[i] = Color.Lerp(colors[i], new Color32(56, 88, 42, 255), wet * 0.75f);
+                if (d < (pool < stream ? 0.6f : 0.15f) && t < 0.93f)
+                {
+                    grasses[i] = new Color32(0, 0, 0, 0);
+                    continue;
+                }
+                float lush = s.Kind == SpringKind.Rock && pool < stream ? 0.45f : 1f;   // skalne: mało zieleni
+                grasses[i].r = (byte)Mathf.Lerp(grasses[i].r, 255 * lush, wet);
+                grasses[i].g = (byte)Mathf.Lerp(grasses[i].g, 235 * lush, wet);
+                if (d < 1f)
+                    grasses[i].b = 0;
+            }
         }
 
         // Ile trawy rośnie w punkcie i jak wysokiej: gęsto na łąkach, trochę rzadziej i niżej w lesie, rzadko na halach,

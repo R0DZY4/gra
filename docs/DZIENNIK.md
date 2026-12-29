@@ -2003,3 +2003,19 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Zmierzone na mapie 234225:** typowo 0,97 m/s zamiast 0,52, najwięcej 3,4 zamiast 1,9 (przełom).
 - **Sprawdzone:** 57 przypadków testów EditMode poza Unity (w tym 3 nowe, `RiverLineTests`), zrzuty rzeki, przełomu i wodospadu (mapa 483738), konsola bez błędów.
 - **Nie sprawdzone:** sam ruch wody na żywo (tylko zrzuty), noc, płynność.
+
+## 2026-12-29 — Źródła z czystą wodą: leśne i skalne
+
+- **Skąd zmiana:** gracz chciał na mapach źródła w dwóch rodzajach. Najpierw obejrzał podgląd. W skalnym nie chciał ciemnej dziury, z której wypływała woda: teraz woda sączy się spod kamienia zaklinowanego między głazami. Potem zgodził się wstawić oba.
+- **Gdzie i ile (`Springs.Place`, symulacja):** losowo 1–3 na mapę, u stóp zboczy, gdzie teren przechodzi w łagodny spadek. Leśne w lesie i na jego skraju, skalne pod górami. Co najmniej 80 m od wody i mokradeł, 300 m od innego źródła, 35 m od jaru, 85 m od śniegu, 40 m od startu. Na 60 mapach zawsze wyszły 1–3 źródła: 56 leśnych i 58 skalnych.
+- **Bez wpływu na resztę:** źródła powstają na samym końcu, po sprawdzeniu grywalności, z własnym losem. Wysokości w `MapData` się nie zmieniają. Znikają tylko drzewa i kamienie z wody i sprzed źródła oraz powalone drzewa, które sięgałyby do wody.
+- **Wygląd:**
+  - `SpringMesh`: gęsta siatka ziemi (co 0,25 m) przy źródle, w kolorach terenu; rysowany teren jest pod nią obniżony, bo jego siatka (1 m) jest za rzadka na oczko i strumyk,
+  - `WaterView.Springs.cs`: woda oczka i strumyka w shaderze rzeki, z drobniejszymi falami, oraz struga skalnego źródła,
+  - `VegetationView.Springs.cs`: kamienie, paprocie i żwirowe dno. Głazy w kolorze skały gór mapy. W piaskowcu i wapieniu dwa największe to modele `Skala`, bo rozciągnięte skałki wyglądały jak jajka,
+  - `MapView`: ciemniejsza, mokra ziemia i wyższa trawa wokół wody, bez trawy i kwiatów w oczku.
+- **Strumyk:** 20–60 m, w grze ok. 0,5–0,9 m szeroki, zwęża się i ginie w mokrej trawie. Pojedyncze źdźbła wyrastają też przy środku strumyka, bo mapa trawy ma oczko 1 m.
+- **Sprawdzone:** wszystkie testy (61, w tym 4 przypadki nowego `SpringsLieInGoodPlaces`) poza Unity; w Unity zrzuty 9 źródeł na mapach 1592, 1629 i 1740 z bliska, a na 1629 także z góry i w nocy.
+- **Nie sprawdzone:** ruch wody na żywo (tylko zrzuty) i wpływ na płynność.
+- **Na później:** czysta woda dla osadników.
+- **Co można zmienić:** odległości i liczbę w `Springs.cs`, układ głazów w `AddRockSpring`, wygląd wody w `WaterView.AddSprings`.

@@ -111,6 +111,9 @@ namespace Osada.Simulation.Map
 
             map.Costs = new MovementCostGrid(map);
             map.Validation = MapValidator.Validate(map, new MapRandom(Noise.Hash(seed, attempt, 31337)));
+            // Źródła na samym końcu, tylko jako wygląd: nie zmieniają kosztów ruchu, grywalności ani reszty mapy.
+            if (map.Validation.Passed)
+                Springs.Place(map, new MapRandom(Noise.Hash(seed, attempt, 8181)));
             return map;
         }
 
