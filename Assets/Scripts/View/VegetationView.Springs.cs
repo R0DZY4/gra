@@ -227,7 +227,8 @@ namespace Osada.View
                 b.Triangle(0, p - origin, q - origin, r - origin);
             });
             var layer = new Layer(new[] { Own(b.Build("SpringBed")) }, new[] { material }, SpringBedLods);
-            layer.Add(origin, Matrix4x4.Translate(origin), 60f);
+            // Zapas na cały strumyk (także niżej niż oczko), żeby dno nie znikało, gdy oczko jest poza kadrem.
+            layer.Add(origin + Vector3.down * 20f, Matrix4x4.Translate(origin), 2f * Springs.MaxStream + 20f);
             Finish(layer);
         }
     }

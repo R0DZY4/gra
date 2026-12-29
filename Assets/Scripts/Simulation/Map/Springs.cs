@@ -67,8 +67,21 @@ namespace Osada.Simulation.Map
             level = Level;
             t = 0;
             flow = new Vec2(DirX, DirZ);
+            // Odcinki w grupach: daleką grupę pomijamy w całości (długi strumyk ma ponad sto odcinków).
+            const int group = 8;
             for (int k = 0; k + 1 < Stream.Count; k++)
             {
+                if (k % group == 0)
+                {
+                    // Odcinki mają ok. 1 m, więc cała grupa leży najwyżej 5 m od swojego środka; 0,6 m to największa połowa szerokości.
+                    var m = Stream[Math.Min(k + group / 2, Stream.Count - 1)];
+                    float gx = x - m.X, gz = z - m.Y, near = best + 5.6f;
+                    if (best < float.MaxValue && gx * gx + gz * gz > near * near && near > 0)
+                    {
+                        k += group - 1;
+                        continue;
+                    }
+                }
                 Vec2 a = Stream[k], b = Stream[k + 1];
                 float ex = b.X - a.X, ez = b.Y - a.Y, len2 = ex * ex + ez * ez;
                 float s = Math.Clamp(((x - a.X) * ex + (z - a.Y) * ez) / len2, 0, 1);
@@ -148,7 +161,9 @@ namespace Osada.Simulation.Map
     {
         const int N = MapData.Resolution;
         public const float CarveReach = 2.8f;   // m od wody, do ilu teren jest obniżony (zakrywa go gęsta siatka)
-        const float MinStream = 20f, MaxStream = 60f;
+        // [decyzja gracza z 2026-12-29] Strumyki mają bardzo różną długość. [liczby: propozycja Claude]
+        public const float MinStream = 15f, MaxStream = 110f;
+        const float StreamWaterGap = 20f, StreamStartGap = 25f;   // m: tyle przed wodą albo miejscem startu strumyk się kończy
 
         // Odległość od wody najbliższego źródła (m); duża liczba, gdy żadnego nie ma w pobliżu.
         public static float WaterDistance(MapData map, float x, float z)
@@ -350,11 +365,22 @@ namespace Osada.Simulation.Map
             return map.WaterDepth[i] > 0 || map.StillWater[i] > 0 || map.Wetland[i] != WetlandKind.None;
         }
 
+        static bool NearWet(MapData map, float x, float z)
+        {
+            for (int k = 0; k < 24; k++)
+            {
+                float a = k * MathF.PI / 6, d = k < 12 ? StreamWaterGap : StreamWaterGap / 2;
+                if (IsWet(map, x + MathF.Cos(a) * d, z + MathF.Sin(a) * d))
+                    return true;
+            }
+            return IsWet(map, x, z);
+        }
+
         // Strumyk idzie w dół, lekko kręty, i zwęża się pod koniec.
         static bool TraceStream(MapData map, SpringData s)
         {
             uint hash = Noise.Hash(s.Variant, 17, 3);
-            float wanted = MinStream + 8 + (hash & 0xFF) / 255f * (MaxStream - MinStream - 12), phase = (hash >> 8 & 0xFF) / 40f;
+            float wanted = MinStream + 1 + (hash & 0xFF) / 255f * (MaxStream - MinStream - 1), phase = (hash >> 8 & 0xFF) / 40f;
             var start = s.PoolEdge(MathF.PI / 2, -0.35f);
             float x = start.X, z = start.Y, hx = s.DirX, hz = s.DirZ, level = s.Level;
             for (int k = 0; k <= (int)wanted; k++)
@@ -363,8 +389,8 @@ namespace Osada.Simulation.Map
                 level = k == 0 ? level : Math.Min(level - 0.012f, h - 0.1f);
                 if (h - level > 0.75f)
                     break;   // dalej teren się podnosi: strumyk tu się kończy
-                int cx = (int)x, cz = (int)z;
-                if (!MapData.InBounds(cx, cz) || map.WaterDepth[MapData.Index(cx, cz)] > 0 || map.StillWater[MapData.Index(cx, cz)] > 0)
+                if (x < 22 || z < 22 || x > N - 22 || z > N - 22 || NearWet(map, x, z)
+                    || Distance(x, z, map.StartPosition.X, map.StartPosition.Y) < StreamStartGap)
                     break;
                 s.Stream.Add(new Vec2(x, z));
                 s.StreamLevels.Add(level);
@@ -385,8 +411,9 @@ namespace Osada.Simulation.Map
             for (int k = 0; k < count; k++)
             {
                 float t = k / (count - 1f);
+                float taper = MathF.Max(0.65f, 1 - 14f / count);   // zwęża się dopiero na ostatnich kilkunastu metrach
                 float width = 0.31f + 0.09f * MathF.Sin(k * 0.8f + phase) + 0.05f * MathF.Sin(k * 1.9f) - 0.06f * t;
-                s.StreamHalfWidths.Add(width * (1 - 0.85f * Noise.SmoothStep(0.65f, 1f, t)));
+                s.StreamHalfWidths.Add(width * (1 - 0.85f * Noise.SmoothStep(taper, 1f, t)));
             }
             return true;
         }

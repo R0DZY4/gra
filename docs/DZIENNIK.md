@@ -2019,3 +2019,15 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Nie sprawdzone:** ruch wody na żywo (tylko zrzuty) i wpływ na płynność.
 - **Na później:** czysta woda dla osadników.
 - **Co można zmienić:** odległości i liczbę w `Springs.cs`, układ głazów w `AddRockSpring`, wygląd wody w `WaterView.AddSprings`.
+
+## 2026-12-29 — Strumyki przy źródłach różnej długości
+
+- **Skąd zmiana:** gracz chciał, żeby strumyki miały różną długość. Dotąd miały ok. 28–56 m, więc wyglądały podobnie.
+- **Co się zmieniło (`Springs.cs`):**
+  - długość losowa od 15 do 110 m; na 60 mapach wyszło 16–109 m, dość równo rozłożone,
+  - strumyk kończy się wcześniej, gdy ma ok. 20 m do rzeki, jeziora albo mokradła lub 25 m do miejsca startu, więc długie nie dochodzą do wody,
+  - długi strumyk zwęża się dopiero na ostatnich kilkunastu metrach.
+- **Naprawione przy okazji:** żwirowe dno końca strumyka mogło znikać, gdy oczko było poza kadrem.
+- Przez inną długość niektóre źródła stoją teraz w innym miejscu niż w poprzedniej wersji.
+- **Sprawdzone:** 61 testów poza Unity; w Unity zrzuty strumyków 16 i 67 m na mapie 1629. Liczenie źródeł to ok. 1 s z 17 s wczytywania mapy (szacunek).
+- **Co można zmienić:** `MinStream` i `MaxStream` w `Springs.cs`.

@@ -524,7 +524,13 @@ namespace Osada.Simulation.Tests
                     Assert.IsTrue(map.WaterDepth[i] <= 0 && map.StillWater[i] <= 0 && map.Wetland[i] == WetlandKind.None, "źródło za blisko wody");
                 }
 
-                Assert.That(s.Stream.Count - 1, Is.InRange(20, 60), "długość strumyka");
+                Assert.That(s.Stream.Count - 1, Is.InRange(15, 110), "długość strumyka");
+                foreach (var p in s.Stream)
+                    for (int a = 0; a < 16; a++)
+                    {
+                        int i = MapData.Index((int)(p.X + 10 * System.MathF.Cos(a * System.MathF.PI / 8)), (int)(p.Y + 10 * System.MathF.Sin(a * System.MathF.PI / 8)));
+                        Assert.IsTrue(map.WaterDepth[i] <= 0 && map.StillWater[i] <= 0, "strumyk dochodzi do wody");
+                    }
                 for (int p = 1; p < s.Stream.Count; p++)
                     Assert.Less(s.StreamLevels[p], s.StreamLevels[p - 1], "strumyk płynie pod górę");
                 // Brzeg wyżej niż lustro (poza wypływem strumyka), dno niżej.
