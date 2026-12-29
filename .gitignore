@@ -56,3 +56,7 @@ Thumbs.db
 
 # Oryginalne archiwa z Meshy (kopie zapasowe, modele są w Assets/Models)
 /Meshy_archiwa/
+
+# Kształty chmur z paczki ze sklepu Unity: licencja nie pozwala udostępniać ich w publicznym repozytorium
+/Assets/Resources/Clouds/
+/Assets/Resources/Clouds.meta

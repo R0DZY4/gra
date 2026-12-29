@@ -2031,3 +2031,13 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - Przez inną długość niektóre źródła stoją teraz w innym miejscu niż w poprzedniej wersji.
 - **Sprawdzone:** 61 testów poza Unity; w Unity zrzuty strumyków 16 i 67 m na mapie 1629. Liczenie źródeł to ok. 1 s z 17 s wczytywania mapy (szacunek).
 - **Co można zmienić:** `MinStream` i `MaxStream` w `Springs.cs`.
+
+## 2026-12-29 — Kanciaste chmury z kłębów zamiast miękkich
+
+- **Decyzja gracza:** chmury z paczki „Stylized Clouds Pack - Vol 07” (Unity Asset Store) przerobione na low poly zastępują dotychczasowe. Mają różną szerokość i długość, nie zawsze takie same.
+- **Kształty:** w paczce chmury są ze schodkowych kostek. Z zarysu każdej z 15 powstało kilkanaście kanciastych kłębów (420–930 trójkątów) [propozycja Claude: wariant B z podglądu].
+- **Różnorodność [liczby: propozycja Claude]:** długość 250–850 m, szerokość (0,7–1,5 raza) i wysokość (0,6–1,05 raza) losowane osobno, do tego dowolny obrót i wysokość podstawy 330–630 m. Chmury powoli zmieniają proporcje o ok. 7%.
+- **Bez zmian:** płyną z wiatrem w czasie gry, przy pauzie stoją, barwią się o świcie i zachodzie, w nocy ciemnieją, a tuż przy kamerze zanikają. Pierzaste smugi na niebie zostały.
+- **Cienie** liczymy z tych samych brył (`CloudField`), więc mają kształt chmur. Usunięte: miękkie chmury liczone dla każdego piksela (`Clouds.hlsl`).
+- **Licencja:** plik `Assets/Resources/Clouds/chmury.bytes` nie jest w gicie, bo repozytorium jest publiczne, a zasobów ze sklepu nie wolno udostępniać. Kopia i skrypt przeróbki: `Meshy_archiwa/chmury`. Bez tego pliku gra działa, ale bez chmur.
+- **Sprawdzone w kopii gry (Unity w tle):** mapa 475646, zachód, noc i południe, widok z ziemi i z góry. Patrząc od strony słońca, cienie są schowane pod chmurami. Czas klatki skakał, bo obok pracowało drugie Unity: ostatnia para pomiarów to stare 23–40 ms, nowe 18–27 ms. **Nie sprawdzone:** świt i ruch chmur przy x2/x4.

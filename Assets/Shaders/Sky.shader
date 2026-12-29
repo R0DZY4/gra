@@ -1,9 +1,9 @@
 // Niebo zmieniające się z porą dnia (decyzja gracza): błękit w dzień, pomarańczowo-różowy horyzont przy wschodzie
 // i zachodzie, ciemnogranatowe (nie czarne) niebo nocą z księżycem i gwiazdami, a do tego chmury pierzaste
-// i kłębiaste, powoli płynące z wiatrem, najlepiej widoczne nad horyzontem.
+// (kłębiaste to bryły w świecie: CloudField).
 //
-// Kolory i kierunki ustawia co klatkę SkyView (z zegara gry). Chmury leżą na dwóch płaszczyznach nad ziemią
-// (kłębiaste niżej, pierzaste wyżej): dzięki temu nad horyzontem gęstnieją i maleją, jak prawdziwe.
+// Kolory i kierunki ustawia co klatkę SkyView (z zegara gry). Chmury pierzaste leżą na płaszczyźnie
+// wysoko nad ziemią: dzięki temu nad horyzontem gęstnieją i maleją, jak prawdziwe.
 Shader "Osada/Sky"
 {
     Properties
@@ -34,8 +34,6 @@ Shader "Osada/Sky"
             #pragma fragment Frag
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Clouds.hlsl"
-            float _CloudRadius;
             float _CloudTime;
 
             CBUFFER_START(UnityPerMaterial)
@@ -147,29 +145,6 @@ Shader "Osada/Sky"
                     float cirrus = Fbm(streak * 1.4 + 11.3, 5);
                     cirrus = smoothstep(1 - _CirrusCover * 0.9, 1.0, cirrus + 0.25) * 0.5;
                     sky = lerp(sky, lerp(_CloudShade.rgb, _CloudLight.rgb, 0.85), cirrus * fade * (1 - 0.4 * _Night));
-
-                    // Kłębiaste: ta sama warstwa chmur w świecie co cienie na ziemi i chmury widziane z góry
-                    // (Clouds.hlsl). Widać je, gdy kamera jest pod chmurami; przy horyzoncie gęstnieją i maleją.
-                    float3 cam = GetCameraPositionWS();
-                    if (cam.y < _CloudHeight)
-                    {
-                        float t = (_CloudHeight - cam.y) / up;
-                        float2 xz = cam.xz + v.xz * t;
-                        int oct = t < 6000 ? 6 : t < 20000 ? 4 : 3;
-                        float d = CloudDensity(xz, oct);
-                        float ahead = CloudDensity(xz + normalize(sun.xz + 1e-4) * 70, oct > 4 ? 4 : oct);
-                        float lit = saturate(0.55 + (d - ahead) * 2.2) * saturate(0.45 + d * 0.8);
-                        half3 cloudColor = lerp(_CloudShade.rgb, _CloudLight.rgb, lit);
-                        // Daleko chmury rozpływają się w barwie horyzontu.
-                        float far = smoothstep(9000, 45000, t);
-                        cloudColor = lerp(cloudColor, _HorizonColor.rgb, far * 0.7);
-                        float cumulus = smoothstep(0.03, 0.4, d) * fade * (1 - far * 0.5);
-                        // Bliżej niż ok. 5 km chmury są bryłami 3D (Osada/CloudLayer); niebo rysuje tylko dalsze.
-                        cumulus *= smoothstep(_CloudRadius * 0.8, _CloudRadius * 1.05, t * length(v.xz));
-                        // Słońce za chmurą: chmura świeci jaśniej na brzegu (prześwit).
-                        cloudColor += _SunColor.rgb * pow(saturate(sd), 40) * 0.5 * (1 - d) * (1 - _Night);
-                        sky = lerp(sky, cloudColor, cumulus * (1 - 0.35 * _Night));
-                    }
                 }
                 return half4(sky, 1);
             }
