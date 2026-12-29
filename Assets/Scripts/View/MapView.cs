@@ -60,23 +60,29 @@ namespace Osada.View
             var world = Surroundings.Create(map);
             var near = MapBackdrop.Build(world, NearBackdropSize, BackdropSamples);
             var far = MapBackdrop.Build(world, FarBackdropSize, BackdropSamples, near);
+            Caves.LowerBackdrop(map, near);
+            Caves.LowerBackdrop(map, far);
             near.PlaceTrees(map, BackdropTreeBand);
             BuildBackdropTerrain(1, "BackdropNear", near, 6f);
             BuildBackdropTerrain(2, "BackdropFar", far, 12f);
             BakeFacets(near);
             if (map.Springs.Count > 0)
                 SpringMesh.Build(map, root.transform, root.transform.Find("Terrain").GetComponent<Terrain>().terrainData, mapGround, ownedAssets);
+            if (map.Caves.Count > 0)
+                CaveMesh.Build(map, root.transform, root.transform.Find("Terrain").GetComponent<Terrain>().terrainData, mapGround,
+                               VegetationView.CaveGroundColor(map), ownedAssets);
 
             var water = new WaterView(root.transform, waterMaterial, ownedAssets);
             water.AddMap(map, world);
             water.AddSprings(map);
+            water.AddCaves(map);
             water.AddBackdrop("BackdropNearWater", near, world);
             water.AddBackdrop("BackdropFarWater", far, world);
             BuildStartMarker();
 
             vegetation = new VegetationView(treeMaterial, ownedAssets);
             // Lustro wody stojącej (albo grunt): kłody w wodzie leżą tuż pod nim, a nie na dnie.
-            vegetation.AddTrees(map.Trees, map.HeightAt, map.Seed, 1f, (x, z) =>
+            vegetation.AddTrees(map.Trees, (x, z) => Caves.SurfaceAt(map, x, z), map.Seed, 1f, (x, z) =>
             {
                 int i = MapData.Index(Mathf.Clamp((int)x, 0, MapData.Resolution - 1), Mathf.Clamp((int)z, 0, MapData.Resolution - 1));
                 return map.StillWater[i] > 0 ? map.Heights[i] + map.StillWater[i] : map.HeightAt(x, z);
@@ -88,6 +94,7 @@ namespace Osada.View
             vegetation.AddPebbles(map);
             vegetation.AddWaterside(map);
             vegetation.AddSprings(map);
+            vegetation.AddCaves(map);
             vegetation.AddWetlandPlants(map);
             MistView.Build(map, root.transform, mistMaterial, ownedAssets);
             grass = new GrassView(grassMaterial, map.HeightAt, ownedAssets);
@@ -217,13 +224,21 @@ namespace Osada.View
         // Trawa stoi na widocznej ziemi: przy źródłach jest nią gęsta siatka (SpringMesh), a nie teren mapy.
         static float[] GrassHeights(MapData map)
         {
-            if (map.Springs.Count == 0)
+            if (map.Springs.Count == 0 && map.Caves.Count == 0)
                 return map.Heights;
             var heights = (float[])map.Heights.Clone();
             foreach (var s in map.Springs)
                 for (int z = (int)s.MinZ; z < s.MaxZ; z++)
                 for (int x = (int)s.MinX; x < s.MaxX; x++)
                     heights[MapData.Index(x, z)] = Springs.SurfaceAt(map, x + 0.5f, z + 0.5f);
+            foreach (var c in map.Caves)
+                for (int z = (int)c.MinZ; z < c.MaxZ; z++)
+                for (int x = (int)c.MinX; x < c.MaxX; x++)
+                {
+                    var p = c.Local(x + 0.5f, z + 0.5f);
+                    if (c.Inside(p.X, p.Y) > 0)
+                        heights[MapData.Index(x, z)] = c.Height(map, p.X, p.Y);
+                }
             return heights;
         }
 
@@ -408,6 +423,8 @@ namespace Osada.View
             });
             foreach (var s in map.Springs)
                 WetGround(s, colors, grasses);
+            foreach (var c in map.Caves)
+                CaveMesh.ClearGrass(map, c, grasses);
             Soften(colors, n);
             color.SetPixels32(colors);
             color.Apply(true, true);

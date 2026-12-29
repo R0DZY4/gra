@@ -250,7 +250,7 @@ namespace Osada.View
             float gx = (map.HeightAt(at.x + r, at.z) - map.HeightAt(at.x - r, at.z)) / (2f * r);
             float gz = (map.HeightAt(at.x, at.z + r) - map.HeightAt(at.x, at.z - r)) / (2f * r);
             float steep = Mathf.Sqrt(gx * gx + gz * gz);
-            if (steep > TooSteep || MapView.BareSnowyMountain(map, at.x, at.z))
+            if (steep > TooSteep || MapView.BareSnowyMountain(map, at.x, at.z) || map.Caves.Count > 0 && Caves.Covers(map, at.x, at.z, 0.5f))
                 return;
             var normal = new Vector3(-gx, 1f, -gz).normalized;
             var tilt = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, normal), SlopeFollow);

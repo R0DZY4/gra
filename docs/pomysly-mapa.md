@@ -130,7 +130,7 @@ To pojedyncze punkty, które sprawiają, że każda mapa ma swoją historię:
 - [ ] stary dąb albo krąg kamieni (później coś dla wiary lub zadowolenia mieszkańców),
 - [x] źródło z czystą wodą: leśne i skalne, losowo 1–3 na mapę, z krótkim strumykiem. *(Zrobione 2026-12-29 jako wygląd.)* Na później: czysta woda dla osadników.
 - [x] wodospad. *(Zrobiony jako wygląd, losowo 0–2 na mapę, tylko tam, gdzie rzeka naturalnie spada. 2026-12-10 wygląda naturalniej: woda spada pasmami, a nie jednolitą białą taflą, skała wokół progu ma nieregularny zasięg, po bokach leżą kanciaste bloki, w kotle mokre głazy, a na brzegach kamienie i paprocie. Na płaskim brzegu przy samej wodzie jest żwir zamiast gołej skały.)* Na później: idealne miejsce na młyn wodny. Kaskad nie zrobiono.
-- [ ] jaskinia.
+- [x] jaskinia: pięć rodzajów (w skalnej ścianie, szczelina między głazami, z wodą, zapadlisko, na ścianie góry), losowo 1–3 na mapę. *(Zrobione 2026-12-29 jako wygląd.)* Na później: przeszkoda dla osadników i coś do znalezienia w środku.
 
 ## Ukształtowanie terenu i atmosfera
 

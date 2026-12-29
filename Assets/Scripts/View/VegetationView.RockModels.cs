@@ -85,7 +85,10 @@ namespace Osada.View
         // Kamień z wersją inną niż wszystkie w promieniu apart. Zaczyna od losu z położenia i bierze pierwszą wolną wersję;
         // gdy wszystkie są już w pobliżu, tę, której najbliższa kopia jest najdalej.
         static void AddApart(Species species, Dictionary<long, List<(float x, float z, string name)>> around, Vector3 at, Matrix4x4 m,
-                             float height, float apart)
+                             float height, float apart) => PickApart(species, around, at, apart).Add(at, m, height * 1.3f);
+
+        // Sam wybór wersji (i zapisanie, że leży w tym miejscu): gdy skala zależy od wymiarów wybranej bryły.
+        static Layer PickApart(Species species, Dictionary<long, List<(float x, float z, string name)>> around, Vector3 at, float apart)
         {
             int count = species.Names.Length, first = VariantAt(at.x, at.z) % count, chosen = first;
             float farthest = -1f;
@@ -111,11 +114,11 @@ namespace Osada.View
                 if (nearest >= apart * apart)
                     break;
             }
-            species.Variants[chosen].Add(at, m, height * 1.3f);
             long key = AroundKey(cx, cz);
             if (!around.TryGetValue(key, out var here))
                 around.Add(key, here = new List<(float, float, string)>());
             here.Add((at.x, at.z, species.Names[chosen]));
+            return species.Variants[chosen];
         }
 
         // Warstwy jednego rodzaju kamieni. first: od którego poziomu szczegółów zacząć (drobne kamyki: od prostszego).

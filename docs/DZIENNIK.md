@@ -2041,3 +2041,21 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Cienie** liczymy z tych samych brył (`CloudField`), więc mają kształt chmur. Usunięte: miękkie chmury liczone dla każdego piksela (`Clouds.hlsl`).
 - **Licencja:** plik `Assets/Resources/Clouds/chmury.bytes` nie jest w gicie, bo repozytorium jest publiczne, a zasobów ze sklepu nie wolno udostępniać. Kopia i skrypt przeróbki: `Meshy_archiwa/chmury`. Bez tego pliku gra działa, ale bez chmur.
 - **Sprawdzone w kopii gry (Unity w tle):** mapa 475646, zachód, noc i południe, widok z ziemi i z góry. Patrząc od strony słońca, cienie są schowane pod chmurami. Czas klatki skakał, bo obok pracowało drugie Unity: ostatnia para pomiarów to stare 23–40 ms, nowe 18–27 ms. **Nie sprawdzone:** świt i ruch chmur przy x2/x4.
+
+## 2026-12-29 — Jaskinie: pięć rodzajów z makiety
+
+- **Skąd zmiana:** gracz pokazał makietę z pięcioma jaskiniami (A–E) i chciał je w grze takie same, zbudowane z kamieni z plików gry. Obejrzał je najpierw na mapie 1629, poprosił o losowy bieg strumyka z jaskini C, a potem zgodził się wstawić wszystkie.
+- **Gdzie i ile (`Caves.Place`, symulacja):** losowo 1–3 na mapę, każda innego rodzaju. Gra szuka zbocza, które na skraju najmniej różni się od makiety (`Fit`), więc jaskinia płynnie przechodzi w teren. Na 40 mapach zawsze wyszły 1–3: A 23, B 14, C 17, D 16, E 10 (E w górach ze skał innych niż piaskowiec trafia się rzadko).
+- **Bez wpływu na resztę:** jaskinie powstają na samym końcu, po źródłach, z własnym losem. Wysokości w `MapData` się nie zmieniają. Znikają tylko drzewa i kamienie z miejsca jaskini i sprzed otworu, a dochodzą drzewa z makiety.
+- **Wygląd:**
+  - `CaveShape` (w `Caves.cs`): kształt ziemi, wymiary i miejsca kamieni, drzew i paproci przepisane z makiety,
+  - `CaveMesh`: gęsta siatka ziemi z płaskimi ścianami i ciemny tunel. Rysuje ją shader terenu w odmianie `_OSADA_CAVE`: trawa bierze kolor z mapy, a skała z wierzchołków,
+  - `VegetationView.Caves.cs`: głazy z modeli gry. Są pełniejsze niż bryły makiety, więc odsuwają się od otworu, aż go nie zasłaniają,
+  - `WaterView.Caves.cs`: strumyk z jaskini C, ciemniejący w głębi tunelu.
+- **Strumyk C:** losowe kierunek, zakola, szerokość (1–2 m) i długość; na 40 mapach 24–81 m. Kamienie i paprocie z makiety odsuwają się od wody.
+- **Ważne:** okolica za mapą (`MapBackdrop`) leży pod mapą tylko 0,5 m niżej i zasłaniała dno zapadliska, więc pod jaskinią schodzi teraz 8 m niżej.
+- **Inaczej niż na makiecie:** drzewa, paprocie i trawa z gry, jaskinia E bez śniegu na szczycie.
+- **Sprawdzone:** 70 testów poza Unity na samej treści commita (w tym nowe `CaveTests`); w Unity zrzuty z map 1629, 1888, 2110 i 2406, wszystkie pięć rodzajów, konsola bez błędów.
+- **Nie sprawdzone:** wpływ na płynność, ruch wody na żywo (tylko zrzuty), noc.
+- **Na później:** jaskinia jako przeszkoda (dziś osadnicy przeszliby przez skałę) i coś do znalezienia w środku.
+- **Co można zmienić:** liczbę i odległości w `Caves.cs` (`Place`, `CavesApart`, `MaxError`), strumyk w `TraceStream`, kamienie w `VegetationView.AddCaves`.

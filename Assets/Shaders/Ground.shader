@@ -45,6 +45,7 @@ Shader "Osada/Ground"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #pragma multi_compile _ _LIGHT_COOKIES   // cienie chmur (SkyView: tekstura na świetle słońca)
+            #pragma multi_compile_local _ _OSADA_CAVE   // ziemia przy jaskini (CaveMesh): kolor i płaskie ściany z wierzchołków
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "CloudShade.hlsl"
@@ -56,6 +57,10 @@ Shader "Osada/Ground"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+            #if _OSADA_CAVE
+                float4 color : COLOR;       // rgb: kolor, a: ile go jest (reszta z mapy)
+                float2 extra : TEXCOORD1;   // x: ile płaskiej ściany, y: jasność
+            #endif
             };
 
             struct Varyings
@@ -65,6 +70,10 @@ Shader "Osada/Ground"
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
+            #if _OSADA_CAVE
+                float4 color : TEXCOORD4;
+                float2 extra : TEXCOORD5;
+            #endif
             };
 
             Varyings Vert(Attributes input)
@@ -76,6 +85,10 @@ Shader "Osada/Ground"
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = input.uv;
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
+            #if _OSADA_CAVE
+                o.color = input.color;
+                o.extra = input.extra;
+            #endif
                 return o;
             }
 
@@ -116,6 +129,13 @@ Shader "Osada/Ground"
                         gustAt = lerp(pos.xz, (facet.v0 + facet.v1 + facet.v2) / 3, near);
                     }
                 }
+
+            #if _OSADA_CAVE
+                normalWS = normalize(lerp(normalWS, n, input.extra.x));
+                albedo = lerp(albedo, input.color.rgb, input.color.a) * input.extra.y;
+                grass *= 1 - input.color.a;
+                snow *= 1 - input.color.a;
+            #endif
 
                 // Powiew przechodzący przez łąkę (Wind.hlsl): pas trawy pochylonej z wiatrem jest jaśniejszy,
                 // srebrzysty, i widać go też z daleka, gdzie źdźbeł już nie rysujemy.

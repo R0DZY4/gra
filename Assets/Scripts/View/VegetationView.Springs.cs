@@ -22,9 +22,9 @@ namespace Osada.View
             new[] { "q_skala_03", "q_skala_02", "kk_rock_3_n" }
         };
 
-        // Czy tu nie może rosnąć ani leżeć nic z reszty mapy (woda źródła i jej brzeg).
+        // Czy tu nie może rosnąć ani leżeć nic z reszty mapy (woda źródła i jej brzeg, jaskinia).
         static bool InSpring(MapData map, float x, float z, float margin) =>
-            map.Springs.Count > 0 && Springs.WaterDistance(map, x, z) < margin;
+            map.Springs.Count > 0 && Springs.WaterDistance(map, x, z) < margin || map.Caves.Count > 0 && Caves.Covers(map, x, z, margin * 0.5f);
 
         public void AddSprings(MapData map)
         {
