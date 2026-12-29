@@ -69,6 +69,23 @@ namespace Osada.Simulation.Map
     public struct WaterfallData
     {
         public float X, Z, DirX, DirZ, HalfWidth, Top, Bottom;
+        public WaterfallKind Kind;
+        public int River, Index;        // rzeka (MapData.Rivers) i punkt jej biegu, w którym jest wodospad
+        public WaterfallStep[] Steps;   // progi w dół rzeki: jeden (wysoki próg) albo trzy (kaskada)
+    }
+
+    // [decyzja gracza 2026-12-29] Wysoki próg: woda spada naraz. Kaskada: ten sam spadek na trzech progach, jeden za drugim.
+    public enum WaterfallKind : byte
+    {
+        Plunge,
+        Cascade
+    }
+
+    // Jeden próg: prosta krawędź w poprzek rzeki. X, Z: środek krawędzi (m), Dir: w dół rzeki, Top / Bottom: lustro nad i pod nią.
+    // Left / Right: ile metrów wody jest od środka do brzegu (Right w stronę (-DirZ, DirX)).
+    public struct WaterfallStep
+    {
+        public float X, Z, DirX, DirZ, Left, Right, Top, Bottom;
     }
 
     public sealed class MapData

@@ -60,6 +60,7 @@ namespace Osada.View
             var swampLook = SwampLook(map, count);
             var lakeLook = LakeLook(map, count, LakeStill, swampLook, out var lakeShare);
             var fords = FordField.Build(map);
+            grid.Lips = Lips(map);
             grid.Ford = new float[count * count];
             int n = MapData.Resolution;
             for (int gz = 0; gz < count; gz++)
@@ -99,6 +100,13 @@ namespace Osada.View
                     surface = map.Heights[own] + ownDepth;
                 else
                     surface = Mathf.Min(surface, map.HeightAt(gx * MapStep, gz * MapStep) - 0.02f);
+                // Przy krawędzi wodospadu lustro wynika z samej linii progu, żeby rzeka dała się równo przeciąć (Build).
+                if (NearLip(grid.Lips, gx * MapStep, gz * MapStep, out var lip, out float overLip))
+                {
+                    surface = overLip < 0 ? lip.Top : lip.Bottom;
+                    if (ownDepth <= 0)
+                        surface = Mathf.Min(surface, map.HeightAt(gx * MapStep, gz * MapStep) - 0.02f);
+                }
 
                 // W nurcie szybciej, przy brzegu (płytko) wolniej.
                 float depthFactor = 0.3f + 0.7f * Mathf.Clamp01(map.WaterDepth[wettest] / 2.5f);
@@ -114,9 +122,11 @@ namespace Osada.View
                 }
                 // Woda jeziora stoi: nurt rzeki zanika razem z jej kolorem.
                 float moving = 1 - lakeShare[gz * count + gx];
-                var rush = FallRush(map, gx * MapStep, gz * MapStep);
-                var flow = (river * (RiverSpeed * slopeFactor) + rush) * moving;
-                float look = ((river * LookSpeed + rush) * moving).magnitude;
+                var flow = river * (RiverSpeed * slopeFactor);
+                float look = river.magnitude * LookSpeed;
+                FallRush(map, gx * MapStep, gz * MapStep, ref flow, ref look);
+                flow *= moving;
+                look *= moving;
                 // Gdzie rzeka wpada do jeziora, nie ma piany przy brzegu: woda rzeki przechodzi w wodę jeziora.
                 grid.SetWet(gx, gz, surface, flow, look, RiverFoam * (1 - NearLake(map, cx, cz)));
             }
@@ -125,7 +135,7 @@ namespace Osada.View
             grid.Still = lakeLook;
             Build("MapWater", grid);
             AddStillWater(map);
-            AddWaterfallMist(map);
+            AddFalls(map, grid);
         }
 
         // Głębokość wody rzeki albo jeziora w komórce (m); 0 poza nimi.
@@ -149,94 +159,6 @@ namespace Osada.View
                     best = Mathf.Min(best, dx * dx + dz * dz);
             }
             return best == float.MaxValue ? 0 : 1 - Mathf.SmoothStep(0, 1, Mathf.Sqrt(best) / 10f);
-        }
-
-        // --- Wodospad --------------------------------------------------------------------------
-
-        // Dodatkowy nurt przy wodospadzie: woda spadająca z progu i wzburzona w kotle płynie bardzo szybko,
-        // a shader zamienia bardzo szybki nurt w białą, spienioną wodę.
-        static Vector2 FallRush(MapData map, float x, float z)
-        {
-            var rush = Vector2.zero;
-            foreach (var f in map.Waterfalls)
-            {
-                float dx = x - f.X, dz = z - f.Z;
-                float along = dx * f.DirX + dz * f.DirZ;
-                float across = Mathf.Abs(-dx * f.DirZ + dz * f.DirX);
-                if (across > f.HalfWidth + 4f || along < -14f || along > 40f)
-                    continue;
-                // Na progu (od ok. 10 m nad nim do jego stóp) najszybciej, w kotle coraz wolniej.
-                float speed = along < 4f ? 6f * Mathf.SmoothStep(0, 1, (along + 14f) / 6f) : Mathf.Lerp(5f, 0f, (along - 4f) / 36f);
-                speed *= 1 - Mathf.SmoothStep(0, 1, (across - f.HalfWidth + 2f) / 6f) * 0.6f;
-                // [decyzja gracza: wodospad naturalniej] Woda nie spada jednolitą białą taflą: w poprzek progu
-                // są pasma szybszej, białej wody i wolniejsze, przez które prześwituje woda (co ok. 3–6 m).
-                float signedAcross = -dx * f.DirZ + dz * f.DirX;
-                float streak = Mathf.PerlinNoise(signedAcross / 4.5f + f.X * 0.13f, along / 18f + f.Z * 0.07f);
-                speed *= 0.1f + 1.2f * Mathf.SmoothStep(0.25f, 0.75f, streak);
-                rush += new Vector2(f.DirX, f.DirZ) * speed;
-            }
-            return rush;
-        }
-
-        // Lekka mgiełka wodna nad kotłem: kilkadziesiąt dużych, prawie przezroczystych kłębów, które powoli się unoszą.
-        void AddWaterfallMist(MapData map)
-        {
-            if (map.Waterfalls.Count == 0)
-                return;
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (shader == null)
-                return;
-            var mat = Own(new Material(shader) { name = "Waterfall mist" });
-            mat.SetTexture("_BaseMap", Own(SoftDot(64)));
-            mat.SetColor("_BaseColor", new Color(1, 1, 1, 1));
-            mat.SetFloat("_Surface", 1);
-            mat.SetFloat("_Blend", 0);
-            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            mat.SetFloat("_ZWrite", 0);
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = (int)RenderQueue.Transparent;
-
-            foreach (var f in map.Waterfalls)
-            {
-                var go = new GameObject("Waterfall mist");
-                go.transform.SetParent(root, false);
-                go.transform.position = new Vector3(f.X + f.DirX * 9f, f.Bottom + 1f, f.Z + f.DirZ * 9f);
-                go.transform.rotation = Quaternion.LookRotation(new Vector3(f.DirX, 0, f.DirZ));
-                var ps = go.AddComponent<ParticleSystem>();
-                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = ps.main;
-                main.loop = true;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 7f);
-                main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
-                main.startSize = new ParticleSystem.MinMaxCurve(5f, 11f);
-                main.startColor = new Color(1, 1, 1, 0.13f);
-                main.maxParticles = 150;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                var emission = ps.emission;
-                emission.rateOverTime = 22f;
-                var shape = ps.shape;
-                shape.shapeType = ParticleSystemShapeType.Box;
-                shape.scale = new Vector3(f.HalfWidth * 2f + 4f, 1f, 14f);
-                var velocity = ps.velocityOverLifetime;
-                velocity.enabled = true;
-                velocity.space = ParticleSystemSimulationSpace.World;
-                velocity.x = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);   // wszystkie osie w tym samym trybie
-                velocity.y = new ParticleSystem.MinMaxCurve(0.3f, 0.9f);
-                velocity.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
-                var fade = ps.colorOverLifetime;
-                fade.enabled = true;
-                var gradient = new Gradient();
-                gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
-                                 new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.25f), new GradientAlphaKey(0, 1) });
-                fade.color = gradient;
-                var renderer = go.GetComponent<ParticleSystemRenderer>();
-                renderer.sharedMaterial = mat;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-                ps.Simulate(6f, true, true);   // od razu widać mgiełkę, bez czekania na pierwsze kłęby
-                ps.Play();
-            }
         }
 
         // Miękka, okrągła plamka (biała, przezroczystość maleje ku brzegom).
@@ -490,6 +412,7 @@ namespace Osada.View
             public readonly float[] Surface; // NaN: brak wody
             public readonly Vector2[] Flow;  // nurt (m/s): jak szybko płynie obraz wody
             public readonly float[] Look;    // siła nurtu do piany, smug i zmarszczek (m/s w skali sprzed 2026-12-29)
+            public List<WaterfallStep> Lips; // krawędzie wodospadów, na których siatka jest przecięta; null: brak
             public float[] Ford;   // 0..1: bród (jaśniejsza, pomarszczona woda z pianą na kamieniach); null: bez brodów
             public readonly float[] Foam;    // ile piany przy brzegu 0..1
             public readonly bool[] Wet;      // prawdziwa woda (a nie brzeg dodany wokół niej)
@@ -521,6 +444,24 @@ namespace Osada.View
                 Look[i] = look;
                 Foam[i] = foam;
                 Wet[i] = true;
+            }
+
+            // Nurt, siła nurtu do wyglądu i ilość piany w dowolnym miejscu (średnia z czterech wierzchołków, które mają wodę).
+            public Vector4 WaterAt(float wx, float wz)
+            {
+                float gx = (wx - Origin) / Spacing, gz = (wz - Origin) / Spacing, total = 0;
+                int x0 = Mathf.Clamp((int)gx, 0, Count - 2), z0 = Mathf.Clamp((int)gz, 0, Count - 2);
+                var sum = Vector4.zero;
+                for (int k = 0; k < 4; k++)
+                {
+                    int x = x0 + (k & 1), z = z0 + (k >> 1), i = z * Count + x;
+                    if (float.IsNaN(Surface[i]))
+                        continue;
+                    float w = Mathf.Max(0, 1 - Mathf.Abs(gx - x)) * Mathf.Max(0, 1 - Mathf.Abs(gz - z)) + 0.0001f;
+                    sum += new Vector4(Flow[i].x, Flow[i].y, Look[i], Foam[i]) * w;
+                    total += w;
+                }
+                return total > 0 ? sum / total : Vector4.zero;
             }
 
             public void Block(int x, int z) => Blocked[z * Count + x] = true;
@@ -556,6 +497,8 @@ namespace Osada.View
                     }
                     if (s > float.MinValue)
                     {
+                        if (Lips != null && NearLip(Lips, Origin + x * Spacing, Origin + z * Spacing, out var lip, out float overLip))
+                            s = overLip < 0 ? lip.Top : lip.Bottom;
                         Surface[i] = Mathf.Min(s, ground(Origin + x * Spacing, Origin + z * Spacing) - 0.05f);
                         Flow[i] = flow;
                         Look[i] = look;
@@ -607,6 +550,73 @@ namespace Osada.View
                     return v;
                 }
 
+                // Czy oczko siatki leży tuż nad krawędzią wodospadu albo jest przez nią przecięte.
+                bool AtLip(int x, int z, out WaterfallStep lip)
+                {
+                    float wx = grid.Origin + x * grid.Spacing, wz = grid.Origin + z * grid.Spacing;
+                    if (!NearLip(grid.Lips, wx, wz, out lip, out _))
+                        return false;
+                    float low = float.MaxValue, high = float.MinValue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float over = (wx + (k & 1) * grid.Spacing - lip.X) * lip.DirX + (wz + (k >> 1) * grid.Spacing - lip.Z) * lip.DirZ;
+                        low = Mathf.Min(low, over);
+                        high = Mathf.Max(high, over);
+                    }
+                    return low < 0 && high >= -LipZone;
+                }
+
+                // Część wielokąta, w której wartość jest ujemna. level: nowe wierzchołki biorą lustro z tej strony cięcia (na progu są dwa poziomy).
+                List<int> Cut(List<int> shape, System.Func<int, float> value, bool level)
+                {
+                    var kept = new List<int>(shape.Count + 1);
+                    for (int k = 0; k < shape.Count; k++)
+                    {
+                        int p = shape[k], q = shape[(k + 1) % shape.Count];
+                        float vp = value(p), vq = value(q);
+                        if (vp < 0)
+                            kept.Add(p);
+                        if (vp < 0 == vq < 0)
+                            continue;
+                        int own = vp < 0 ? p : q;
+                        var at = Vector3.Lerp(vertices[p], vertices[q], vp / (vp - vq));
+                        if (level)
+                            at.y = vertices[own].y;
+                        kept.Add(vertices.Count);
+                        vertices.Add(at);
+                        flows.Add(flows[own]);
+                        extras.Add(extras[own]);
+                        colors.Add(colors[own]);
+                    }
+                    return kept;
+                }
+
+                // Trójkąt przecięty krawędzią: część nad progiem zostaje na górnym lustrze, część pod nim na dolnym. Każda kończy się
+                // dokładnie na krawędzi, a między nimi wisi woda wodospadu (WaterView.Falls). Nad progiem rzeka kończy się też równo po bokach,
+                // bo tuż przed krawędzią brzeg już opada i woda wisiałaby tam nad urwiskiem; dalej zagina się tafla wodospadu.
+                void Split(WaterfallStep lip, int i0, int i1, int i2)
+                {
+                    var corner = new List<int> { Vertex(i0 % grid.Count, i0 / grid.Count), Vertex(i1 % grid.Count, i1 / grid.Count), Vertex(i2 % grid.Count, i2 / grid.Count) };
+                    float Over(int v) => (vertices[v].x - lip.X) * lip.DirX + (vertices[v].z - lip.Z) * lip.DirZ;
+                    float Across(int v) => -(vertices[v].x - lip.X) * lip.DirZ + (vertices[v].z - lip.Z) * lip.DirX;
+                    var above = Cut(corner, Over, true);
+                    // Wyżej siatka zwęża się skosem do krawędzi. Bez tego jej zapas, schowany pod brzegiem, prześwitywał przez teren tam,
+                    // gdzie brzeg zaczyna opadać do kotła (zgłoszenie gracza 2026-12-29).
+                    float Spare(int v) => ShoreSpare + (-Shoulder - Over(v)) * ShoreSlant;
+                    var far = Cut(above, v => Over(v) + Shoulder, false);
+                    Fill(Cut(Cut(far, v => Across(v) - lip.Right - Spare(v), false), v => -lip.Left - Across(v) - Spare(v), false));
+                    Fill(Cut(Cut(Cut(above, v => -Shoulder - Over(v), false), v => Across(v) - lip.Right, false), v => -lip.Left - Across(v), false));
+                    Fill(Cut(corner, v => -Over(v), true));
+                }
+
+                void Fill(List<int> shape)
+                {
+                    for (int k = 2; k < shape.Count; k++)
+                    {
+                        triangles.Add(shape[0]); triangles.Add(shape[k - 1]); triangles.Add(shape[k]);
+                    }
+                }
+
                 int cz1 = Mathf.Min(cz0 + ChunkCells, cells), cx1 = Mathf.Min(cx0 + ChunkCells, cells);
                 for (int z = cz0; z < cz1; z++)
                 for (int x = cx0; x < cx1; x++)
@@ -617,6 +627,12 @@ namespace Osada.View
                         continue;
                     if (!grid.Wet[a] && !grid.Wet[b] && !grid.Wet[c] && !grid.Wet[d])
                         continue;
+                    if (grid.Lips != null && AtLip(x, z, out var lip))
+                    {
+                        Split(lip, a, c, b);
+                        Split(lip, b, c, d);
+                        continue;
+                    }
                     int va = Vertex(x, z), vb = Vertex(x + 1, z), vc = Vertex(x, z + 1), vd = Vertex(x + 1, z + 1);
                     triangles.Add(va); triangles.Add(vc); triangles.Add(vb);
                     triangles.Add(vb); triangles.Add(vc); triangles.Add(vd);

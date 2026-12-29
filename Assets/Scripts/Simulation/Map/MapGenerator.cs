@@ -108,6 +108,10 @@ namespace Osada.Simulation.Map
             Woodland.PlaceDeadTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4646)));
             Woodland.PlaceFallenTrees(map, new MapRandom(Noise.Hash(seed, attempt, 4848)));
             Rocks.Place(map, new MapRandom(Noise.Hash(seed, attempt, 4343)));
+            // Kształt progów i kotłów dopiero tu: wszystkie losowania mapy są już za nami, więc zmienia się tylko okolica wodospadu.
+            if (Waterfalls.Shape(map))
+                MarkWaterfallRocks(map);
+            Waterfalls.PlaceTrees(map);
 
             map.Costs = new MovementCostGrid(map);
             map.Validation = MapValidator.Validate(map, new MapRandom(Noise.Hash(seed, attempt, 31337)));
@@ -774,7 +778,8 @@ namespace Osada.Simulation.Map
         // [propozycja Claude] Próg ma od 4 do 14 m (ok. 1/3 spadku terenu). Szukamy miejsca, gdzie teren wzdłuż rzeki (przed wyżłobieniem
         // doliny) najmocniej opada: przy górach, w wąwozie, przy przecięciu pasma. Rzeka powyżej progu płynie wyżej
         // o jego wysokość, więc teren wyżej w biegu musi być na tyle wysoki, żeby nie płynęła po nasypie.
-        // Bez kaskad: najwyżej jeden próg na odcinek, a dwa progi na jednej rzece daleko od siebie. Brody bez zmian.
+        // Najwyżej jeden wodospad na odcinek, a dwa na jednej rzece daleko od siebie. Brody bez zmian.
+        // [decyzja gracza 2026-12-29] Czy to wysoki próg, czy kaskada z trzech progów, i jak wygląda teren przy nich: Waterfalls.cs.
         const float FallMinDrop = 14f;   // m: o tyle co najmniej opada teren na 120 m wzdłuż rzeki
         const int FallRamp = 2;          // punkty koryta (po 4 m), na których woda spada z progu
 
@@ -786,42 +791,55 @@ namespace Osada.Simulation.Map
         {
             foreach (var f in map.Waterfalls)
             {
-                int x0 = ClampCell(f.X - 70), x1 = ClampCell(f.X + 70), z0 = ClampCell(f.Z - 70), z1 = ClampCell(f.Z + 70);
-                for (int z = z0; z <= z1; z++)
-                for (int x = x0; x <= x1; x++)
+                // Kaskada jest niższa i spokojniejsza: węższy pas skał, ale przy każdym progu.
+                if (f.Kind == WaterfallKind.Cascade)
+                    foreach (var step in f.Steps)
+                        MarkRocksAt(map, step.X, step.Z, step.DirX, step.DirZ, f.HalfWidth, 0.6f);
+                else
+                    MarkRocksAt(map, f.X, f.Z, f.DirX, f.DirZ, f.HalfWidth, 1f);
+            }
+        }
+
+        // scale: jak daleko od progu sięga skała (1 = wysoki próg).
+        static void MarkRocksAt(MapData map, float fx, float fz, float dirX, float dirZ, float halfWidth, float scale)
+        {
+            int x0 = ClampCell(fx - 70), x1 = ClampCell(fx + 70), z0 = ClampCell(fz - 70), z1 = ClampCell(fz + 70);
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int i = MapData.Index(x, z);
+                if (map.WaterDepth[i] > 0)
+                    continue;
+                float dx = x + 0.5f - fx, dz = z + 0.5f - fz;
+                float along = (dx * dirX + dz * dirZ) / scale;            // dodatnie w dół rzeki
+                float bank = (MathF.Abs(dx * -dirZ + dz * dirX) - halfWidth) / scale;   // m od brzegu w bok
+                float coarse = Noise.Fbm(x / 14f, z / 14f, map.NoiseSeed + 950, 3) - 0.5f;
+                float fine = Noise.Fbm(x / 4f, z / 4f, map.NoiseSeed + 952, 2) - 0.5f;
+                // Szerokość pasa skały w bok od wody: szeroko przy progu, w górę rzeki szybko znika,
+                // w dół maleje wzdłuż kotła.
+                float upstream = Noise.SmoothStep(-20f + coarse * 12f, -6f, along);
+                float downstream = 1 - Noise.SmoothStep(8f, 42f + coarse * 14f, along);
+                float width = (4f + 12f * MathF.Exp(-along * along / 300f)) * upstream * downstream;
+                if (scale < 1f && width < 0.5f)
+                    continue;
+                width *= 1 + coarse * 0.9f + fine * 0.5f;
+                float slope = SlopeAt(map.Heights, x, z);
+                // [decyzja gracza: bez skały na płaskim] Goła skała tylko tam, gdzie teren się wznosi lub opada (brzegi
+                // kotła, boki progu); płaski brzeg przy wodzie to kamienisty żwir, dalej zwykła łąka.
+                bool rock = (bank < width && slope > 0.25f + coarse * 0.15f) || (bank < width * 2.2f && slope > 0.45f + coarse * 0.2f);
+                if (!rock && bank < width * 0.45f && bank < 6f)
                 {
-                    int i = MapData.Index(x, z);
-                    if (map.WaterDepth[i] > 0)
-                        continue;
-                    float dx = x + 0.5f - f.X, dz = z + 0.5f - f.Z;
-                    float along = dx * f.DirX + dz * f.DirZ;            // dodatnie w dół rzeki
-                    float bank = MathF.Abs(dx * -f.DirZ + dz * f.DirX) - f.HalfWidth;   // m od brzegu w bok
-                    float coarse = Noise.Fbm(x / 14f, z / 14f, map.NoiseSeed + 950, 3) - 0.5f;
-                    float fine = Noise.Fbm(x / 4f, z / 4f, map.NoiseSeed + 952, 2) - 0.5f;
-                    // Szerokość pasa skały w bok od wody: szeroko przy progu, w górę rzeki szybko znika,
-                    // w dół maleje wzdłuż kotła.
-                    float upstream = Noise.SmoothStep(-20f + coarse * 12f, -6f, along);
-                    float downstream = 1 - Noise.SmoothStep(8f, 42f + coarse * 14f, along);
-                    float width = (4f + 12f * MathF.Exp(-along * along / 300f)) * upstream * downstream;
-                    width *= 1 + coarse * 0.9f + fine * 0.5f;
-                    float slope = SlopeAt(map.Heights, x, z);
-                    // [decyzja gracza: bez skały na płaskim] Goła skała tylko tam, gdzie teren się wznosi lub opada (brzegi
-                    // kotła, boki progu); płaski brzeg przy wodzie to kamienisty żwir, dalej zwykła łąka.
-                    bool rock = (bank < width && slope > 0.25f + coarse * 0.15f) || (bank < width * 2.2f && slope > 0.45f + coarse * 0.2f);
-                    if (!rock && bank < width * 0.45f && bank < 6f)
-                    {
-                        map.Ground[i] = GroundKind.Gravel;
-                        map.Forest[i] = 0;
-                        continue;
-                    }
-                    // Języki trawy wchodzą w skałę dalej od wody.
-                    if (rock && bank > 3f && coarse + fine * 0.6f > 0.22f)
-                        rock = false;
-                    if (!rock)
-                        continue;
-                    map.Ground[i] = GroundKind.Rock;
+                    map.Ground[i] = GroundKind.Gravel;
                     map.Forest[i] = 0;
+                    continue;
                 }
+                // Języki trawy wchodzą w skałę dalej od wody.
+                if (rock && bank > 3f && coarse + fine * 0.6f > 0.22f)
+                    rock = false;
+                if (!rock)
+                    continue;
+                map.Ground[i] = GroundKind.Rock;
+                map.Forest[i] = 0;
             }
         }
 
@@ -926,7 +944,7 @@ namespace Osada.Simulation.Map
             map.Waterfalls.Add(new WaterfallData
             {
                 X = pts[best].X, Z = pts[best].Y, DirX = dir.X, DirZ = dir.Y,
-                HalfWidth = path.HalfWidths[best],
+                HalfWidth = path.HalfWidths[best], River = map.Rivers.Count, Index = best,
                 Top = path.Levels[best - FallRamp], Bottom = path.Levels[best]
             });
             return true;
@@ -1228,6 +1246,7 @@ namespace Osada.Simulation.Map
             });
         }
 
+        internal static readonly float DeepWaterMeters = RiverDepthMeters(DeepWaterThreshold);   // m: od tej głębokości woda jest głęboka
         const float ValleyBlendMeters = 40f; // [propozycja Claude] pas, na którym dolina uśrednia sąsiednie odcinki rzeki
         const float FloorBlendMeters = 30f;  // [propozycja Claude] jak szybko maleje waga rzeki przy łączeniu dna dolin
         const float BankWobble = 0.3f;       // [propozycja Claude] jak mocno faluje linia brzegu (część półszerokości)

@@ -23,6 +23,22 @@ namespace Osada.Simulation.Tests
             Assert.Less(near.HeightAt(1000, 1000), map.HeightAt(1000, 1000));
         }
 
+        // Wodospady i kaskady też są zawsze takie same z tego samego ziarna.
+        [Test]
+        public void SameSeedGivesSameWaterfalls([Values(28, 22)] int seed)
+        {
+            var a = MapGenerator.Generate(seed);
+            var b = MapGenerator.Generate(seed);
+            Assert.AreEqual(a.Waterfalls.Count, b.Waterfalls.Count);
+            for (int k = 0; k < a.Waterfalls.Count; k++)
+            {
+                Assert.AreEqual(a.Waterfalls[k].Kind, b.Waterfalls[k].Kind);
+                Assert.AreEqual(a.Waterfalls[k].Steps, b.Waterfalls[k].Steps);
+            }
+            Assert.AreEqual(a.Heights, b.Heights);
+            Assert.AreEqual(a.WaterDepth, b.WaterDepth);
+        }
+
         [Test]
         public void SameSeedGivesSameMap()
         {
@@ -32,6 +48,7 @@ namespace Osada.Simulation.Tests
             Assert.AreEqual(a.Heights, b.Heights);
             Assert.AreEqual(a.Types, b.Types);
             Assert.AreEqual(a.Trees.Count, b.Trees.Count);
+            Assert.AreEqual(a.Waterfalls.Count, b.Waterfalls.Count);
             Assert.AreEqual(a.StartPosition.X, b.StartPosition.X);
             Assert.AreEqual(a.StartPosition.Y, b.StartPosition.Y);
         }
@@ -106,7 +123,7 @@ namespace Osada.Simulation.Tests
                 if (map.Waterfalls.Count > 0) withFall++; else without++;
                 foreach (var f in map.Waterfalls)
                 {
-                    Assert.That(f.Top - f.Bottom, Is.InRange(3.9f, 14.1f), "wysokość progu");
+                    Assert.That(f.Top - f.Bottom, Is.InRange(3.9f, 14.1f), "wysokość całego spadku");
                     // Woda tuż pod progiem płynie dalej rzeką, a teren przy progu jest skałą.
                     int i = MapData.Index((int)(f.X + f.DirX * 6), (int)(f.Z + f.DirZ * 6));
                     Assert.Greater(map.WaterDepth[i], 0, "pod progiem jest rzeka");
@@ -114,6 +131,109 @@ namespace Osada.Simulation.Tests
             }
             Assert.Greater(withFall, 0, "żadna mapa nie ma wodospadu");
             Assert.Greater(without, 0, "wodospad nie może być wszędzie (jest losowy)");
+        }
+
+        // Wodospad ma dwa rodzaje (decyzja gracza 2026-12-29): wysoki próg albo kaskada z trzech progów. Suma progów to cały spadek.
+        [Test]
+        public void WaterfallStepsGoDownTheRiver([Values(28, 22, 3, 23, 483738)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            Assert.Greater(map.Waterfalls.Count, 0);
+            foreach (var f in map.Waterfalls)
+            {
+                float height = f.Top - f.Bottom;
+                Assert.AreEqual(f.Kind == WaterfallKind.Cascade ? 3 : 1, f.Steps.Length);
+                if (height > 10f)
+                    Assert.AreEqual(WaterfallKind.Plunge, f.Kind, "wysoki spadek to zawsze jeden próg");
+                Assert.AreEqual(f.Top, f.Steps[0].Top, 0.001f);
+                Assert.AreEqual(f.Bottom, f.Steps[f.Steps.Length - 1].Bottom, 0.001f);
+                float sum = 0;
+                for (int k = 0; k < f.Steps.Length; k++)
+                {
+                    var s = f.Steps[k];
+                    Assert.Greater(s.Top - s.Bottom, 0.9f, "próg opada");
+                    sum += s.Top - s.Bottom;
+                    if (k > 0)
+                    {
+                        var before = f.Steps[k - 1];
+                        Assert.AreEqual(before.Bottom, s.Top, 0.001f, "następny próg zaczyna się na lustrze poprzedniego kotła");
+                        float along = (s.X - before.X) * before.DirX + (s.Z - before.Z) * before.DirZ;
+                        Assert.That(along, Is.InRange(7f, 15f), "następny próg leży niżej w biegu");
+                    }
+                    // Lustro tuż nad krawędzią i tuż pod nią zgadza się z progiem, w obu miejscach jest woda.
+                    foreach (float share in new[] { -0.6f, 0f, 0.6f })
+                    {
+                        float across = share * (share < 0 ? s.Left : s.Right);
+                        AssertWater(map, s.X - s.DirX * 2f - s.DirZ * across, s.Z - s.DirZ * 2f + s.DirX * across, s.Top);
+                        AssertWater(map, s.X + s.DirX * 2f - s.DirZ * across, s.Z + s.DirZ * 2f + s.DirX * across, s.Bottom);
+                    }
+                }
+                Assert.AreEqual(height, sum, 0.001f);
+            }
+        }
+
+        // Rzeka rozszerza się do szerokości progu stopniowo (decyzja gracza 2026-12-29): na ostatnich 16 m żaden brzeg nie odskakuje nagle.
+        [Test]
+        public void RiverWidensGraduallyBeforeTheWaterfall([Values(28, 22, 3, 23, 11, 483738)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            Assert.Greater(map.Waterfalls.Count, 0);
+            foreach (var f in map.Waterfalls)
+            {
+                var s = f.Steps[0];
+                foreach (int side in new[] { -1, 1 })
+                {
+                    float before = -1;
+                    for (float along = -16f; along <= -2f; along += 2f)
+                    {
+                        float width = 0;
+                        for (float c = 0; c < 40f; c += 0.5f)
+                        {
+                            float x = s.X + s.DirX * along - s.DirZ * side * c, z = s.Z + s.DirZ * along + s.DirX * side * c;
+                            if (map.WaterDepth[MapData.Index((int)x, (int)z)] <= 0)
+                                break;
+                            width = c;
+                        }
+                        if (before >= 0)
+                            Assert.LessOrEqual(width - before, 2f, $"brzeg {side} odskakuje {-along} m przed progiem");
+                        before = width;
+                    }
+                }
+            }
+        }
+
+        static void AssertWater(MapData map, float x, float z, float level)
+        {
+            int i = MapData.Index((int)x, (int)z);
+            Assert.Greater(map.WaterDepth[i], 0, $"woda w ({x}, {z})");
+            Assert.AreEqual(level, map.Heights[i] + map.WaterDepth[i], 0.1f, $"lustro w ({x}, {z})");
+        }
+
+        // Woda przy wodospadzie nie wisi nad brzegiem: sucha ziemia tuż obok sięga ponad lustro.
+        [Test]
+        public void WaterfallBanksHoldTheWater([Values(28, 22, 3, 23, 483738)] int seed)
+        {
+            var map = MapGenerator.Generate(seed);
+            int n = MapData.Resolution, low = 0, checkedCells = 0;
+            foreach (var f in map.Waterfalls)
+            foreach (var s in f.Steps)
+            for (int z = (int)s.Z - 30; z <= (int)s.Z + 30; z++)
+            for (int x = (int)s.X - 30; x <= (int)s.X + 30; x++)
+            {
+                if (x < 1 || z < 1 || x >= n - 1 || z >= n - 1 || map.WaterDepth[MapData.Index(x, z)] <= 0)
+                    continue;
+                float level = map.Heights[MapData.Index(x, z)] + map.WaterDepth[MapData.Index(x, z)];
+                foreach (int j in new[] { MapData.Index(x + 1, z), MapData.Index(x - 1, z), MapData.Index(x, z + 1), MapData.Index(x, z - 1) })
+                {
+                    if (map.WaterDepth[j] > 0 || map.StillWater[j] > 0)
+                        continue;
+                    checkedCells++;
+                    if (map.Heights[j] < level - 0.05f)
+                        low++;
+                }
+            }
+            // Przy samej krawędzi progu ziemia obok leży już po dolnej stronie: kilka komórek na próg.
+            Assert.Less(low, checkedCells * 0.05f, $"{low} z {checkedCells} komórek brzegu leży pod lustrem");
         }
 
         // Mokradła, jeziora i stawy (decyzja gracza): 0–3 starorzeczy, 0–3 olsów, 0–2 jeziora, 0–4 stawy i 0–1 biom bagien, tylko wygląd. Woda stojąca leży tylko na mokradłach,

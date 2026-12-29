@@ -2059,3 +2059,15 @@ Co można zmienić: kolory (`HawthornColor`, `RoseFlower`, `JuniperColor`, `Dwar
 - **Nie sprawdzone:** wpływ na płynność, ruch wody na żywo (tylko zrzuty), noc.
 - **Na później:** jaskinia jako przeszkoda (dziś osadnicy przeszliby przez skałę) i coś do znalezienia w środku.
 - **Co można zmienić:** liczbę i odległości w `Caves.cs` (`Place`, `CavesApart`, `MaxError`), strumyk w `TraceStream`, kamienie w `VegetationView.AddCaves`.
+
+## 2026-12-29 — Wodospady: wysoki próg i kaskada
+
+- **Decyzja gracza:** dwa rodzaje wodospadu, jak na makietach: jeden wysoki próg albo kaskada z trzech niższych.
+- **Kształt (`Waterfalls.cs`, symulacja):** miejsce i wysokość spadku wybiera generator tak jak dotąd, a na gotowej mapie układane są progi i kotły. Do 7 m kaskada, od 10 m wysoki próg, pomiędzy losowo **[liczby: propozycja Claude]**. Losy są osobne, więc zmienia się tylko okolica wodospadu.
+- **Rzeka** rozszerza się do szerokości progu stopniowo, na ostatnich 16 m.
+- **Woda (`WaterView.Falls.cs`, `Assets/Resources/Shaders`):** przejrzysta tafla z pasmami, a przed nią płatki, piana i krople, które porusza shader.
+- **Skały (`VegetationView.Falls.cs`):** ciemna, mokra ściana za wodą, bloki po bokach progu, głazy na krawędzi i w kotle, paprocie na brzegach.
+- **Naprawione po uwagach gracza:** woda nie prześwituje już przez brzeg w rogach progu.
+- **Sprawdzone:** 88 testów poza Unity (razem z jaskiniami); w Unity rogi progów na 6 mapach (3, 11, 22, 23, 28 i 483738).
+- **Znane:** na mapie 22 w kilku punktach rzeki, z dala od wodospadów, woda wystaje do 7 cm tuż przy brzegu.
+- **Na później:** młyn wodny przy wodospadzie.
